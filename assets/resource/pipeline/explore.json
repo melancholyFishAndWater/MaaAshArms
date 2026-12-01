@@ -69,6 +69,7 @@
         "next": [
             "ExploreProbeNoTimes",
             "ExploreClickStart",
+            "ExploreStopStartDart",
             "[JumpBack]BaseBranchError",
             "[JumpBack]ExploreClickSwitchLevel"
         ]
@@ -160,14 +161,32 @@
     },
     "ExploreProbeStartButton": {
         "desc": "[end] 有开始探索按钮",
-        "recognition": "OCR",
-        "expected": "开始探索",
+        "recognition": "TemplateMatch",
+        "template": "Explore/StartLight.png",
+        "method": 10001,
         "roi": [
             960,
             623,
             119,
             42
         ]
+    },
+    /* -------------------- 动作-按钮暗淡 -------------------- */
+    "ExploreStopStartDart": {
+        "desc": "[end] 开始探索按钮暗淡",
+        "recognition": "TemplateMatch",
+        "template": "Explore/StartDart.png",
+        "method": 10001,
+        "roi": [
+            960,
+            623,
+            119,
+            42
+        ],
+        "action": "StopTask",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "无法进行探索 请确认配置是否正确"
+        }
     },
     /* -------------------- 动作-点击菜单 -------------------- */
     "ExploreClickLevel": {
