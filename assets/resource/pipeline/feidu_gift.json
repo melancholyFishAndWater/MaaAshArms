@@ -256,7 +256,8 @@
     },
     // INFO 点第一个角色
     "GiftClickFirstcharacter": {
-        "desc": "点击第一个角色位置",
+        "desc": "[max] 点击第一个角色位置",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "请选择邀请的",
         "roi": [
@@ -273,7 +274,8 @@
         "post_wait_freezes": 1000,
         "next": [
             "GiftProbeHome",
-            "[JumpBack]BaseBranchError"
+            "[JumpBack]BaseBranchError",
+            "GiftClickFirstcharacter"
         ]
     },
     /* -------------------- 动作-赠礼 -------------------- */
