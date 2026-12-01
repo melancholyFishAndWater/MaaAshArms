@@ -207,17 +207,21 @@ def _assist_pack(
     local: LocalReleases | None,
     label: str = "",
     event_id: str = "",
+    entry: str = "",
 ) -> tuple[Case, FlowOptions] | None:
     """本地 release 里认得出同一次运行：换成本地完整日志 + 本地图片，并加一条注记。
 
-    只用**内容对账**（`local_release.find`：日志行逐字相同 + 同 task）。对不上就返回 None
-    ——不按时间挑运行：本地日志的文件名是轮转时刻、不是内容区间，同一小时里可能有好几份。
+    只用**内容对账**（`local_release.find`：日志行逐字相同 + 同 task + 同任务入口）。对不上就
+    返回 None——不按时间挑运行：本地日志的文件名是轮转时刻、不是内容区间，同一小时里可能有好几份。
+    `entry`（如 `TaskFeiduReward`）用来区分同一 task_id 在不同任务间复用的情况（PYTHON-57）。
     认出来之后，`Case` 只带那份日志（`root` 留空）：`vision()` / `on_error()` 按"日志所在
     目录"解析，正好是本地 `<debug>/vision`、`<debug>/on_error`。
     """
     if local is None:
         return None
-    run = local.find(case, task_id, label=label or case.label, event_id=event_id)
+    run = local.find(
+        case, task_id, label=label or case.label, event_id=event_id, entry=entry
+    )
     if run is None:
         return None
     version = options.version or _pack_version(case)
@@ -829,6 +833,13 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                     if annotation is not None and annotation.card is not None
                     else case.label
                 ),
+                entry=(
+                    f"Task{annotation.card.label}"
+                    if annotation is not None
+                    and annotation.card is not None
+                    and annotation.card.label
+                    else ""
+                ),
                 event_id=(
                     annotation.card.event_id
                     if annotation is not None and annotation.card is not None
@@ -1027,6 +1038,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                         task_id,
                         local,
                         label=card.short_id,
+                        entry=(
+                            f"Task{getattr(card, 'label', '')}"
+                            if getattr(card, "label", "")
+                            else ""
+                        ),
                         event_id=getattr(card, "event_id", ""),
                     )
                     rendered_ok = False

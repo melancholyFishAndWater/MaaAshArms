@@ -1131,12 +1131,80 @@ def check_local_release_assist() -> list[str]:
                 True,
                 "两个根装着同一份日志时照用，不判成歧义",
             )
+
+        # PYTHON-57：task_id 跨任务复用。同一天 08:23 的 TaskMaintenance 与 20:59 的
+        # TaskFeiduReward 都是 200000004；只按 task 号会选中维修会那份旧日志。
+        reuse = tmp / "reuse" / "debug"
+        reuse.mkdir(parents=True)
+        (tmp / "reuse" / "logs").mkdir()
+        event57 = "1380b7666fd349ac8ae19a1ed1e0774c"
+        (tmp / "reuse" / "logs" / "log-20261201.log").write_text(
+            "[2026-12-01 21:10:57.933][INF] [Telemetry] 失败事件已加入发送队列："
+            f"event_id={event57}\n",
+            encoding="utf-8",
+        )
+        generic = (
+            "[2026-12-01 09:00:00.000][INF][Px1][Tx1][Controller.cpp][L1] controller create ok"
+        )
+
+        def task_start(ts: str, entry_name: str, tid: int, px: str) -> str:
+            return raw(
+                ts,
+                f'task start: [cb_detail={{"entry":"{entry_name}","hash":"h",'
+                f'"task_id":{tid},"uuid":"u"}}]',
+                px=px,
+            )
+
+        reuse_pack = tmp / "pack3" / "PYTHON-57" / "debug"
+        reuse_pack.mkdir(parents=True)
+        shared = done("21:10:57.000", "BaseProbeHome", 200000004, "Px8")
+        feidu_lines = [
+            task_start("20:59:12.668", "TaskFeiduReward", 200000004, "Px9"),
+            generic,
+            shared,
+            done("21:10:57.500", "FeiduBranchHome", 200000004, "Px9"),
+        ]
+        (reuse_pack / "maafw.log").write_text("\n".join(feidu_lines) + "\n", encoding="utf-8")
+        wrong = reuse / "maafw.bak.2026.12.01-20.59.12.445.log"
+        wrong.write_text(
+            "\n".join(
+                [
+                    task_start("08:23:53.430", "TaskMaintenance", 200000004, "Px8"),
+                    generic,
+                    shared,
+                    done("08:24:00.000", "MaintenanceClickFinish", 200000004, "Px8"),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (reuse / "maafw.log").write_text("\n".join(feidu_lines) + "\n", encoding="utf-8")
+        reuse_local = LocalRelease.discover(str(tmp / "reuse"))
+        assert reuse_local is not None
+        reuse_case = load_case([str(reuse_pack)])
+        picked = reuse_local.find(
+            reuse_case, 200000004, entry="TaskFeiduReward", event_id=event57
+        )
+        _eq(
+            picked is not None and _os.path.basename(picked.log_path) == "maafw.log",
+            True,
+            "同 task_id 跨任务复用时按入口挑对日志（PYTHON-57）",
+        )
+        other_entry = reuse_local.find(
+            reuse_case, 200000004, entry="TaskMaintenance", event_id=event57
+        )
+        _eq(
+            other_entry is not None
+            and _os.path.basename(other_entry.log_path) == wrong.name,
+            True,
+            "入口不同会选中另一份，证明不是只按 task 号",
+        )
     finally:
         _shutil.rmtree(tmp, ignore_errors=True)
 
     return [
         "本地 release 按内容认运行 / 同时间同 task 不同内容不算 / 两份都对得上不猜 / "
-        "共享 trace 时按 task 归属而不是失败行锚定 各有断言"
+        "共享 trace 时按 task 归属而不是失败行锚定 / 同 task 号跨任务按入口分辨 各有断言"
     ]
 
 def check_incremental_trace() -> list[str]:

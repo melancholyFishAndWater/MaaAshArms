@@ -13,7 +13,10 @@
 1. 从证据包的日志里取几行"带完整时间戳 + task_id"的独特行（`PipelineTask node done`、
    `Task timeout`、`invalid node id`、`node not completed`、`reco [result=`，优先长行）；
 2. 在本地各份 `debug/maafw*.log` 里找这些行**逐字出现**的那一份；
-3. 再用 `task_id` 复核：那份日志里必须真有这个 task 的归属记录。
+3. 再用 `task_id` 复核：那份日志里必须真有这个 task 的归属记录；给了任务入口
+   （`entry`，如 `TaskFeiduReward`）时还要求 `task_id` 与入口在同一行出现——任务号会跨任务
+   复用，实测同一天 08:23 的 `TaskMaintenance` 与 20:59 的 `TaskFeiduReward` 都是 200000004
+   （PYTHON-57）。
    命中唯一 → 用它（比证据包完整得多的同一份日志 + 同目录的 `vision/`、`on_error/`）；
    命中多份或零份 → **不用**，并在日志里说清，不猜。
 
@@ -189,6 +192,7 @@ class LocalRelease:
         label: str = "",
         event_id: str = "",
         quiet: bool = False,
+        entry: str = "",
     ) -> LocalRun | None:
         """在本地 release 里找**同一次运行**的那份日志；认不出就返回 None（不猜）。
 
@@ -196,6 +200,10 @@ class LocalRelease:
         `task_id=<id>`，后面不能再接数字）。原因：一条 trace 上常挂着好几个 issue（实测
         `PYTHON-1E` 与训练/委托那几个共用一条），包的日志切片里失败行属于**另一个**任务，
         按失败行锚定会挑到别的运行那一份，而真正跑过这个 task 的是轮转掉的另一份日志。
+
+        `entry` 给了还要求同一份日志里这个 `task_id` 与任务入口（如 `TaskFeiduReward`）同行出现。
+        任务号会跨进程/跨任务复用：实测 2026-12-01 08:23 的 `TaskMaintenance` 与 20:59 的
+        `TaskFeiduReward` 都是 task 200000004；只按 task 号会把维修会日志当成收取资源（PYTHON-57）。
 
         因此失败行在"给了 task"时只当**优先**（同名候选里优先挑锚得上那份），不再是门槛：
         选定后若没有锚上行，会打一行说明。`task_id` 没给时仍然要求锚上失败行——
@@ -229,9 +237,11 @@ class LocalRelease:
                 candidates = covering
         hits: list[tuple[bool, int, bool, str]] = []
         for path in candidates:
-            count, task_ok, anchor_ok = _scan(path, needles, task_id, anchor)
+            count, task_ok, anchor_ok, entry_ok = _scan(
+                path, needles, task_id, anchor, entry
+            )
             if task_id is not None:
-                if not task_ok:
+                if not task_ok or (entry and not entry_ok):
                     continue
             elif anchor and not anchor_ok:
                 continue
@@ -252,11 +262,12 @@ class LocalRelease:
                 _say(
                     quiet,
                     logging.INFO,
-                    "提示：%s 的日志行在本地 release 的 %d 份日志里都没有同时对上 task %s，"
-                    "不参与辅助（不按时间猜）",
+                    "提示：%s 的日志行在本地 release 的 %d 份日志里都没有同时对上 task %s"
+                    "（入口 %s），不参与辅助（不按时间猜）",
                     name,
                     len(candidates),
                     task_id,
+                    entry or "未指定",
                 )
             else:
                 _say(
@@ -296,6 +307,8 @@ class LocalRelease:
         vision = os.path.join(debug_dir, "vision")
         on_error = os.path.join(debug_dir, "on_error")
         evidence = f"{count} 行逐字相同" + (f"、task {task_id}" if task_ok else "")
+        if entry:
+            evidence += f"、入口 {entry}"
         if hint is not None:
             evidence += "、本机事件"
         return LocalRun(
@@ -467,13 +480,14 @@ class LocalReleases:
         task_id: int | None = None,
         label: str = "",
         event_id: str = "",
+        entry: str = "",
     ) -> LocalRun | None:
         """在各根里找同一次运行：唯一命中才用；多个根给出不同的运行时不猜。"""
         name = label or case.label
         runs: list[LocalRun] = []
         for one in self.releases:
             run = one.find(
-                case, task_id, label=label, event_id=event_id, quiet=True
+                case, task_id, label=label, event_id=event_id, quiet=True, entry=entry
             )
             if run is not None and not any(_path_key(run.log_path) == _path_key(old.log_path) for old in runs):
                 runs.append(run)
@@ -615,9 +629,9 @@ def _overlaps(
 
 
 def _scan(
-    path: str, needles: list[str], task_id: int | None, anchor: str = ""
-) -> tuple[int, bool, bool]:
-    """一份日志里：逐字对上几行、有没有这个 task、锚定的失败行在不在。
+    path: str, needles: list[str], task_id: int | None, anchor: str = "", entry: str = ""
+) -> tuple[int, bool, bool, bool]:
+    """一份日志里：逐字对上几行、有没有这个 task、锚定的失败行在不在、task 与入口是否同源。
 
     整份读成文本再逐条 `in`：比逐行 Python 循环快一个量级（17 MB 的日志约 20 ms/次），
     而且对行尾的差异更宽容（本地行可能比证据包那份多一段后缀）。
@@ -626,11 +640,19 @@ def _scan(
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
     except OSError:
-        return (0, False, False)
+        return (0, False, False, False)
     found = sum(1 for needle in needles if needle in text)
     # 后面不能接数字：`task_id=2000000041` 里也含 `task_id=200000004`，不加边界会误判成有 task
     task_ok = task_id is None or re.search(
         rf'(?:task_id_=|"task_id":|task_id=){task_id}(?!\d)', text
     ) is not None
+    # task_id 会跨进程/跨任务复用（PYTHON-57：08:23 的 TaskMaintenance 与 20:59 的
+    # TaskFeiduReward 同为 200000004）。给了入口就必须在同一行出现，才能算同一次任务。
+    if entry and task_id is not None:
+        tasker = rf'"entry":"{re.escape(entry)}"[^\n]*"task_id":{task_id}(?!\d)'
+        pipeline = rf'\[entry_={re.escape(entry)}\][^\n]*\[task_id_={task_id}(?!\d)'
+        entry_ok = re.search(tasker, text) is not None or re.search(pipeline, text) is not None
+    else:
+        entry_ok = True
     anchor_ok = not anchor or anchor in text
-    return (found, task_ok, anchor_ok)
+    return (found, task_ok, anchor_ok, entry_ok)
