@@ -412,9 +412,28 @@
         "next": [
             "BaseErrorNext",
             "BaseProbeHome",
+            "[JumpBack]BaseClickDisclaimerExpired",
             "[JumpBack]BaseClickErrorConfirm",
             "BaseClickActivityClose"
         ]
+    },
+    /* -------------------- jp动作-过期确认 -------------------- */
+    "BaseClickDisclaimerExpired": {
+        "desc": "[jp] 点击过期确认",
+        "recognition": "OCR",
+        "expected": "过期",
+        "roi": [
+            401,
+            397,
+            477,
+            83
+        ],
+        "target": [
+            440,
+            660
+        ],
+        "action": "Click",
+        "post_wait_freezes": 1000
     },
     /* -------------------- 就位 -------------------- */
     "BaseReturnHome": {
