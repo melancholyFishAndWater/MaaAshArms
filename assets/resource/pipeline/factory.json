@@ -142,7 +142,8 @@
     // },
     /* -------------------- 分支-领取奖励 -------------------- */
     "FactoryGetReward": {
-        "desc": "领取奖励",
+        "desc": "[max] 领取奖励",
+        "max_hit": 10,
         "recognition": "Custom",
         "custom_recognition": "FactoryGetRewardReco", // 返回红叉位置
         "action": "Click",
@@ -154,25 +155,11 @@
         ],
         "post_wait_freezes": 500,
         "next": [
-            "BaseErrorNext",
             "FactoryGetRewardSuccess",
             "FactoryGetRewardFailed",
             "[JumpBack]BaseBranchError",
-            "[JumpBack]FactoryGetRewardBox"
+            "FactoryGetReward"
         ]
-    },
-    // 点击领取区域
-    "FactoryGetRewardBox": {
-        "desc": "[jp] 点击领取区域",
-        "target": "FactoryGetReward",
-        "action": "Click",
-        "target_offset": [
-            -892,
-            154,
-            -31,
-            -31
-        ],
-        "post_wait_freezes": 1000
     },
     // 领取成功
     "FactoryGetRewardSuccess": {
