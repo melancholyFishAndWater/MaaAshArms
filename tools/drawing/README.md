@@ -148,8 +148,7 @@ python tools/drawing/cli.py cases --telemetry-bulk --telemetry-version "==v1.0.0
 现场图另复制一份到 `temp/flow/images/`（`<问题号>_<问题名>[_日志包].png`：遥测证据包优先，
 遥测没图时用 `--case` 日志包里对得上的那张），见 [docs/packs.md](./docs/packs.md#现场图images)。
 同一份输入重跑会跳过（`--force` 强制重画），批量模式还会删掉不属于本次 issue 集合的旧图。
-名字里可能带 `_已修复待发版`（提交已修、还没发版）与 `_疑似过时`（节点定义改过），两者都是
-**只改名不重画**。命名规则、增量判据、批量模式的取舍、证据包布局见 [docs/packs.md](./docs/packs.md)。
+名字里可能带 `_已修复待发版`（提交已修、还没发版）或 `_疑似过时`（节点定义改过）；已修复待发版时不再叠加疑似过时标记，旧图正常增量重跑即可更新。命名规则、增量判据、批量模式的取舍、证据包布局见 [docs/packs.md](./docs/packs.md)。
 
 遥测侧的入口是 `python -m tools.sentry.cli flow`，它转发到 `cases`，产出目录一致。
 

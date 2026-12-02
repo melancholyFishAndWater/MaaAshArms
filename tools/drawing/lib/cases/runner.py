@@ -34,6 +34,7 @@ from .output import (
 )
 from .pack import Case, _version_from_evidence, issue_name_of, log_digest
 from .signature import code_stages, repo_state
+from .release_mark import is_marked
 
 log = logging.getLogger("tools.flow_cases")
 
@@ -105,6 +106,15 @@ def run_case(
         if (version != options.version or version_source != options.version_source)
         else options
     )
+    issue = options.issue or issue_name_of(case) or ""
+    fixed = is_marked(issue)
+    if fixed:
+        # 明确修复的 issue 不再叠加疑似状态；选项变化进入轨迹，旧图必须重画而非只改名。
+        notes = list(case_options.extra_notes)
+        if version:
+            notes.append((f"资源版本 {version}（取自{version_source or '遥测'}）", "version"))
+        case_options = replace(case_options, stale_check=False, stale=None, extra_notes=notes)
+
     # 遥测证据包：把用的是哪次运行（event.id / 运行时间）画到图上（ISSUES #1）
     ev_note = _evidence_event_note(case)
     if ev_note is not None:
@@ -165,7 +175,7 @@ def run_case(
     if result.skipped:
         # 名字可能因为「已修复待发版」标记变化而与旧记录不同：只改名，不重画。
         # 图的内容没变（绘图逻辑与数据步都没动），所以这里既不重渲染也不动 RENDERER_VERSION。
-        final = _target_name(name, matched or name)
+        final = name if fixed else _target_name(name, matched or name)
         if matched and matched != final:
             rename_artifact(outdir, manifest, matched, final)
         final_path = os.path.join(outdir, final)
