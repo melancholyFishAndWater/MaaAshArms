@@ -2,8 +2,8 @@
     /*
     INFO 自动代理任务
 
-    使用任务链结构 v3.10 校验年月日 26/11/12
-    使用节点命名与分类 v3.3 校验年月日 26/11/12
+    使用任务链结构 v4.0 校验年月日 26/12/03
+    使用节点命名与分类 v3.5 校验年月日 26/12/03
     */
     "TaskReplays": {
         "desc": "自动代理任务",
@@ -23,7 +23,7 @@
             }
         }
     },
-    // INFO 初始化
+    // 初始化
     "ReplaysInit": {
         "desc": "[max] 初始化agent全局变量",
         "max_hit": 1,
@@ -65,8 +65,9 @@
             }
         }
     },
-    /* -------------------- 工作 -------------------- */
-    // INFO 见 BattleBranchReplayFormation
+    /* -------------------- 分支-多次代理编队 -------------------- 
+    INFO 见 BattleBranchReplayFormation
+    */
     "ReplaysBranchFormation": {
         "desc": "多次代理编队 循环",
         "recognition": "And",
@@ -79,11 +80,12 @@
             "[JumpBack]BattleBranchReplayReplenish",
             "BattleStopReplayLocked",
             "ReplaysStopReplayOff",
-            "ReplaysClickAttack",
+            "ReplaysEnterBattle",
             "[JumpBack]BaseBranchError",
             "BattleStopNoReplayAuto"
         ]
     },
+    /* -------------------- 动作-需要建造 -------------------- */
     "ReplaysStopBuild": {
         "desc": "需要建造 任务结束",
         "recognition": "OCR",
@@ -99,6 +101,7 @@
             "Node.PipelineNode.Succeeded": "DOLLS不足 需要建造 任务结束"
         }
     },
+    /* -------------------- 动作-未开启代理作战 -------------------- */
     "ReplaysStopReplayOff": {
         "desc": "未开启代理作战",
         "recognition": "TemplateMatch",
@@ -108,9 +111,9 @@
             "Node.Recognition.Succeeded": "请开启代理作战 并指定次数"
         }
     },
-    /* -------------------- 动作-点击出击 -------------------- */
-    "ReplaysClickAttack": {
-        "desc": "自动代理-点击出击",
+    /* -------------------- 动作-进入战斗 -------------------- */
+    "ReplaysEnterBattle": {
+        "desc": "进入战斗",
         "recognition": "And",
         "all_of": [
             "BattleProbeReplayLight",
@@ -123,14 +126,14 @@
             "BaseErrorNext",
             "BattleStopNoProps",
             "ReplaysBranchBattle",
-            "ReplaysClickAttack",
+            "ReplaysEnterBattle",
             "[JumpBack]BaseBranchError"
         ],
         "focus": {
             "Node.PipelineNode.Failed": "自动代理出发失败"
         }
     },
-    /* -------------------- 战斗中 -------------------- */
+    /* -------------------- 分支-战斗中 -------------------- */
     "ReplaysBranchBattle": {
         "desc": "正在战斗",
         "recognition": "Or",
@@ -167,6 +170,7 @@
             "[JumpBack]BaseBranchError"
         ]
     },
+    // 金属不足 任务结束
     "ReplaysStopMetalFinish": {
         "desc": "[end] 金属不足 任务结束",
         "recognition": "And",
