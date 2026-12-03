@@ -182,13 +182,13 @@
     // 点击进入游戏
     "StartUpEnterSignIn": {
         "desc": "点击进入游戏",
-        "recognition": "OCR",
-        "expected": "用户",
+        "recognition": "TemplateMatch",
+        "template": "StartUp/ClickLogin.png",
         "roi": [
-            1114,
-            676,
-            61,
-            32
+            318,
+            198,
+            626,
+            249
         ],
         "target": [
             630,
