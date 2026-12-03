@@ -8,8 +8,11 @@
     "TaskStartUp": {
         "desc": "启动游戏任务",
         "next": [
-            "StartUpStopInGame",
             "[JumpBack]BaseProbeBlackPage",
+            "StartUpStopInGame",
+            "BaseClickNoticeDisable",
+            "BaseClickNoticeClose",
+            "BaseClickActivityClose",
             "[JumpBack]BaseBranchError",
             "StartUpEnterIcon",
             "StartUpEnterPackageBlibili"
@@ -17,7 +20,7 @@
     },
     /* -------------------- 动作-主页内 停止 -------------------- */
     "StartUpStopInGame": {
-        "desc": "在游戏中，任务停止",
+        "desc": "[end] 在游戏中，任务停止",
         "recognition": "Or",
         "any_of": [
             "BaseClickBackButton",
