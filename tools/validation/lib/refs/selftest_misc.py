@@ -152,28 +152,14 @@ def _checks_rest(checks: list[tuple]) -> None:
         ),
     ]
 
-    # A28：非任务入口 next ≤ 5 项、不计 BaseBranchError / BaseErrorNext（v3.3 设 7 项，v3.10 降到 5）
+    # A28：推荐最多 7 项，不计 BaseBranchError / BaseErrorNext。
     cap_ctx = synth_ctx(
         {
-            "XFive": {
+            "XSeven": {"recognition": "OCR", "next": [f"P{i}" for i in range(1, 8)]},
+            "XEight": {"recognition": "OCR", "next": [f"P{i}" for i in range(1, 9)]},
+            "XSevenFallback": {
                 "recognition": "OCR",
-                "next": ["P1", "P2", "P3", "P4", "P5"],
-            },
-            "XSix": {
-                "recognition": "OCR",
-                "next": ["P1", "P2", "P3", "P4", "P5", "P6"],
-            },
-            "XFiveFallback": {
-                "recognition": "OCR",
-                "next": [
-                    "P1",
-                    "P2",
-                    "P3",
-                    "P4",
-                    "P5",
-                    "BaseErrorNext",
-                    "[JumpBack]BaseBranchError",
-                ],
+                "next": [*[f"P{i}" for i in range(1, 8)], "BaseErrorNext", "[JumpBack]BaseBranchError"],
             },
             "TaskNine": {"next": [f"P{i}" for i in range(1, 10)]},
         }
@@ -181,17 +167,17 @@ def _checks_rest(checks: list[tuple]) -> None:
     check_a28_next_list_cap(cap_ctx)
     cap_hit = {f.message.split(".")[0] for f in cap_ctx.findings}
     checks += [
-        ("XFive" not in cap_hit, "非入口 5 项 → 不报 A28"),
-        ("XSix" in cap_hit, "非入口 6 项 → 报 A28"),
+        ("XSeven" not in cap_hit, "非入口 7 项 → 不报 A28"),
+        ("XEight" in cap_hit, "非入口 8 项 → 报 A28"),
         (
-            "XFiveFallback" not in cap_hit,
-            "5 项 + BaseErrorNext + BaseBranchError → 不计入、不报 A28",
+            "XSevenFallback" not in cap_hit,
+            "7 项 + BaseErrorNext + BaseBranchError → 不计入、不报 A28",
         ),
         ("TaskNine" not in cap_hit, "任务入口不报 A28（A18 同样跳过入口）"),
         (
             any(
                 f.id == "A28-next-list-cap" and f.severity == "warn"
-                and "复核阈值 5" in f.message and "数量不等于耗时" in f.message
+                and "复核阈值 7" in f.message and "数量不等于耗时" in f.message
                 and "不要求仅为项数拆分" in f.message
                 for f in cap_ctx.findings
             ),

@@ -259,9 +259,9 @@ shadowed 只查同一候选列表的顺序，不推演截图、额度耗尽后�
 
 一次派发的成本 = **守卫识别**（本节点的 `recognition`）+ **候选识别**（`next` 里被依次评估的项）。失败也要付钱，所以 `next` 的顺序与长度就是预算。
 
-**候选数复核阈值（v3.11 澄清）**：`Task*` 入口**不判**（入口的候选表由人工把关）；其余节点的 `next` > 5 项时报 `A28` warn（v3.10 起；v3.3–v3.9 为 7 项），计长度时不计 `BaseBranchError` / `BaseErrorNext`。
-5 项是人工复核阈值，**不是性能分界，也不要求超限就拆 `Branch`**。应结合日志检查各候选的识别成本、实际命中顺序与失败次数，并比较新增守卫、截图及调度轮次的开销；平铺可能比拆分更便宜、更清楚。
-`A28` 的触发条件与 warn 级别不变；旧工作循环类别的专属规则已移除。
+**候选数复核阈值**：`Task*` 入口**不判**（入口的候选表由人工把关）；其余节点的 `next` > 7 项时报 `A28` warn，计长度时不计 `BaseBranchError` / `BaseErrorNext`。
+7 项是人工复核阈值，**不是性能分界，也不要求超限就拆 `Branch`**。应结合日志检查各候选的识别成本、实际命中顺序与失败次数，并比较新增守卫、截图及调度轮次的开销；平铺可能比拆分更便宜、更清楚。
+`A28` 保持 warn 级别；旧工作循环类别的专属规则已移除。
 
 ### 一次派发付几次识别
 
@@ -344,7 +344,7 @@ shadowed 只查同一候选列表的顺序，不推演截图、额度耗尽后�
 | `A26-single-consumer-probe` | info | 纯探针只被一处引用、且那处是**单探针包装**（`And all_of` 恰好一项）或纯路由：可内联进引用它的节点 `recognition` |
 | `A30-and-inline-sub` | warn | 多条件 `And` 的 `all_of` 里出现内联对象：改成独立 `Probe` 节点按名字引用（见「十」节「单探针内联」） |
 | `A27-click-ok-banned` | error | 节点名以 `Ok` 结尾：确认按钮统一 `*Confirm`，不许 `ClickOk`（见 [节点命名](./node-naming.md) §6） |
-| `A28-next-list-cap` | warn | 非任务入口的 `next` > 5 项（`BaseBranchError` / `BaseErrorNext` 不计入）；人工复核阈值，不强制拆分；`Task*` 入口不判 |
+| `A28-next-list-cap` | warn | 非任务入口的 `next` > 7 项（`BaseBranchError` / `BaseErrorNext` 不计入）；人工复核阈值，不强制拆分；`Task*` 入口不判 |
 | `A29-and-box-index` | warn | 带 `action` 的节点：`recognition: And` 且 `all_of` > 1 项却没写 `box_index`（取框默认 `all_of[0]`，见「十一」节） |
 
 判不了的：救回率、动画实际时长、哪个候选命中率最高——都要日志实测（`debug/maafw.log` 里的 `Node.NextList.*` / `Node.Recognition.*` / `Node.WaitFreezes.*` 事件流）。

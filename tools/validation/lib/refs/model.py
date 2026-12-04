@@ -77,9 +77,9 @@ GENERIC_ERROR_BRANCH = "BaseBranchError"
 CONFIRM_NODE_NAMES = frozenset({"BaseProbeConfirm", "BaseClickConfirm"})
 CONFIRM_WORDS = ("确认",)
 
-# pipeline-structure.md §10（v3.10；v3.3 起为 7 项）：非任务入口的 `next` 一律 ≤ 5 项。
+# pipeline-structure.md §10：非任务入口 next 超过 7 项提示人工复核，不强制拆分。
 # `Task*` 入口不判（v3.8）；框架兜底候选不计入长度——它们是每张表都该有的，不是"业务候选"。
-NEXT_LIST_CAP = 5
+NEXT_LIST_CAP = 7
 NEXT_CAP_EXCLUDED = frozenset({"BaseBranchError", "BaseErrorNext"})
 
 # --------------------------------------------------------------------------

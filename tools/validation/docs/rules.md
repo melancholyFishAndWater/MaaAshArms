@@ -177,9 +177,9 @@ A21 不要求添加 `BaseErrorNext`，保留旧引用也不能豁免有限自环
 
 | 规则 | 级别 | 判据 |
 | --- | --- | --- |
-| `A28-next-list-cap` | warn | 非任务入口的 `next` > 5 项（v3.10 起；v3.3–v3.9 为 7 项）；计长度时**不计** `BaseBranchError` / `BaseErrorNext`。`Task*` 入口完全不判（v3.8，也不归 `A18` 管了） |
+| `A28-next-list-cap` | warn | 非任务入口的 `next` > 7 项；计长度时**不计** `BaseBranchError` / `BaseErrorNext`。`Task*` 入口完全不判（v3.8，也不归 `A18` 管了） |
 
-结构规范 v3.11 明确：5 项是**人工复核阈值，不是性能分界或强制拆分条件**；触发条件与 warn 级别不变。
+7 项是**人工复核阈值，不是性能分界或强制拆分条件**；保持 warn 级别。
 须结合日志评估候选识别成本、实际命中顺序与失败次数，并比较拆分后新增守卫、截图和调度轮次的开销；不能只为消除告警而拆 `Branch`。
 
 `A29` 是 v3.5 新增的一条（`pipeline-structure.md` 第十一节），**warn**：
