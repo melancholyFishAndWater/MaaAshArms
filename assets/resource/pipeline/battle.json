@@ -509,7 +509,7 @@
             "[JumpBack]BattleClickSkip", // 部分剧情以黑屏开头 因此要排在前面
             "[JumpBack]BattleProbeLoading",
             "BattleClickWinTap",
-            "BattleBranchLose",
+            "BattleClickLoseTap",
             "[JumpBack]BaseBranchError"
         ],
         "focus": {
@@ -587,9 +587,10 @@
         "post_wait_freezes": 500
     },
     // TODO 战败
-    /* -------------------- 分支-战斗失败 -------------------- */
-    "BattleBranchLose": {
-        "desc": "战斗失败",
+    /* -------------------- 动作-失败tap -------------------- */
+    "BattleClickLoseTap": {
+        "desc": "[max] 点击战斗失败的tap区域",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "战斗失败",
         "roi": [
@@ -598,13 +599,29 @@
             240,
             78
         ],
+        "action": "Click",
+        "target": [
+            640,
+            620
+        ],
+        "post_wait_freezes": 500,
         "next": [
             "[JumpBack]BattleClickReattack",
-            "BattleProbeFormation",
-            "[JumpBack]BaseBranchError"
+            "BattleStopLoseEnd",
+            "[JumpBack]BaseBranchError",
+            "BattleClickLoseTap"
+        ]
+    },
+    // 离开战斗失败页面 任务结束
+    "BattleStopLoseEnd": {
+        "desc": "[end] 离开战斗失败页面 任务结束",
+        "recognition": "And",
+        "all_of": [
+            "BattleProbeFormation"
         ],
+        "action": "StopTask",
         "focus": {
-            "Node.Recognition.Succeeded": "战斗失败"
+            "Node.Recognition.Succeeded": "战斗失败 任务结束"
         }
     }
 }
