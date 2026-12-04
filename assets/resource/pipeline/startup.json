@@ -139,6 +139,7 @@
             "StartUpProbeDownloadText",
             "BaseProbeConfirm"
         ],
+        "box_index": 1,
         "action": "Click",
         "focus": {
             "Node.Recognition.Succeeded": "游戏更新"
