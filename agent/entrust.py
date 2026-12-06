@@ -439,8 +439,8 @@ class EntrustInitAct(CustomAction):
 
 
 # 设置领奖时间
-@AgentServer.custom_action("EntrustStartSuccessAct")
-class EntrustStartSuccessAct(CustomAction):
+@AgentServer.custom_action("EntrustClickStartSuccessAct")
+class EntrustClickStartSuccessAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
@@ -462,7 +462,7 @@ class EntrustStopRewardTimeoutAct(CustomAction):
         return True
 
 
-# ----- EntrustMover -----
+# ----- EntrustMoveToFind -----
 
 # 移动方向 默认右滑
 _move: Literal["BaseMoveRight", "BaseMoveLeft"] = "BaseMoveRight"

@@ -2,8 +2,8 @@
     /*
     INFO 委派任务
 
-    使用任务链结构 v3.10 校验年月日 26/11/12
-    使用节点命名与分类 v3.3 校验年月日 26/11/12
+    使用任务链结构 v4.0 校验年月日 26/12/06
+    使用节点命名与分类 v3.5 校验年月日 26/12/06
     */
     "TaskEntrust": {
         "desc": "委派作战任务",
@@ -156,7 +156,8 @@
     },
     /* -------------------- 动作-进入主线 -------------------- */
     "EntrustEnterMainLine": {
-        "desc": "进入主线页面",
+        "desc": "[max] 进入主线页面",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "主线篇章",
         "roi": [
@@ -168,7 +169,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "EntrustBranchChapter",
             "[JumpBack]BaseBranchError",
             "EntrustEnterMainLine"
@@ -216,13 +216,13 @@
     },
     /* -------------------- 动作-进入大关 -------------------- */
     "EntrustEnterStage": {
-        "desc": "进入目标大关",
+        "desc": "[max] 进入目标大关",
+        "max_hit": 10,
         "recognition": "Custom",
         "custom_recognition": "EntrustEnterStageReco",
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "EntrustBranchStage",
             "[JumpBack]BaseBranchError",
             "EntrustEnterStage"
@@ -237,10 +237,7 @@
             "EntrustProbeLevelInfo" // INFO 选中后大关字消失
         ],
         "next": [
-            "BaseErrorNext",
-            "EntrustChooseLevel",
-            "[JumpBack]BaseBranchError",
-            "[JumpBack]EntrustMover"
+            "EntrustMoveToFind"
         ]
     },
     "EntrustProbeLevelInfo": {
@@ -254,9 +251,24 @@
             63
         ]
     },
-    // 选目标小关
+    /* -------------------- 动作-滑动找小关 -------------------- */
+    "EntrustMoveToFind": {
+        "desc": "[max] 识别并移动直到找到关卡",
+        "max_hit": 10,
+        "recognition": "Custom",
+        "custom_recognition": "EntrustMoverReco",
+        "action": "Custom",
+        "custom_action": "EntrustMoverAct",
+        "next": [
+            "EntrustChooseLevel",
+            "[JumpBack]BaseBranchError",
+            "EntrustMoveToFind"
+        ]
+    },
+    /* -------------------- 动作-选目标小关 -------------------- */
     "EntrustChooseLevel": {
-        "desc": "选择目标关卡",
+        "desc": "[max] 选择目标关卡",
+        "max_hit": 10,
         "recognition": "Custom",
         "custom_recognition": "EntrustChooseLevelReco",
         "target_offset": [
@@ -268,19 +280,10 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "EntrustBranchLevelInfo",
             "[JumpBack]BaseBranchError",
             "EntrustChooseLevel"
         ]
-    },
-    // 滑动找小关
-    "EntrustMover": {
-        "desc": "[jp] 识别并移动直到找到关卡",
-        "recognition": "Custom",
-        "custom_recognition": "EntrustMoverReco",
-        "action": "Custom",
-        "custom_action": "EntrustMoverAct"
     },
     /* -------------------- 分支-小关详情 -------------------- */
     "EntrustBranchLevelInfo": {
@@ -292,38 +295,25 @@
             "EntrustProbeRewardButton"
         ],
         "next": [
-            "EntrustClickLight",
+            "EntrustEnterFormation",
             "EntrustClickDart",
-            "EntrustBranchReward",
-            "[JumpBack]BaseBranchError"
-        ]
-    },
-    /* -------------------- 分支-领取奖励 -------------------- */
-    "EntrustBranchReward": {
-        "desc": "领取奖励",
-        "recognition": "And",
-        "all_of": [
-            "EntrustProbeRewardButton"
-        ],
-        "next": [
-            "BaseErrorNext",
-            "[JumpBack]EntrustClickRewardButton",
-            "EntrustChooseLevel", // INFO 领奖大循环
-            "[JumpBack]BaseBranchError"
+            "[JumpBack]BaseBranchError",
+            "[JumpBack]EntrustClickRewardButton"
         ]
     },
     /* -------------------- 动作-委派暗淡 -------------------- */
     "EntrustClickDart": {
-        "desc": "点击暗淡的按钮 分析原因",
+        "desc": "[max] 点击暗淡的按钮 分析原因",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "EntrustProbeEntrustDart"
         ],
+        "repeat": 2,
         "action": "Click",
-        "post_wait_freezes": 1000,
+        "post_wait_freezes": 500,
         "rate_limit": 0,
         "next": [
-            "BaseErrorNext",
             "EntrustBranchMax",
             "EntrustBranchDelegating",
             "EntrustClickDart",
@@ -333,7 +323,7 @@
             "Node.PipelineNode.Failed": "未定义的委派错误"
         }
     },
-    // 次数达上限
+    // 今日委派次数达上限
     "EntrustBranchMax": {
         "desc": "委派次数耗尽",
         "recognition": "OCR",
@@ -384,9 +374,10 @@
             "[JumpBack]BaseReturnHome"
         ]
     },
-    /* -------------------- 动作-委派 -------------------- */
-    "EntrustClickLight": {
-        "desc": "点击亮的委派按钮",
+    /* -------------------- 动作-进入委派编队 -------------------- */
+    "EntrustEnterFormation": {
+        "desc": "[max] 点击亮的委派按钮",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "EntrustProbeEntrustLight"
@@ -394,10 +385,9 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "EntrustBranchTouchMax",
             "EntrustBranchTouchPart",
-            "EntrustClickLight",
+            "EntrustEnterFormation",
             "[JumpBack]BaseBranchError"
         ]
     },
@@ -448,7 +438,7 @@
         ],
         "action": "TouchUp",
         "next": [
-            "EntrustStart"
+            "EntrustClickStart"
         ]
     },
     // 无条件松手
@@ -456,7 +446,7 @@
         "desc": "无条件松手 然后开始委派",
         "action": "TouchUp",
         "next": [
-            "EntrustStart"
+            "EntrustClickStart"
         ],
         "focus": {
             "Node.Action.Succeeded": "警告，未识别到期望派遣数"
@@ -484,7 +474,7 @@
             "EntrustProbeCanStart"
         ],
         "next": [
-            "EntrustStart"
+            "EntrustClickStart"
         ]
     },
     // 点加号
@@ -504,8 +494,9 @@
         "post_wait_freezes": 1000
     },
     /* -------------------- 动作-开始委派 -------------------- */
-    "EntrustStart": {
-        "desc": "开始委派",
+    "EntrustClickStart": {
+        "desc": "[max] 开始委派",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "出击",
         "roi": [
@@ -518,10 +509,9 @@
         "post_wait_freezes": 1000,
         "rate_limit": 0,
         "next": [
-            "BaseErrorNext",
             "BaseStopNoMetal",
-            "EntrustStartSuccess",
-            "EntrustStart",
+            "EntrustClickStartSuccess",
+            "EntrustClickStart",
             "[JumpBack]BaseBranchError"
         ],
         "focus": {
@@ -529,7 +519,7 @@
         }
     },
     // 委派成功
-    "EntrustStartSuccess": {
+    "EntrustClickStartSuccess": {
         "desc": "委派成功",
         "recognition": "Or",
         "any_of": [
@@ -537,7 +527,7 @@
             "EntrustProbeMapText"
         ],
         "action": "Custom",
-        "custom_action": "EntrustStartSuccessAct",
+        "custom_action": "EntrustClickStartSuccessAct",
         "next": [
             "EntrustDailyUpdate"
         ]

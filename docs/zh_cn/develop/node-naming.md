@@ -113,7 +113,7 @@
 
 做法：把探针的 `recognition` / `expected` / `template` / `roi` 等识别字段原样搬到引用方，搬完删掉 `Probe` 节点。`Branch` 的单探针同样内联（`Branch` 自带 `recognition`，包装层没有额外语义）。
 
-**多条件 `And` 不适用**（v3.3）：`all_of` 组合两个以上条件时，子识别**保持独立 `Probe` 节点、按名字引用**，不要写成内联对象。命名节点才带得上 §7 的注册名校验、`box_index` 的落点指认（`EntrustMover` 的 `box_index: 1` 指的就是 `EntrustProbeMover`），也才好单独复测；内联对象没有名字，这三项全部落空。校验器 `A30-and-inline-sub`（warn）报内联对象。
+**多条件 `And` 不适用**（v3.3）：`all_of` 组合两个以上条件时，子识别**保持独立 `Probe` 节点、按名字引用**，不要写成内联对象。命名节点才带得上 §7 的注册名校验、`box_index` 的落点指认（`EntrustMoveToFind` 的 `box_index: 1` 指的就是 `EntrustProbeMover`），也才好单独复测；内联对象没有名字，这三项全部落空。校验器 `A30-and-inline-sub`（warn）报内联对象。
 
 多消费者（两处以上引用）保留 `Probe`：它承担的是复用，不是一次性判据。**"合并"这个话题只对通用 Probe 成立**——它被多处引用，本来就不合并。
 
