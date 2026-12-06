@@ -91,7 +91,7 @@
             115
         ],
         "next": [
-            // INFO 和 ActivityBranchGotoSuccess 相同
+            // INFO 和 ActivityBranchEPSuccess 相同
             "[JumpBack]BaseClickConfirm", // INFO 打完后自动跳回主页 若此EP已经打完 就会弹出跳转下一个EP的确认框
             "[JumpBack]ActivityBranchArrow",
             "[JumpBack]BaseBranchError"
@@ -157,13 +157,13 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "ActivityBranchGotoSuccess",
+            "ActivityBranchEPSuccess",
             "[JumpBack]BaseBranchError",
             "ActivityClickEP"
         ]
     },
     /* -------------------- 1-分支-前往EP成功 -------------------- */
-    "ActivityBranchGotoSuccess": {
+    "ActivityBranchEPSuccess": {
         "desc": "[end] 分支-前往EP成功",
         "recognition": "ColorMatch",
         "lower": [
