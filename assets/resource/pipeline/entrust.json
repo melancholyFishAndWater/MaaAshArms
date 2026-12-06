@@ -49,7 +49,7 @@
         "recognition": "Custom",
         "custom_recognition": "EntrustRewardableNowReco",
         "next": [
-            "EntrustClickRewardLevel",
+            "EntrustClickRewardableLevel",
             "EntrustEnterRewardStage",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseReturnHome"
@@ -67,7 +67,7 @@
         "timeout": 35000,
         "next": [
             "[JumpBack]EntrustProbeNow",
-            "EntrustClickRewardLevel",
+            "EntrustClickRewardableLevel",
             "EntrustEnterRewardStage",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseReturnHome"
@@ -298,7 +298,7 @@
             "EntrustEnterFormation",
             "EntrustClickDart",
             "[JumpBack]BaseBranchError",
-            "[JumpBack]EntrustClickRewardButton"
+            "[JumpBack]EntrustEnterReward"
         ]
     },
     /* -------------------- 动作-委派暗淡 -------------------- */
@@ -368,7 +368,7 @@
         "max_hit": 1,
         "next": [
             "[JumpBack]EntrustProbeNow",
-            "EntrustClickRewardLevel",
+            "EntrustClickRewardableLevel",
             "EntrustEnterRewardStage",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseReturnHome"

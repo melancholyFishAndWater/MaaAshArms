@@ -1,11 +1,11 @@
 {
     /*
-    INFO 委派（委托）
+    INFO 委派领取奖励
 
-    使用任务链结构 v3.10 校验年月日 26/11/12
-    使用节点命名与分类 v3.3 校验年月日 26/11/12
+    使用任务链结构 v4.0 校验年月日 26/12/06
+    使用节点命名与分类 v3.5 校验年月日 26/12/06
     */
-    /* -------------------- 动作-等待超时 -------------------- */
+    /* -------------------- 终止动作-等待超时 -------------------- */
     "EntrustStopRewardTimeout": {
         "desc": "[end] 领取超时",
         "action": "Custom",
@@ -13,7 +13,8 @@
     },
     /* -------------------- 动作-点进大关 -------------------- */
     "EntrustEnterRewardStage": {
-        "desc": "从主页进入领取奖励大关页面",
+        "desc": "[max] 从主页进入领取奖励大关页面",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "前往",
         "roi": [
@@ -25,15 +26,15 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
-            "EntrustClickRewardLevel", // INFO 委派完成关卡
+            "EntrustClickRewardableLevel", // INFO 委派完成关卡
             "[JumpBack]BaseBranchError",
             "EntrustEnterRewardStage"
         ]
     },
-    /* -------------------- 动作-选中小关 -------------------- */
-    "EntrustClickRewardLevel": {
-        "desc": "点击可领取的关卡",
+    /* -------------------- 动作-选中可领取的小关 -------------------- */
+    "EntrustClickRewardableLevel": {
+        "desc": "[max] 点击可领取的关卡",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "委派完成",
         "roi": [
@@ -51,15 +52,15 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
-            "EntrustClickRewardButton",
+            "EntrustEnterReward",
             "[JumpBack]BaseBranchError",
-            "EntrustClickRewardLevel"
+            "EntrustClickRewardableLevel"
         ]
     },
     /* -------------------- 动作-点击领取 -------------------- */
-    "EntrustClickRewardButton": {
-        "desc": "点击领取按钮",
+    "EntrustEnterReward": {
+        "desc": "[max] 点击领取按钮",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "EntrustProbeRewardButton"
@@ -67,10 +68,9 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "EntrustBranchBattleWin",
             "[JumpBack]BaseBranchError",
-            "EntrustClickRewardButton"
+            "EntrustEnterReward"
         ]
     },
     /* -------------------- 分支-战斗胜利 -------------------- */
@@ -84,9 +84,7 @@
             237,
             75
         ],
-        "rate_limit": 0,
         "next": [
-            "BaseErrorNext",
             "EntrustClickFinish",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseClickTapBox"
@@ -94,7 +92,8 @@
     },
     /* -------------------- 动作-领取完成 -------------------- */
     "EntrustClickFinish": {
-        "desc": "点击完成",
+        "desc": "[max] 点击完成",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "EntrustProbeFinishButton"
@@ -102,7 +101,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "EntrustClickFinish",
             "[JumpBack]BaseBranchError",
             "EntrustProbeRewardSuccess"
