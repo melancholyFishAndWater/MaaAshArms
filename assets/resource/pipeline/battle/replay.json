@@ -1,0 +1,90 @@
+{
+    /*
+    INFO 代理战斗
+
+    使用任务链结构 v4.0 校验年月日 26/12/06
+    使用节点命名与分类 v3.5 校验年月日 26/12/06
+    */
+    "TaskReplay": {
+        "desc": "代理作战",
+        "recognition": "And",
+        "all_of": [
+            "BattleProbeFormation"
+        ],
+        "next": [
+            "BattleStopNoMetal",
+            "BattleStopReplayLocked",
+            "ReplayClickEnable",
+            "[JumpBack]BaseProbeBlackPage",
+            "[JumpBack]BaseBranchError",
+            "BattleStopNoReplayAuto"
+        ],
+        "focus": {
+            "Node.PipelineNode.Failed": "代理作战编队失败"
+        }
+    },
+    /* -------------------- jp分支-补充成员 -------------------- */
+    "ReplayBranchReplenish": {
+        "desc": "[jp] 代理-补充成员数",
+        "recognition": "TemplateMatch",
+        "template": "Battle/NeedReplenish.png",
+        "roi": [
+            772,
+            402,
+            490,
+            162
+        ],
+        "next": [
+            "BattleClickReplenish",
+            "[JumpBack]BaseBranchError"
+        ]
+    },
+    /* -------------------- 动作-启用代理 -------------------- */
+    "ReplayClickEnable": {
+        "desc": "[max] 点击代理作战",
+        "max_hit": 10,
+        "recognition": "And",
+        "all_of": [
+            "BattleProbeReplayDart"
+        ],
+        "action": "Click",
+        "post_wait_freezes": 1000,
+        "next": [
+            "BattleBranchBuild",
+            "[JumpBack]ReplayBranchReplenish",
+            "BattleClickReplayAttack",
+            "[JumpBack]BaseBranchError",
+            "ReplayClickEnable"
+        ]
+    },
+    /* -------------------- 动作-代理出击 -------------------- */
+    "BattleClickReplayAttack": {
+        "desc": "代理-点击出击",
+        "recognition": "And",
+        "all_of": [
+            "BattleProbeReplayLight",
+            "BattleProbeActionLight"
+        ],
+        "box_index": 1,
+        "target_offset": [
+            20,
+            20,
+            -40,
+            -40
+        ],
+        "action": "Click",
+        "post_wait_freezes": 3000,
+        "timeout": 60000,
+        "rate_limit": 5000,
+        "next": [
+            "BaseErrorNext",
+            "BattleBranchBattle",
+            "[JumpBack]BattleClickSkip",
+            "[JumpBack]BaseBranchError",
+            "BattleClickReplayAttack"
+        ],
+        "focus": {
+            "Node.PipelineNode.Failed": "代理作战出发失败"
+        }
+    }
+}

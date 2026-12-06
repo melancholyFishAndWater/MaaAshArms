@@ -11,8 +11,6 @@ from dataclasses import field
 from pathlib import Path
 from typing import TypeGuard
 
-
-
 # --------------------------------------------------------------------------
 # 常量
 # --------------------------------------------------------------------------
@@ -461,7 +459,7 @@ def leading_word(name: str) -> str:
 def word_suffixes(name: str) -> list[str]:
     """名字在所有 CamelCase 边界处的后缀（含自身）。
 
-    `BattleClickReplay` -> ["BattleClickReplay", "ClickReplay", "Replay"]；
+    `ReplayClickEnable` -> ["ReplayClickEnable", "ClickReplay", "Replay"]；
     用来表达"`<前缀…><动词><宾语>`"，不要求前缀只有一个词（`StartUpClickIcon` 也成立）。
     """
     out: list[str] = []

@@ -34,8 +34,6 @@ from .model import (
     word_suffixes,
 )
 
-
-
 # --------------------------------------------------------------------------
 # A. pipeline
 # --------------------------------------------------------------------------
@@ -299,7 +297,9 @@ def check_a7_jumpback(ctx: Ctx) -> None:
                     )
                 elif name in jumpback_parents(node, ctx.nodes):
                     ctx.add(
-                        "A7-jumpback-target", "error", node.file,
+                        "A7-jumpback-target",
+                        "error",
+                        node.file,
                         find_line(node.file, node.name),
                         f"{node.name}.{key} 用 [JumpBack] 指向祖先节点 {name}（结构文档 §4）",
                     )
@@ -355,11 +355,13 @@ def _action_name_requires_action(name: str) -> bool:
     if name.startswith("Task") or name.endswith(("Success", "Failed", "End")):
         return False
     # StartUp 是任务前缀，不把 StartUpProbeHome 的 Start 当作动作。
-    body = name[len("StartUp"):] if name.startswith("StartUp") else name
+    body = name[len("StartUp") :] if name.startswith("StartUp") else name
     roles = ("Probe", "Branch", *VERBS)
     for suffix in [body, *word_suffixes(body)]:
         for role in roles:
-            if suffix == role or (suffix.startswith(role) and suffix[len(role):len(role) + 1].isupper()):
+            if suffix == role or (
+                suffix.startswith(role) and suffix[len(role) : len(role) + 1].isupper()
+            ):
                 return role in VERBS
     return False
 
@@ -368,7 +370,7 @@ def check_a13_naming(ctx: Ctx) -> None:
     """A13：命名规范（动词、层级、参数键、文件命名）与旧前缀/同义词检查。"""
     generic = ctx.generic_nodes
     # 每个文件接受的"任务前缀"：出现 ≥2 次的第一个 CamelCase 词
-    # （不看 entry 名，因为一个文件可能有 BattleAuto / TaskBattleReplay 这类入口名）
+    # （不看 entry 名，因为一个文件可能有 BattleAuto / TaskReplay 这类入口名）
     prefixes: dict[Path, set[str]] = {}
     by_file: dict[Path, list[str]] = {}
     for name, info in ctx.nodes.items():
@@ -396,7 +398,10 @@ def check_a13_naming(ctx: Ctx) -> None:
                 break
         if "action" not in data and _action_name_requires_action(name):
             ctx.add(
-                "A13-action-missing", "error", info.file, line,
+                "A13-action-missing",
+                "error",
+                info.file,
+                line,
                 f"{name} 按 node-naming.md §4 动词表命名为动作节点，必须显式包含 action 字段",
             )
         if info.file.name == "base.json" or name in generic:
@@ -491,6 +496,7 @@ def check_a13_references(ctx: Ctx) -> None:
     这几条都是**今天一条都不报**的护栏：写它们是为了以后别写错，不是为了现在挑错。
     判定只看结构，不看语义，所以规则本身也有限——见 README「功能取舍」。
     """
+
     # §7 参数键用 snake_case（键名进 agent，改名要动两处，所以越早拦住越省事）
     def custom_keys(data, where: str) -> None:
         if isinstance(data, dict):
@@ -572,19 +578,21 @@ def _is_inverse_guard(data: dict) -> bool:
     return isinstance(recognition, dict) and recognition.get("inverse") is True
 
 
-def _clicks_confirm(
-    name: str | None, data: dict, nodes: dict[str, Node]
-) -> bool:
+def _clicks_confirm(name: str | None, data: dict, nodes: dict[str, Node]) -> bool:
     """外层候选有动作且自身/子识别含确认标记；子探针不要求动作，引用按路径防环。"""
     if "action" not in data:
         return False
 
-    def contains_confirm(current_name: str | None, current: dict, seen: frozenset[str]) -> bool:
+    def contains_confirm(
+        current_name: str | None, current: dict, seen: frozenset[str]
+    ) -> bool:
         if _has_confirm_mark(current_name, current):
             return True
         recognition = current.get("recognition")
         typ = recognition.get("type") if isinstance(recognition, dict) else recognition
-        params = recognition.get("param", {}) if isinstance(recognition, dict) else current
+        params = (
+            recognition.get("param", {}) if isinstance(recognition, dict) else current
+        )
         if typ not in ("And", "Or") or not isinstance(params, dict):
             return False
         key = "all_of" if typ == "And" else "any_of"
@@ -594,7 +602,11 @@ def _clicks_confirm(
                     return True
             elif isinstance(item, str):
                 sub = _resolve_candidate(item, nodes)
-                if sub and sub[0] not in seen and contains_confirm(sub[0], sub[1], seen | {sub[0]}):
+                if (
+                    sub
+                    and sub[0] not in seen
+                    and contains_confirm(sub[0], sub[1], seen | {sub[0]})
+                ):
                     return True
         return False
 

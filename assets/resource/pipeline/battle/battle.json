@@ -2,8 +2,8 @@
     /*
     INFO 通用战斗
 
-    使用任务链结构 v3.10 校验年月日 26/11/06
-    使用节点命名与分类 v3.3 校验年月日 26/11/06
+    使用任务链结构 v4.0 校验年月日 26/12/06
+    使用节点命名与分类 v3.5 校验年月日 26/12/06
     */
     /* -------------------- 通用探测 -------------------- */
     // 战斗加载中
@@ -190,7 +190,7 @@
         ]
     },
     /* -------------------- 通用动作 -------------------- */
-    // 跳过剧情
+    // jp动作-跳过剧情
     "BattleClickSkip": {
         "desc": "[jp] 点击跳过剧情",
         "recognition": "OCR",
@@ -204,7 +204,7 @@
         "action": "Click",
         "post_wait_freezes": 1000
     },
-    // 再次出击
+    // jp动作-再次出击
     "BattleClickReattack": {
         "desc": "[jp] 点击再次出击 进入编队页面",
         "recognition": "OCR",
@@ -218,36 +218,7 @@
         "action": "Click",
         "post_wait_freezes": 1000
     },
-    // 合金不足
-    "BattleStopNoMetal": {
-        "desc": "[end] 合金不足",
-        "recognition": "Custom",
-        "custom_recognition": "BattleStopNoMetalReco",
-        "action": "StopTask",
-        "focus": {
-            "Node.Recognition.Succeeded": "合金不足 任务结束"
-        }
-    },
-    /* -------------------- 动作-补充成员 -------------------- */
-    "BattleClickReplenish": {
-        "desc": "[end] 点击补充按钮",
-        "recognition": "OCR",
-        "expected": [
-            "一键",
-            "补充"
-        ],
-        "roi": [
-            233,
-            659,
-            104,
-            34
-        ],
-        "action": "Click",
-        "post_wait_freezes": 1000
-    },
-    /* -------------------- 动作-进入出击页 -------------------- */
-    // INFO 进入出击
-    // PERF
+    // jp动作-进入出击主页
     "BattleEnterHome": {
         "desc": "[jp] 进入出击页面",
         "recognition": "OCR",
@@ -261,24 +232,17 @@
         "action": "Click",
         "post_wait_freezes": 1000
     },
-    /* -------------------- 收尾 -------------------- */
-    // 无法出击
-    "BattleStopNoProps": {
-        "desc": "[end] 战役道具不足",
-        "recognition": "OCR",
-        "expected": "道具不足",
-        "roi": [
-            356,
-            344,
-            617,
-            34
-        ],
+    // 终止动作-合金不足
+    "BattleStopNoMetal": {
+        "desc": "[end] 合金不足",
+        "recognition": "Custom",
+        "custom_recognition": "BattleStopNoMetalReco",
         "action": "StopTask",
         "focus": {
-            "Node.Recognition.Succeeded": "道具不足 任务结束"
+            "Node.Recognition.Succeeded": "合金不足 任务结束"
         }
     },
-    // 代理锁定
+    // 终止动作-代理锁定
     "BattleStopReplayLocked": {
         "desc": "[end] 代理作战锁定",
         "recognition": "TemplateMatch",
@@ -295,25 +259,23 @@
             "Node.Recognition.Succeeded": "代理作战锁定 任务结束"
         }
     },
-    /* -------------------- 分支-需要建造 -------------------- */
-    "BattleBranchBuild": {
-        "desc": "需要建造",
+    // 终止动作-无法出击
+    "BattleStopNoProps": {
+        "desc": "[end] 战役道具不足",
         "recognition": "OCR",
-        "expected": "建造",
+        "expected": "道具不足",
         "roi": [
-            265,
-            170,
-            406,
-            365
+            356,
+            344,
+            617,
+            34
         ],
-        "next": [
-            "TaskFastFactory"
-        ],
+        "action": "StopTask",
         "focus": {
-            "Node.Recognition.Succeeded": "DOLLS不足 需要建造"
+            "Node.Recognition.Succeeded": "道具不足 任务结束"
         }
     },
-    /* -------------------- 动作-没有自律和代理 -------------------- */
+    // 终止动作-没有自律和代理
     "BattleStopNoReplayAuto": {
         "desc": "没有自律和代理",
         "recognition": "And",
@@ -329,46 +291,28 @@
             "Node.Recognition.Succeeded": "没有代理和自律开关 任务结束"
         }
     },
-    /* -------------------- 1-分支-自律作战编队 -------------------- */
-    "BattleBranchAutoFormation": {
-        "desc": "自律作战",
-        "recognition": "And",
-        "all_of": [
-            "BattleProbeFormation"
+    // end动作-补充成员
+    "BattleClickReplenish": {
+        "desc": "[end] 点击补充按钮",
+        "recognition": "OCR",
+        "expected": [
+            "一键",
+            "补充"
         ],
-        "next": [
-            "BattleStopNoMetal",
-            "BattleBranchBuild", // INFO 与代理的方式不太一样 代理是启用代理后才是真正的队伍 所以不需要提前判
-            "[JumpBack]BattleBranchAutoReplenish",
-            "BattleClickAuto",
-            "BattleClickAutoAttack",
-            "[JumpBack]BaseProbeBlackPage",
-            "[JumpBack]BaseBranchError",
-            "BattleStopNoReplayAuto"
-        ]
-    },
-    /* -------------------- 1-动作-启用自律 -------------------- */
-    "BattleClickAuto": {
-        "desc": "[max] 点击自律作战按钮",
-        "max_hit": 10,
-        "recognition": "And",
-        "all_of": [
-            "BattleProbeAutoDart"
+        "roi": [
+            233,
+            659,
+            104,
+            34
         ],
         "action": "Click",
-        "post_wait_freezes": 1000,
-        "next": [
-            "BattleBranchBuild",
-            "BattleClickAutoAttack",
-            "[JumpBack]BaseBranchError",
-            "BattleClickAuto"
-        ]
+        "post_wait_freezes": 1000
     },
-    /* -------------------- 1-分支-补充成员 -------------------- */
-    "BattleBranchAutoReplenish": {
-        "desc": "[jp] 自律-补充成员数",
+    /* -------------------- 通用分支-需要建造 -------------------- */
+    "BattleBranchBuild": {
+        "desc": "需要建造",
         "recognition": "OCR",
-        "expected": "补充",
+        "expected": "建造",
         "roi": [
             265,
             170,
@@ -376,121 +320,10 @@
             365
         ],
         "next": [
-            "BattleClickReplenish",
-            "[JumpBack]BaseBranchError"
-        ]
-    },
-    /* -------------------- 1-动作-自律出击 -------------------- */
-    "BattleClickAutoAttack": {
-        "desc": "自律-点击出击",
-        "recognition": "And",
-        "all_of": [
-            "BattleProbeAutoLight",
-            "BattleProbeActionLight"
-        ],
-        "box_index": 1,
-        "target_offset": [
-            20,
-            20,
-            -40,
-            -40
-        ],
-        "action": "Click",
-        "post_wait_freezes": 3000,
-        "timeout": 60000,
-        "rate_limit": 5000,
-        "next": [
-            "BaseErrorNext",
-            "BattleBranchBattle",
-            "[JumpBack]BattleClickSkip",
-            "[JumpBack]BaseBranchError",
-            "BattleClickAutoAttack"
+            "TaskFastFactory"
         ],
         "focus": {
-            "Node.PipelineNode.Failed": "作战出发失败"
-        }
-    },
-    /* -------------------- 2-分支-代理作战编队 -------------------- */
-    "BattleBranchReplayFormation": {
-        "desc": "代理作战",
-        "recognition": "And",
-        "all_of": [
-            "BattleProbeFormation"
-        ],
-        "next": [
-            "BattleStopNoMetal",
-            "BattleStopReplayLocked",
-            "BattleClickReplay",
-            "[JumpBack]BaseProbeBlackPage",
-            "[JumpBack]BaseBranchError",
-            "BattleStopNoReplayAuto"
-        ],
-        "focus": {
-            "Node.PipelineNode.Failed": "代理作战编队失败"
-        }
-    },
-    /* -------------------- 2-动作-启用代理 -------------------- */
-    "BattleClickReplay": {
-        "desc": "[max] 点击代理作战",
-        "max_hit": 10,
-        "recognition": "And",
-        "all_of": [
-            "BattleProbeReplayDart"
-        ],
-        "action": "Click",
-        "post_wait_freezes": 1000,
-        "next": [
-            "BattleBranchBuild",
-            "[JumpBack]BattleBranchReplayReplenish",
-            "BattleClickReplayAttack",
-            "[JumpBack]BaseBranchError",
-            "BattleClickReplay"
-        ]
-    },
-    /* -------------------- 2-分支-补充成员 -------------------- */
-    "BattleBranchReplayReplenish": {
-        "desc": "[jp] 代理-补充成员数",
-        "recognition": "TemplateMatch",
-        "template": "Battle/NeedReplenish.png",
-        "roi": [
-            772,
-            402,
-            490,
-            162
-        ],
-        "next": [
-            "BattleClickReplenish",
-            "[JumpBack]BaseBranchError"
-        ]
-    },
-    /* -------------------- 2-动作-代理出击 -------------------- */
-    "BattleClickReplayAttack": {
-        "desc": "代理-点击出击",
-        "recognition": "And",
-        "all_of": [
-            "BattleProbeReplayLight",
-            "BattleProbeActionLight"
-        ],
-        "box_index": 1,
-        "target_offset": [
-            20,
-            20,
-            -40,
-            -40
-        ],
-        "action": "Click",
-        "post_wait_freezes": 3000,
-        "timeout": 60000,
-        "rate_limit": 5000,
-        "next": [
-            "BaseErrorNext",
-            "BattleBranchBattle",
-            "[JumpBack]BattleClickSkip",
-            "[JumpBack]BaseBranchError",
-            "BattleClickReplayAttack"
-        ],
-        "focus": {
-            "Node.PipelineNode.Failed": "代理作战出发失败"
+            "Node.Recognition.Succeeded": "DOLLS不足 需要建造"
         }
     },
     /* -------------------- 分支-战斗中 -------------------- */
@@ -515,7 +348,7 @@
         "focus": {
             // INFO 失败难以回退 交由用户处理
             "Node.PipelineNode.Failed": {
-                "content": "等待战斗结束失败",
+                "content": "等待战斗结束时失败",
                 "display": [
                     "log",
                     "notification",

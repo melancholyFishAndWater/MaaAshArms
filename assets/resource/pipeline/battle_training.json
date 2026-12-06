@@ -183,7 +183,7 @@
         "action": "Click",
         "post_wait_freezes": 2000,
         "next": [
-            "BattleBranchReplayFormation",
+            "TaskReplay",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseProbeBlackPage"
         ]
