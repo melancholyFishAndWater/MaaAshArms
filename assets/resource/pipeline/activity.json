@@ -2,8 +2,8 @@
     /*
     INFO 自动活动任务
 
-    使用任务链结构 v4.0 校验年月日 26/12/05
-    使用节点命名与分类 v3.5 校验年月日 26/12/05
+    使用任务链结构 v4.0 校验年月日 26/12/06
+    使用节点命名与分类 v3.5 校验年月日 26/12/06
     */
     "TaskActivity": {
         "desc": "自动活动",
@@ -14,6 +14,7 @@
             "ActivityStopNoActivity"
         ]
     },
+    // 终止动作-不在获得界面
     "ActivityStopNoActivity": {
         "desc": "不在活动页面",
         "recognition": "And",
@@ -59,7 +60,7 @@
         ],
         "order_by": "Expected"
     },
-    /* -------------------- 动作-A评价结束 -------------------- */
+    /* -------------------- 终止动作-A评价 -------------------- */
     "ActivityStopA": {
         "desc": "战斗胜利但A评价",
         "recognition": "TemplateMatch",
@@ -75,7 +76,9 @@
             "Node.Recognition.Succeeded": "A评价 任务结束"
         }
     },
-    /* -------------------- 2-分支-有关卡锁 -------------------- */
+    /* -------------------- 2-分支-有关卡锁 -------------------- 
+    用于加快任务链的执行速度 跳过部分多余步骤
+    */
     "ActivityBranchLevelLock": {
         "desc": "分支-有关卡锁",
         "recognition": "TemplateMatch",
@@ -133,12 +136,12 @@
             30
         ],
         "next": [
-            "ActivityClickGoto",
+            "ActivityClickEP",
             "[JumpBack]BaseBranchError"
         ]
     },
     /* -------------------- 1-动作-前往EP -------------------- */
-    "ActivityClickGoto": {
+    "ActivityClickEP": {
         "desc": "[max] 分支-前往EP",
         "max_hit": 10,
         "recognition": "OCR",
@@ -156,7 +159,7 @@
         "next": [
             "ActivityBranchGotoSuccess",
             "[JumpBack]BaseBranchError",
-            "ActivityClickGoto"
+            "ActivityClickEP"
         ]
     },
     /* -------------------- 1-分支-前往EP成功 -------------------- */
@@ -174,7 +177,7 @@
             7
         ],
         "count": 380,
-        "roi": "ActivityClickGoto",
+        "roi": "ActivityClickEP",
         "roi_offset": [
             -99,
             20,
@@ -195,12 +198,12 @@
             "ActivityProbeArrow"
         ],
         "next": [
-            "ActivityStopEnd",
-            "ActivityClickArrow",
+            "ActivityStopEnd", // INFO 最后一个箭头上面有 关卡完成的文字 却没有跳转EP的确认框 视为全部关卡完成 
+            "ActivityEnterFormation",
             "[JumpBack]BaseBranchError"
         ]
     },
-    /* -------------------- 1-动作-全部完成 -------------------- */
+    /* -------------------- 1-终止动作-全部完成 -------------------- */
     "ActivityStopEnd": {
         "desc": "[end] 全部关卡完成 任务结束",
         "recognition": "OCR",
@@ -220,9 +223,9 @@
             "Node.PipelineNode.Succeeded": "无可战斗关卡 任务结束"
         }
     },
-    /* -------------------- 1-动作-关卡箭头 -------------------- */
-    "ActivityClickArrow": {
-        "desc": "[max] 点击关卡箭头",
+    /* -------------------- 1-动作-进入编队 -------------------- */
+    "ActivityEnterFormation": {
+        "desc": "[max] 点击关卡箭头 进入编队页面",
         "max_hit": 10,
         "recognition": "And",
         "all_of": [
@@ -232,7 +235,7 @@
         "post_wait_freezes": 1000,
         "next": [
             "TaskAuto",
-            "ActivityClickArrow",
+            "ActivityEnterFormation",
             "[JumpBack]BaseBranchError"
         ]
     }
