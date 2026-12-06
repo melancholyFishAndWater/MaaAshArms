@@ -97,7 +97,7 @@
                 "entrust_daily",
                 "entrust_inputs"
             ],
-            "description": "此任务必须位于[任务奖励]前，才能领取今日委派奖励",
+            "description": "此任务必须位于[任务奖励]或[训练所]前，才能领取今日委派奖励<br/>明天领其实也不影响",
             "pipeline_override": {
                 "BaseProbeFreezes": {
                     "roi": [
