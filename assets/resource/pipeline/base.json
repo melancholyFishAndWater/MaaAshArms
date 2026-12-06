@@ -263,7 +263,8 @@
         }
     },
     "BaseClickTapBox": {
-        "desc": "点击tap区域",
+        "desc": "[max] 点击tap区域",
+        "max_hit": 30,
         "action": "Click",
         "target": [
             640,
