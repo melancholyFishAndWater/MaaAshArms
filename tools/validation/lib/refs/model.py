@@ -49,7 +49,6 @@ VERBS = (
     "Choose",
     "Click",
     "Enter",
-    "Start",
     "Close",
     "Move",
     "Stop",

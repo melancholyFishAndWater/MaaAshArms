@@ -191,7 +191,6 @@
 
 | 动词 | 用途 | 示例 |
 | --- | --- | --- |
-| `Start` | 启动一条正式流程 | `EntrustStart`（点出击开始委派） |
 | `TouchDown` / `TouchUp` | 按住、松手 | `EntrustTouchDown`、`EntrustTouchUp`、`EntrustTouchUp2` |
 | `Move` | 滑动、移动列表 | `BaseMoveUp`、`BaseMoveRight`、`TrainInfoMover` |
 | `Close` | 关掉弹窗/页面 | `NoticeClose`、`TrainCloseStatusArrow` |
