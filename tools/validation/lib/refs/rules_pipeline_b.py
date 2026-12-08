@@ -254,28 +254,47 @@ ERROR_NEXT = "BaseErrorNext"
 
 
 def check_a20_jp_self_loop(ctx: Ctx) -> None:
-    """`[jp]` 节点不许自环（pipeline-structure.md §0、node-naming.md §3）。
+    """禁止自身或嵌套子流程以 JumpBack 回到当前节点；普通自环合法。
 
-    `desc` 带 `[jp]` 的语义是「兜底动作，只补一次」。`next` 里出现自己就把"补一次"写成了
-    "补到成功"：两种语义在日志里分不开，而且会绕过调用方（调用方以为它已经补完了）。
-
-    要重复补就去掉 `[jp]`、按自环动作写（按 A21 配有限 `max_hit`）；
-    要只补一次就 `next` 里不放自己。
+    不以 desc 标记推断引用语义。沿 next/on_error 的有效静态引用遍历，
+    包括普通引用和 JumpBack 子链；动态 anchor/override 不在此检查中推演。
+    每个起点只报一次，visited 防止普通自环和多节点环导致遍历不终止。
     """
-    for node in ctx.nodes.values():
-        desc = node.data.get("desc")
-        if not isinstance(desc, str) or "jp" not in desc_tags(desc):
-            continue
-        names = [parse_ref(item)[0] for item in to_list(node.data.get("next"))]
-        if node.name in names:
-            ctx.add(
-                "A20-jp-self-loop",
-                "error",
-                node.file,
-                find_line(node.file, node.name),
-                f"{node.name}.desc 带 [jp]（只补一次）但 next 里有自己："
-                f"要重复补就去掉 [jp] 按自环动作写（并配有限 max_hit），要补一次就别放自己",
-            )
+    for root in ctx.nodes.values():
+        pending: list[tuple[str, tuple[str, ...]]] = [(root.name, (root.name,))]
+        visited: set[str] = set()
+        while pending:
+            name, path = pending.pop()
+            if name in visited:
+                continue
+            visited.add(name)
+            node = ctx.nodes.get(name)
+            if node is None:
+                continue
+            found = False
+            for field, items in ref_lists(node.data):
+                for item in items:
+                    target, jump, enabled = parse_ref(item)
+                    if not enabled or target is None or target not in ctx.nodes:
+                        continue
+                    if target == root.name and jump:
+                        ctx.add(
+                            "A20-jp-self-loop",
+                            "error",
+                            node.file,
+                            find_line(node.file, node.name),
+                            f"{root.name}.子流程通过 {node.name}.{field} 的 JumpBack 引用回到自身："
+                            f"{' -> '.join((*path, '[JumpBack]' + target))}；"
+                            "自身及嵌套子流程返回自身须用普通引用，外部调用仍可用 JumpBack",
+                        )
+                        found = True
+                        break
+                    if target not in visited:
+                        pending.append((target, (*path, target)))
+                if found:
+                    break
+            if found:
+                break
 
 
 def check_a21_self_loop_max_hit(ctx: Ctx) -> None:

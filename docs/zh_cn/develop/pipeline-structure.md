@@ -1,6 +1,8 @@
 # 任务链结构
 
-版本号: v4.0
+版本号: v4.1
+
+**v4.1 变更**：A20 按实际 JumpBack 引用检查自身及嵌套子流程的递归回跳，允许普通自环，不按 `desc` 的 `[jp]` 标记禁止重试。
 
 **v4.0 变更**：自环重试采用有限 `max_hit` 与结构条件清零；删除工作循环分类及其旧写法。
 `BaseErrorNext` 的移除和存量自环节点补充 `max_hit` 留待未来逐步进行，本次不批量迁移 pipeline。
@@ -67,11 +69,14 @@
 `timeout` 只限制当前候选轮询一直无命中的等待；自环或 jp 子链持续命中时，它不限制循环总时长。
 一次性初始化与业务总次数仍按其原有语义配置 `max_hit`，不能把需要累计的业务次数放在自动清零的自环上。
 
-### `[jp]` 节点不许自环
+### 自身及嵌套子流程不以 JumpBack 返回自身
 
-`desc` 带 `[jp]` 表示单次执行后交还调用方，不代表整个 task 只能命中一次。
-它自身的 `next` 不许包含自己（`A20-jp-self-loop`）；需要自环重试时去掉 `[jp]` 标记。
-引用处也不使用 `[JumpBack]自身`。
+`desc` 的 `[jp]` 提示外部调用使用 `[JumpBack]`，子流程结束后交还调用方；不禁止内部普通自环。
+节点自身及其嵌套子流程不得再以 `[JumpBack]` 引用回该节点（`A20-jp-self-loop`）。
+例如 `A.next = ["A", "B"]` 合法；`A.next = ["[JumpBack]A"]` 或
+`A -> B -> [JumpBack]A` 不合法；外部 `Caller -> [JumpBack]A` 仍合法。
+检查沿 `next` / `on_error` 的有效静态引用遍历，包含普通引用和 JumpBack 子链；
+禁用引用不参与，不推演动态锚点或运行时覆盖。普通自环仍需有限 `max_hit`（A21）。
 
 ### `BaseErrorNext` 的过渡期
 
@@ -335,7 +340,7 @@ shadowed 只查同一候选列表的顺序，不推演截图、额度耗尽后�
 | 规则 | 级别 | 判据 |
 | --- | --- | --- |
 | `A17-guard-in-next` | info | 节点的 `next` 里含本节点 `recognition` 用到的同一个探针（重复识别） |
-| `A20-jp-self-loop` | error | `desc` 带 `[jp]` 的节点，`next` 里含自己（见「〇」节） |
+| `A20-jp-self-loop` | error | 自身及嵌套子流程以 JumpBack 引用回自身；普通自环合法（见「〇」节） |
 | `A21-self-loop-without-max-hit` | warn | `next` 含自身但没有有限正整数 `max_hit`；静态预算提示，不证明无限循环（见「〇」节） |
 | `A22-error-next-not-first` | warn | 引用了 `BaseErrorNext` 但不在 `next[0]`（见「〇」节） |
 | `A23-section-comment-probe` | warn | 分节注释下面紧跟非通用 `Probe`（见「〇」节「注释口径」） |

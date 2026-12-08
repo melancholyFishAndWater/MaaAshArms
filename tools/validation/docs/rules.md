@@ -49,7 +49,7 @@
 | 命名 | `A13-*`（`branch-action` / `branch-next` / `branch-recognition` / `click-synonym` / `legacy-prefix` / `missing-prefix` / `probe-action` / `probe-next` / `verb` / `file-case` / `key-case`）、`A27-click-ok-banned` | 节点命名与分类、同义写法、参数键 snake_case、片段文件名；`Ok` 结尾禁用（确认统一 `*Confirm`） |
 | 语义 | `A15-error-branch-jumpback` / `A15-error-branch-shadowed` / `A15-error-branch-conflict`、`A17-guard-in-next`、`A28-next-list-cap` | 通用错误分支位次（shadowed 提示潜在遮蔽，conflict 为 error）；守卫探针重复识别；候选数量复核 |
 | `desc` 标记 | `A19-desc-marker-unknown` / `A19-desc-marker-mismatch` / `A19-desc-marker-end` | 方括号标记（`[end]` / `[jp]` / `[once]` / `[max]`）与字段对不上 |
-| 自环与兜底 | `A20-jp-self-loop`（error）、`A21-self-loop-without-max-hit`（warn）、`A22-error-next-not-first`（warn） | `[jp]` 不许自环；自环配置有限 `max_hit`（A21，不证明无限循环），引用时仍须排 `next[0]`（A22） |
+| 自环与兜底 | `A20-jp-self-loop`（error）、`A21-self-loop-without-max-hit`（warn）、`A22-error-next-not-first`（warn） | 自身及嵌套子流程不得以 JumpBack 返回自身，普通自环合法；自环配置有限 `max_hit`（A21，不证明无限循环），引用时仍须排 `next[0]`（A22） |
 | 可读性 | `A23-section-comment-probe`、`A24-node-comment-missing` | 分节注释下紧跟的节点类型；主干节点缺注释 |
 | 停用与内联 | `A25-ensure-banned`、`A26-single-consumer-probe`、`A30-and-inline-sub` | `Ensure` 类别停用；单探针内联；多条件 `And` 内联子识别 |
 | 识别预算 | `A29-and-box-index`、`A30` | `And` 组合多条件要显式 `box_index`（只报带 `action` 的节点） |
@@ -96,11 +96,11 @@
 今天 65 个带 `[jp]` 的节点里有 25 个还带 `next`，标不标都不构成判据。标记按**开头连续**的那几个算
 （`[once][jp] …`），正文里当括号用的字（"点击[确认]按钮"）不算，所以那类不会误报。三条都能 `--ignore` 单独放行。
 
-`A20` / `A21` / `A22` 按任务链结构 v4.0 检查：
+`A20` / `A21` / `A22` 按任务链结构 v4.1 检查：
 
 | 规则 | 级别 | 判据 |
 | --- | --- | --- |
-| `A20-jp-self-loop` | error | `desc` 带 `[jp]` 的节点，`next` 含自身 |
+| `A20-jp-self-loop` | error | 自身及嵌套子流程沿有效 `next` / `on_error` 静态引用以 JumpBack 返回自身；不依赖 desc 标记，普通自环合法 |
 | `A21-self-loop-without-max-hit` | warn | 自环未配置正整数且小于 UINT_MAX（4294967295）的 `max_hit`；布尔、字符串、0 和默认无限值均不算有限预算 |
 | `A22-error-next-not-first` | warn | 存量 `BaseErrorNext` 不在 `next[0]` |
 

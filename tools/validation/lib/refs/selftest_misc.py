@@ -324,7 +324,7 @@ def _checks_rest(checks: list[tuple]) -> None:
     check_a22_error_next_first(loop_ctx)
     ids = {(f.id, f.message.split(".")[0]) for f in loop_ctx.findings}
     checks += [
-        (("A20-jp-self-loop", "XJpLoop") in ids, "jp 自环仍报 error"),
+        (not any(i == "A20-jp-self-loop" for i, _ in ids), "desc 带 jp 的普通自环合法"),
         (all(("A21-self-loop-without-max-hit", n) in ids
              for n in ("XMissing", "XOld", *(f"XBad{i}" for i in range(6)))),
          "缺失或无效有限预算报 A21，旧 BEN 不豁免"),
@@ -332,6 +332,34 @@ def _checks_rest(checks: list[tuple]) -> None:
                  ("XGood", "XOldGood", "XMaxFinite", "XJpLeaf") for i, n in ids),
          "有限自环预算通过，不要求 jp 叶子预算"),
         (("A22-error-next-not-first", "XErrNotFirst") in ids, "保留 BEN 位置检查"),
+    ]
+
+    # A20：检查实际 JumpBack 引用，不按 desc 标记否定普通自环。
+    jp_ctx = synth_ctx({
+        "External": {"next": ["[JumpBack]Plain"]},
+        "Plain": {"desc": "[jp] 子流程", "next": ["Plain", "Leaf"]},
+        "Leaf": {},
+        "Direct": {"next": ["[JumpBack]Direct"]},
+        "Root": {"next": ["[JumpBack]Child"]},
+        "Child": {"next": ["Grandchild"]},
+        "Grandchild": {"next": [{"name": "Root", "jump_back": True}]},
+        "Object": {"next": [{"name": "[JumpBack]Object"}]},
+        "Disabled": {"next": [{"name": "Disabled", "jump_back": True, "enabled": False}]},
+        "ErrorRoot": {"on_error": ["ErrorChild"]},
+        "ErrorChild": {"next": ["[JumpBack]ErrorRoot"]},
+        "CycleA": {"next": ["CycleB"]},
+        "CycleB": {"next": ["CycleA", "Missing"]},
+    })
+    check_a20_jp_self_loop(jp_ctx)
+    jp_roots = {f.message.split(".")[0] for f in jp_ctx.findings}
+    checks += [
+        (not jp_roots.intersection({"External", "Plain", "Leaf", "Disabled", "CycleA", "CycleB"}),
+         "外部 jp 调用、普通自环/多节点环和禁用 jp 不误报"),
+        ({"Direct", "Root", "Child", "Object", "ErrorRoot"} <= jp_roots,
+         "无 desc 标记的直接/多层 jp 回到自身、对象引用及错误分支均报错"),
+        (any("Root -> Child -> Grandchild -> [JumpBack]Root" in f.message
+             for f in jp_ctx.findings), "嵌套 jp 报错包含完整路径"),
+        (len(jp_ctx.findings) == len(jp_roots), "每个起点只报告一次"),
     ]
 
     # A25：Ensure 存量节点只报 warn（v3.1 类别停用，节点待删）
