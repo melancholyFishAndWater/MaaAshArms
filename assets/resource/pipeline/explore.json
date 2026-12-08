@@ -2,42 +2,23 @@
     /*
     INFO 探索任务
 
-    使用任务链结构 v3.10 校验年月日 26/11/11
-    使用节点命名与分类 v3.3 校验年月日 26/11/11
+    使用任务链结构 v4.0 校验年月日 26/11/11
+    使用节点命名与分类 v3.5 校验年月日 26/11/11
     */
     "TaskExplore": {
         "desc": "探索任务",
         "next": [
-            "ExploreEnterBattleHome",
             "ExploreBranchHome",
-            "[JumpBack]BaseReturnHome"
-        ]
-    },
-    /* -------------------- 动作-出击主页 -------------------- */
-    "ExploreEnterBattleHome": {
-        "desc": "进入出击页面",
-        "recognition": "OCR",
-        "expected": "出击作战",
-        "roi": [
-            805,
-            288,
-            460,
-            111
-        ],
-        "action": "Click",
-        "post_wait_freezes": 1000,
-        "timeout": 60000,
-        "rate_limit": 3000,
-        "next": [
-            "BaseErrorNext",
             "ExploreEnterHome",
-            "ExploreEnterBattleHome",
+            "[JumpBack]BattleEnterHome",
+            "[JumpBack]BaseReturnHome",
             "[JumpBack]BaseBranchError"
         ]
     },
     /* -------------------- 动作-探索主页 -------------------- */
     "ExploreEnterHome": {
-        "desc": "进入探索主页",
+        "desc": "[max] 进入探索主页",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "探索",
         "roi": [
@@ -49,7 +30,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "ExploreBranchHome",
             "[JumpBack]BaseBranchError",
             "ExploreEnterHome"
@@ -74,6 +54,7 @@
             "[JumpBack]ExploreClickSwitchLevel"
         ]
     },
+    // 没有探索次数
     "ExploreProbeNoTimes": {
         "desc": "[end] 没有探索次数",
         "recognition": "OCR",
@@ -132,22 +113,23 @@
     },
     /* -------------------- 动作-开始探索 -------------------- */
     "ExploreClickStart": {
-        "desc": "开始探索",
+        "desc": "[max] 开始探索",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "ExploreProbeLevel",
-            "ExploreProbeStartButton"
+            "ExploreProbeStartButtonLight"
         ],
         "box_index": 1,
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "ExploreClickLevel",
             "ExploreClickStart",
             "[JumpBack]BaseBranchError"
         ]
     },
+    // 是目标关卡
     "ExploreProbeLevel": {
         "desc": "[end] 是目标关卡",
         "recognition": "OCR",
@@ -159,8 +141,9 @@
             50
         ]
     },
-    "ExploreProbeStartButton": {
-        "desc": "[end] 有开始探索按钮",
+    // 开始探索按钮可以点击
+    "ExploreProbeStartButtonLight": {
+        "desc": "[end] 开始探索按钮可以点击",
         "recognition": "TemplateMatch",
         "template": "Explore/StartLight.png",
         "method": 10001,
@@ -171,7 +154,7 @@
             42
         ]
     },
-    /* -------------------- 动作-按钮暗淡 -------------------- */
+    /* -------------------- 终止动作-按钮暗淡 -------------------- */
     "ExploreStopStartDart": {
         "desc": "[end] 开始探索按钮暗淡",
         "recognition": "TemplateMatch",
@@ -203,15 +186,15 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "ExploreClickGiveUp",
             "ExploreClickLevel",
             "[JumpBack]BaseBranchError"
         ]
     },
-    // 点击放弃
+    /* -------------------- 动作-点击放弃 -------------------- */
     "ExploreClickGiveUp": {
-        "desc": "点击放弃",
+        "desc": "[max] 点击放弃",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": [
             "放弃",
@@ -226,31 +209,31 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "ExploreClickConfirm",
             "ExploreClickGiveUp",
             "[JumpBack]BaseBranchError",
             "ExploreClickLevel" // 防止点击失败
         ]
     },
-    // 确认放弃
+    /* -------------------- 动作-确认放弃 -------------------- */
     "ExploreClickConfirm": {
-        "desc": "点击确认放弃",
+        "desc": "[max] 点击确认放弃",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "BaseProbeConfirm"
         ],
         "action": "Click",
         "next": [
-            "BaseErrorNext",
             "ExploreClickTap",
             "ExploreClickConfirm",
             "[JumpBack]BaseBranchError"
         ]
     },
-    // 点击tap区域
+    /* -------------------- 动作-点击tap区域 -------------------- */
     "ExploreClickTap": {
-        "desc": "点击tap区域",
+        "desc": "[max] 点击tap区域",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": [
             "探索",
@@ -269,21 +252,9 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
-            "ExploreProbeEnd",
+            "BattleProbeHome",
             "ExploreClickTap",
             "[JumpBack]BaseBranchError"
-        ]
-    },
-    "ExploreProbeEnd": {
-        "desc": "[end] 到出击页面",
-        "recognition": "OCR",
-        "expected": "出击",
-        "roi": [
-            116,
-            12,
-            114,
-            47
         ]
     }
 }
