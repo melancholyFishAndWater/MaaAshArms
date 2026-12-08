@@ -18,7 +18,7 @@
             "[JumpBack]BaseReturnHome"
         ]
     },
-    // INFO 每日一次
+    // 每日一次
     "GiftStopDaily": {
         "desc": "任务停止，今日执行过",
         "recognition": "Custom",
@@ -61,7 +61,7 @@
         ]
     },
     /* -------------------- 动作-酒馆 -------------------- */
-    // INFO 进入酒馆
+    // 进入酒馆
     "GiftEnterTavern": {
         "desc": "从废都进入酒馆",
         "recognition": "OCR",
@@ -81,7 +81,7 @@
             "[JumpBack]BaseBranchError"
         ]
     },
-    // INFO 进入赠礼主页
+    // 进入赠礼主页
     "GiftEnterHome": {
         "desc": "进入赠礼主页",
         "recognition": "OCR",
@@ -158,12 +158,22 @@
     "GiftProbeMaxFavorability": {
         "desc": "[end] 好感数字是5",
         "recognition": "OCR",
-        "expected": ".*5.*",
+        "expected": "5",
         "roi": [
             133,
             113,
             54,
             29
+        ],
+        "replace": [
+            [
+                "s",
+                "5"
+            ],
+            [
+                "S",
+                "5"
+            ]
         ]
     },
     /* -------------------- 动作-排序 -------------------- */
@@ -189,7 +199,7 @@
             "GiftProbeHome"
         ]
     },
-    // INFO 点好感度
+    // 点好感度
     "GiftChooseFavorability": {
         "desc": "点击好感度按钮",
         "recognition": "OCR",
@@ -209,7 +219,7 @@
             "GiftProbeHome"
         ]
     },
-    // INFO 点确认
+    // 点确认
     "GiftClickSortConfirm": {
         "desc": "点击确认按钮",
         "recognition": "TemplateMatch",
@@ -233,7 +243,7 @@
             "GiftProbeHome"
         ]
     },
-    // INFO 点反转
+    // 点反转
     "GiftChooseReverse": {
         "desc": "点击反转排序",
         "recognition": "TemplateMatch",
@@ -254,7 +264,7 @@
             "GiftProbeHome"
         ]
     },
-    // INFO 点第一个角色
+    // 点第一个角色
     "GiftClickFirstcharacter": {
         "desc": "[max] 点击第一个角色位置",
         "max_hit": 10,
@@ -305,7 +315,33 @@
     "GiftProbeNoMaxFavorability": {
         "desc": "[end] 好感数字不是5",
         "recognition": "OCR",
-        "expected": ".*[0-4].*",
+        "expected": "[0-4]",
+        "replace": [
+            [
+                "O",
+                "0"
+            ],
+            [
+                "o",
+                "0"
+            ],
+            [
+                "D",
+                "0"
+            ],
+            [
+                "d",
+                "0"
+            ],
+            [
+                "c",
+                "0"
+            ],
+            [
+                "C",
+                "0"
+            ]
+        ],
         "roi": [
             133,
             113,
