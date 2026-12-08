@@ -2,8 +2,8 @@
     /*
     INFO 防卫局任务
 
-    使用任务链结构 v4.0 校验年月日 26/11/25
-    使用节点命名与分类 v3.4 校验年月日 26/11/25
+    使用任务链结构 v4.0 校验年月日 26/12/08
+    使用节点命名与分类 v3.5 校验年月日 26/12/08
     */
     "TaskEscort": {
         "desc": "防卫局任务",
@@ -35,6 +35,7 @@
             "TrainCloseStatusArrow"
         ]
     },
+    // 关闭成功
     "TrainCloseStatusArrowSuccess": {
         "desc": "[end] 关闭武装押运一览成功",
         "recognition": "TemplateMatch",
@@ -48,6 +49,7 @@
         "inverse": true
     },
     /* -------------------- 通用探测 -------------------- */
+    // 有防卫局名字
     "EscortProbeHomeName": {
         "desc": "[end] 有防卫局名字 可能有获得一览页面",
         "recognition": "OCR",
@@ -127,7 +129,7 @@
             "EscortClickCancel"
         ]
     },
-    // 可交付任务
+    // 有可交付任务
     "EscortProbeDeliverable": {
         "desc": "[end] 有一键交付奖励",
         "recognition": "OCR",
@@ -165,7 +167,7 @@
             58
         ]
     },
-    // 一键交付按钮
+    // 有一键交付按钮
     "EscortProbeDeliveryButton": {
         "desc": "[end] 有一键交付按钮",
         "recognition": "TemplateMatch",
@@ -227,7 +229,7 @@
             "EscortClickCancel"
         ]
     },
-    /* -------------------- 动作-确认 -------------------- */
+    /* -------------------- 分支-需要补充 -------------------- */
     "EscortBranchNoPlus": {
         "desc": "确认分支 没有加号(需要补充)", // PERF 人数不足
         "recognition": "TemplateMatch",
@@ -243,6 +245,7 @@
             "EscortClickConfirm"
         ]
     },
+    /* -------------------- 动作-确认接取 -------------------- */
     "EscortClickConfirm": {
         "desc": "[max] 点击确认按钮执行任务",
         "max_hit": 10,
@@ -269,7 +272,7 @@
         ]
     },
     /* -------------------- 动作-错误收尾 -------------------- */
-    // INFO 取消接取
+    // 取消接取
     "EscortClickCancel": {
         "desc": "[max] 接取任务失败 尝试点击取消(防卡死)",
         "max_hit": 10,
@@ -290,19 +293,7 @@
             "Node.Action.Succeeded": "接取失败 尝试取消接取"
         }
     },
-    // 取消按钮
-    "EscortProbeClickCancel": {
-        "desc": "[end] 有取消按钮",
-        "recognition": "OCR",
-        "expected": "取消",
-        "roi": [
-            826,
-            521,
-            82,
-            41
-        ]
-    },
-    // 取消页面
+    // 在取消页面
     "EscortProbeCancelPage": {
         "desc": "[end] 在取消页面",
         "recognition": "OCR",
@@ -312,6 +303,18 @@
             46,
             303,
             71
+        ]
+    },
+    // 有取消按钮
+    "EscortProbeClickCancel": {
+        "desc": "[end] 有取消按钮",
+        "recognition": "OCR",
+        "expected": "取消",
+        "roi": [
+            826,
+            521,
+            82,
+            41
         ]
     }
 }
