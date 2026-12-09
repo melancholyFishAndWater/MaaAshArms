@@ -63,6 +63,8 @@ def candidate_library_dirs(project_root: Path | None = None) -> list[Path]:
     tag = runtime_platform_tag()
     if tag is not None:
         candidates.append(root / "runtimes" / tag / "native")
+    # MXU 固定读取项目根 maafw/（MaaXYZ/MXU utils.rs:get_maafw_dir）。
+    candidates.append(root / "maafw")
     # CLI 壳（MaaPiCli）的包把库平铺在包根，放最后只作兜底。
     candidates.append(root)
     return candidates

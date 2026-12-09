@@ -42,7 +42,7 @@ install_path = working_dir / Path("install")
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="install.py",
-        description="把 assets/ + agent/ + deps/（可选 MFA、可选 Python 运行时）组装成 install/ 发布包",
+        description="把 assets/ + agent/ + deps/（可选 MFA/MXU、Python 运行时）组装成 install/ 发布包",
     )
     parser.add_argument(
         "version", help="版本号，会写进包内 interface.json，例如 v1.0.0"
@@ -51,11 +51,23 @@ def parse_args() -> argparse.Namespace:
         "os_name", choices=["win", "macos", "linux", "android"], help="目标平台"
     )
     parser.add_argument("arch", choices=["aarch64", "x86_64"], help="目标架构")
-    parser.add_argument(
+    gui = parser.add_mutually_exclusive_group()
+    gui.add_argument(
         "--mfa-dir",
         type=Path,
         default=None,
         help="MFAAvalonia 解压目录；给了就整体铺进包并把 GUI 入口改名成 MaaAshArms",
+    )
+    gui.add_argument(
+        "--mxu-dir",
+        type=Path,
+        default=None,
+        help="MXU 解压目录；与 --mfa-dir 互斥，框架安装到包内 maafw/",
+    )
+    parser.add_argument(
+        "--mxu-version",
+        default="v2.12.3",
+        help="MXU 原始 release tag，写入包内 MXU-NOTICE，须与 --mxu-dir 对应",
     )
     parser.add_argument(
         "--python-runtime",
@@ -85,6 +97,8 @@ def install_mfa(mfa_dir: Path | None) -> None:
     `ignore_patterns("runtimes")` 等价于原来那句 `rm -rf MFA/runtimes`：GUI 自带的那份原生库不要，
     随后 install_deps() 会把 deps/bin 那份写进 install/runtimes/<platform-tag>/native。
     """
+    if (install_path / "maafw").exists():
+        sys.exit("MFA output contains MXU maafw/: use a clean install directory")
     if mfa_dir is None or not mfa_dir.is_dir():
         print(f"MFA directory not found ({mfa_dir}), skipping copy.")
         return
@@ -107,8 +121,42 @@ def install_mfa(mfa_dir: Path | None) -> None:
     print(f"GUI entry renamed: {source.name} -> {target.name}")
 
 
+def install_mxu(mxu_dir: Path) -> None:
+    """MXU v2.12.3 的资源嵌入入口本体；macOS 从上游 app 中取二进制。
+
+    布局参考 M9A prepareMxuMaafwRuntime；不混入下载目录里的归档或另一套原生库。
+    """
+    if (install_path / "runtimes").exists():
+        sys.exit("MXU output contains MFA runtimes/: use a clean install directory")
+    suffix = ".exe" if os_name == "win" else ""
+    candidates = [mxu_dir / f"mxu{suffix}"]
+    if os_name == "macos":
+        candidates += [
+            mxu_dir / "MXU.app" / "Contents" / "MacOS" / "mxu",
+            mxu_dir / "mxu.app" / "Contents" / "MacOS" / "mxu",
+        ]
+    source = next((path for path in candidates if path.is_file()), None)
+    if source is None:
+        sys.exit(f"MXU executable not found in {mxu_dir}")
+    target = install_path / f"MaaAshArms{suffix}"
+    shutil.copy2(source, target)
+    for name in ("MXU-LICENSE", "MXU-NOTICE"):
+        shutil.copy2(working_dir / "assets" / "licenses" / name, install_path / name)
+    with (install_path / "MXU-NOTICE").open("a", encoding="utf-8") as notice:
+        notice.write(f"\nRelease tag: {ARGS.mxu_version}\n")
+        notice.write(f"Corresponding source: https://github.com/MaaXYZ/MXU/tree/{ARGS.mxu_version}\n")
+    print(f"MXU entry installed: {target.name}")
+
+
+def client_native_dir() -> Path:
+    """MXU 固定读取项目根 maafw/；MFA 使用 .NET runtimes 布局。"""
+    if ARGS.mxu_dir is not None:
+        return install_path / "maafw"
+    return install_path / "runtimes" / get_dotnet_platform_tag() / "native"
+
+
 # ---------------------------------------------------------------------------
-# 段 3：MaaFramework 原生库（逻辑不变，只保留原样）
+# 段 3：MaaFramework 原生库
 # ---------------------------------------------------------------------------
 
 
@@ -155,9 +203,10 @@ def install_deps():
             dirs_exist_ok=True,
         )
     else:
+        native = client_native_dir()
         shutil.copytree(
             working_dir / "deps" / "bin",
-            install_path / "runtimes" / get_dotnet_platform_tag() / "native",
+            native,
             ignore=shutil.ignore_patterns(
                 "*MaaDbgControlUnit*",
                 "*MaaThriftControlUnit*",
@@ -171,14 +220,18 @@ def install_deps():
         )
         shutil.copytree(
             working_dir / "deps" / "share" / "MaaAgentBinary",
-            install_path / "libs" / "MaaAgentBinary",
+            native / "MaaAgentBinary" if ARGS.mxu_dir is not None
+            else install_path / "libs" / "MaaAgentBinary",
             dirs_exist_ok=True,
         )
         shutil.copytree(
             working_dir / "deps" / "bin" / "plugins",
-            install_path / "plugins" / get_dotnet_platform_tag(),
+            native / "plugins" if ARGS.mxu_dir is not None
+            else install_path / "plugins" / get_dotnet_platform_tag(),
             dirs_exist_ok=True,
         )
+        # 即使没有附带 Python，也保证 agent 使用的库目录有 plugins/。
+        (native / "plugins").mkdir(parents=True, exist_ok=True)
 
 
 # ---------------------------------------------------------------------------
@@ -265,7 +318,7 @@ def install_agent():
         working_dir / "agent",
         install_path / "agent",
         dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "*.new.py"),
     )
 
 
@@ -303,9 +356,7 @@ def ensure_agent_native_plugins_dir(installed: Path) -> None:
     本包的插件在 install/plugins/<tag>，不在 runtimes/<tag>/native 下，而 agent 现在从后者加载，
     所以补一个空目录（M9A 的 ensureClientNativePluginsDir 是同一个处理）。
     """
-    (installed / "runtimes" / get_dotnet_platform_tag() / "native" / "plugins").mkdir(
-        parents=True, exist_ok=True
-    )
+    (client_native_dir() / "plugins").mkdir(parents=True, exist_ok=True)
 
 
 def install_python_runtime(python_runtime: Path | None) -> None:
@@ -348,17 +399,27 @@ def smoke_check(python_runtime: Path | None) -> None:
         )
 
     if os_name != "android":
-        native = install_path / "runtimes" / get_dotnet_platform_tag() / "native"
+        native = client_native_dir()
         if not native.is_dir():
-            problems.append(
-                "install/runtimes/<platform-tag>/native 缺失（原生框架没铺进去）"
-            )
+            problems.append(f"{native} 缺失（原生框架没铺进去）")
         elif not (native / "plugins").is_dir():
-            problems.append(
-                "agent 使用的原生库目录缺少 plugins/（MaaFramework 每次启动会打 ERR）"
-            )
-        if not (install_path / "libs" / "MaaAgentBinary").is_dir():
-            problems.append("install/libs/MaaAgentBinary 缺失")
+            problems.append("agent 使用的原生库目录缺少 plugins/")
+        binary_dir = (
+            native / "MaaAgentBinary" if ARGS.mxu_dir is not None
+            else install_path / "libs" / "MaaAgentBinary"
+        )
+        if not binary_dir.is_dir():
+            problems.append(f"{binary_dir} 缺失")
+        if ARGS.mxu_dir is not None:
+            suffix = ".exe" if os_name == "win" else ""
+            for name in (f"MaaAshArms{suffix}",):
+                if not (install_path / name).is_file():
+                    problems.append(f"MXU 入口 {name} 缺失")
+            library_suffix = {"win": ".dll", "linux": ".so", "macos": ".dylib"}[os_name]
+            prefix = "" if os_name == "win" else "lib"
+            for stem in ("MaaFramework", "MaaAgentServer"):
+                if not (native / f"{prefix}{stem}{library_suffix}").is_file():
+                    problems.append(f"MXU 原生库 {stem} 缺失")
 
     with open(install_path / "interface.json", "r", encoding="utf-8") as f:
         interface = jsonc.load(f)
@@ -412,7 +473,10 @@ if __name__ == "__main__":
 
     # 顺序有讲究：先铺 GUI（且不带它自带的 runtimes），再让 install_deps() 往
     # runtimes/<platform-tag>/native 写框架；反过来会被 copytree 覆盖。
-    install_mfa(ARGS.mfa_dir)
+    if ARGS.mxu_dir is not None:
+        install_mxu(ARGS.mxu_dir)
+    else:
+        install_mfa(ARGS.mfa_dir)
     install_deps()
     install_resource(ARGS.python_runtime)
     install_chores()

@@ -1,0 +1,13 @@
+MXU third-party notice
+
+This package includes the unmodified MXU executable from MaaXYZ/MXU.
+MXU is licensed under the GNU Affero General Public License, version 3.
+The complete license is provided in MXU-LICENSE next to this notice.
+MaaAshArms project resources retain their own MIT license (LICENSE).
+
+The exact upstream release tag and corresponding source URL are appended
+by tools/install.py from --mxu-version. Source archives can be obtained from
+that release's source-code links or the corresponding Git tag.
+Only the executable filename is changed to MaaAshArms; its code is not modified.
+
+Upstream project: https://github.com/MaaXYZ/MXU

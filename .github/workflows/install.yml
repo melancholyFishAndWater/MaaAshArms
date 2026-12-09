@@ -6,6 +6,7 @@ env:
   # - 设置 VERSION 为具体版本号时（如 v1.2.3），下载指定版本
   MAAFW_VERSION: "v5.15.0"
   MFAA_VERSION: "v2.16.4"
+  MXU_VERSION: "v2.12.3"
 
 on:
   push:
@@ -92,7 +93,7 @@ jobs:
 
   install:
     needs: meta
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.platform.runner }}
     # Windows runner 的控制台编码是 cp1252，Python 默认拿它当 stdout 编码，print 中文会
     # UnicodeEncodeError（本机 cp936 走不到这条路径）。UTF-8 模式让所有步骤的日志按 UTF-8
     # 输出，中文正常显示；脚本侧另有 reconfigure(errors="replace") 兜底。
@@ -106,7 +107,8 @@ jobs:
         #   * macOS 的 wheel 必须在 macOS 宿主上解析，否则会静默装成别的平台。
         # Android 由独立 android-build.yml 构建 APK，不再发布资源 ZIP。
         # mfa_os / mfa_arch 是 MFAAvalonia 资产名里的平台段（注意 macOS 用 osx）。
-        include:
+        gui: [MFAA, MXU]
+        platform:
           - { runner: windows-latest,   artifact_os: win,     arch: x86_64,  mfa_os: win,   mfa_arch: x64,   runtime_platform: win-x64 }
           - { runner: windows-11-arm,   artifact_os: win,     arch: aarch64, mfa_os: win,   mfa_arch: arm64, runtime_platform: win-arm64 }
           - { runner: ubuntu-latest,    artifact_os: linux,   arch: x86_64,  mfa_os: linux, mfa_arch: x64,   runtime_platform: linux-x64 }
@@ -140,26 +142,26 @@ jobs:
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MaaFramework
-          fileName: "MAA-${{ matrix.artifact_os }}-${{ matrix.arch }}*"
+          fileName: "MAA-${{ matrix.platform.artifact_os }}-${{ matrix.platform.arch }}*"
           latest: ${{ env.MAAFW_VERSION == '' }}
           tag: ${{ env.MAAFW_VERSION }}
           out-file-path: "deps"
           extract: true
 
       - name: Download MFAAvalonia
-        if: matrix.artifact_os != 'android'
+        if: matrix.gui == 'MFAA'
         id: download_mfa
         uses: robinraju/release-downloader@v1
         with:
           repository: SweetSmellFox/MFAAvalonia
-          fileName: "MFAAvalonia-*-${{ matrix.mfa_os }}-${{ matrix.mfa_arch }}*"
+          fileName: "MFAAvalonia-*-${{ matrix.platform.mfa_os }}-${{ matrix.platform.mfa_arch }}*"
           latest: ${{ env.MFAA_VERSION == '' }}
           tag: ${{ env.MFAA_VERSION }}
           out-file-path: "MFA"
           extract: true
 
       - name: Clean up MFAAvalonia archive
-        if: matrix.artifact_os != 'android'
+        if: matrix.gui == 'MFAA'
         shell: bash
         run: |
           # 下载的压缩包留在 MFA/ 里会被 install.py 一起拷进包，必须删掉
@@ -167,14 +169,25 @@ jobs:
           rm -f "${ARCHIVE_FILE_PATH}"
           echo "Archive cleanup command executed for MFAAvalonia."
 
+      - name: Download MXU
+        if: matrix.gui == 'MXU'
+        uses: robinraju/release-downloader@v1
+        with:
+          repository: MaaXYZ/MXU
+          fileName: "MXU-${{ matrix.platform.artifact_os }}-${{ matrix.platform.arch }}-${{ env.MXU_VERSION }}.${{ matrix.platform.artifact_os == 'win' && 'zip' || 'tar.gz' }}"
+          tag: ${{ env.MXU_VERSION }}
+          out-file-path: "MXU"
+          extract: true
+          token: ${{ github.token }}
+
       - name: Setup Python runtime
-        if: matrix.runtime_platform != ''
+        if: matrix.platform.runtime_platform != ''
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}   # 拉 python-build-standalone 的 release 元数据，避免 API 限流
         run: |
           uv run --locked --only-group build python tools/ci/setup_python_runtime.py \
-            --platform "${{ matrix.runtime_platform }}" \
+            --platform "${{ matrix.platform.runtime_platform }}" \
             --dest .python-runtime \
             --requirements requirements.txt \
             --maafw-version "$MAAFW_VERSION"
@@ -183,15 +196,19 @@ jobs:
         shell: bash
         run: |
           args=()
-          if [ -n "${{ matrix.runtime_platform }}" ]; then
+          if [ -n "${{ matrix.platform.runtime_platform }}" ]; then
             args+=(--python-runtime .python-runtime)
           fi
-          # --mfa-dir 可以无条件传：android 档没有 MFA/，install.py 会打印跳过
-          uv run --locked --only-group build python tools/install.py "${{ needs.meta.outputs.tag }}" "${{ matrix.artifact_os }}" "${{ matrix.arch }}" \
-            --mfa-dir MFA "${args[@]}"
+          if [ "${{ matrix.gui }}" = "MXU" ]; then
+            args+=(--mxu-dir MXU --mxu-version "$MXU_VERSION")
+          else
+            args+=(--mfa-dir MFA)
+          fi
+          uv run --locked --only-group build python tools/install.py "${{ needs.meta.outputs.tag }}" "${{ matrix.platform.artifact_os }}" "${{ matrix.platform.arch }}" \
+            "${args[@]}"
 
       - name: Smoke test packaged agent
-        if: matrix.runtime_platform != ''
+        if: matrix.platform.runtime_platform != ''
         shell: bash
         run: uv run --locked --only-group build python tools/ci/smoke_packaged_agent.py
 
@@ -203,7 +220,7 @@ jobs:
           rm -rf install/debug
 
       - name: Assert executable bits
-        if: matrix.artifact_os != 'win' && matrix.artifact_os != 'android'
+        if: matrix.platform.artifact_os != 'win' && matrix.platform.artifact_os != 'android'
         shell: bash
         run: |
           for f in install/MaaAshArms install/python/bin/python3; do
@@ -217,9 +234,11 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          archive="MaaAshArms-${{ matrix.artifact_os }}-${{ matrix.arch }}-${{ needs.meta.outputs.tag }}.zip"
+          suffix=""
+          if [ "${{ matrix.gui }}" = "MXU" ]; then suffix="-MXU"; fi
+          archive="MaaAshArms-${{ matrix.platform.artifact_os }}-${{ matrix.platform.arch }}-${{ needs.meta.outputs.tag }}${suffix}.zip"
           rm -f "$archive"
-          if [ "${{ matrix.artifact_os }}" = "win" ]; then
+          if [ "${{ matrix.platform.artifact_os }}" = "win" ]; then
             (cd install && 7z a "../$archive" .)
           else
             (cd install && zip -r -y "../$archive" .)
@@ -228,7 +247,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MaaAshArms-${{ matrix.artifact_os }}-${{ matrix.arch }}
+          name: MaaAshArms-${{ matrix.platform.artifact_os }}-${{ matrix.platform.arch }}${{ matrix.gui == 'MXU' && '-MXU' || '' }}
           path: MaaAshArms-*.zip
           compression-level: 0   # 内容已经是 zip，别再压一遍
 

@@ -124,9 +124,20 @@ assets/resource/pipeline/*.json + image/ + model/
 - `install.yml` 的 `meta` 用 `git describe --tags --match "v*"` 算 tag，
   产出 `is_release` / `is_prerelease`；`release` job 的 `if` 是
   `needs.meta.outputs.is_release == 'true'`。
-- `install` job 下载 MaaFramework 与 MFAAvalonia 的 release、准备随身 Python、
-  调 `tools/install.py`；`changelog` 用 `.github/cliff.toml` 生成 CHANGES.md；
+- `install` job 分别下载 MFAAvalonia / MXU 的 release，与同一版本 MaaFramework、随身 Python
+  组装独立发布包；六个平台/架构均构建两种 GUI，MFA 原有 ZIP 名不变，MXU 增加 `-MXU` 后缀。
+  `changelog` 用 `.github/cliff.toml` 生成 CHANGES.md；
   `release` 先建 draft 再用 `gh release edit --draft=false` 发布。
+- MXU 固定 `v2.12.3`，包内保留 `MXU-LICENSE`（AGPL-3.0）和 `MXU-NOTICE`（上游 tag 与对应源码链接），
+  项目资源的 MIT `LICENSE` 不变。原生库及插件位于包内 `maafw/`，`MaaAgentBinary` 位于
+  `maafw/MaaAgentBinary/`；agent 同样复用这份库，不携带第二套。MFA 的
+  `runtimes/<平台>/native/`、`libs/MaaAgentBinary/` 布局不变。
+- 本地组装 MXU：先准备对应平台的 `deps/`、MXU 解压目录和 Python 运行时，再执行
+  `uv run --locked --only-group build python tools/install.py <版本> <平台> <架构> --mxu-dir <目录> --python-runtime <目录>`。
+  `--mxu-version` 默认 `v2.12.3`，使用其它版本时显式传入对应上游 tag；CI 从 `MXU_VERSION` 同步传入。
+  `--mxu-dir` 与 `--mfa-dir` 互斥；两者使用独立的干净输出目录，不要覆盖安装到同一份包中。
+  当前仍按裸目录 ZIP 分发：macOS 从上游 `mxu.app/Contents/MacOS/mxu` 提取入口，不生成 DMG；
+  GUI 启动、设备连接及任务执行须在对应平台另行验收，离线布局测试不证明这些行为成功。
 - `check.yml` 使用 `uv sync --locked` 的开发环境；`install.yml` 使用 `--only-group build`，
   不向构建解释器安装 agent 依赖。两者固定 uv `0.12.22` 并核对发布清单导出结果。
   `pyproject.toml`、`uv.lock`、`requirements.txt`、`.python-version` 的变更都会触发对应工作流。
@@ -139,6 +150,7 @@ assets/resource/pipeline/*.json + image/ + model/
 | --- | --- |
 | Python / MaaFramework | `pyproject.toml` 声明、`uv.lock` 锁定；发布清单导出 `maafw==5.15.0`，与 `install.yml` 的 `MAAFW_VERSION` 一致 |
 | MFAAvalonia | `install.yml` 的 `MFAA_VERSION: v2.16.4` |
+| MXU | `install.yml` 的 `MXU_VERSION: v2.12.3` |
 | Node 工具 | `package.json` 的 `@nekosu/maa-tools: 1.1.3` + 两份 lockfile |
 | schema 快照 | `deps/tools/*.schema.json` 与 `schema-manifest.json`，由 `tools/sync-schema.mjs` 手动同步 |
 | 通用资源 | `.gitmodules` 的 `assets/MaaCommonAssets` 子模块 |
