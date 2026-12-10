@@ -49,13 +49,17 @@
         ],
         "action": "Click",
         "post_wait_freezes": 1000,
+        "rate_limit": 5000,
         "next": [
             "BattleBranchBuild",
             "[JumpBack]ReplayBranchReplenish",
             "BattleClickReplayAttack",
             "[JumpBack]BaseBranchError",
             "ReplayClickEnable"
-        ]
+        ],
+        "focus": {
+            "Node.PipelineNode.Failed": "点击启用代理作战失败"
+        }
     },
     /* -------------------- 动作-代理出击 -------------------- */
     "BattleClickReplayAttack": {
