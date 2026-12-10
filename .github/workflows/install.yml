@@ -107,7 +107,9 @@ jobs:
         #   * macOS 的 wheel 必须在 macOS 宿主上解析，否则会静默装成别的平台。
         # Android 由独立 android-build.yml 构建 APK，不再发布资源 ZIP。
         # mfa_os / mfa_arch 是 MFAAvalonia 资产名里的平台段（注意 macOS 用 osx）。
-        gui: [MFAA, MXU]
+        # 暂停 MXU：MFAA 的 GitHub 更新未按 GUI 隔离资产，可能误选同平台 MXU 包。
+        # 保留下载和组装实现；解决更新分流后再恢复 [MFAA, MXU]。
+        gui: [MFAA]
         platform:
           - { runner: windows-latest,   artifact_os: win,     arch: x86_64,  mfa_os: win,   mfa_arch: x64,   runtime_platform: win-x64 }
           - { runner: windows-11-arm,   artifact_os: win,     arch: aarch64, mfa_os: win,   mfa_arch: arm64, runtime_platform: win-arm64 }
