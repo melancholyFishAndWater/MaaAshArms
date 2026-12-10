@@ -299,7 +299,7 @@
             504
         ],
         "action": "Click",
-        "post_wait_freezes": 1000,
+        "post_wait_freezes": 2000,
         "next": [
             "BaseErrorNext",
             "FactoryBranchNoMetal",
@@ -309,11 +309,16 @@
     },
     "FactoryChooseStartSuccess": {
         "desc": "建造成功",
-        "recognition": "And",
-        "all_of": [
-            "FactoryClickStart"
-        ],
+        "recognition": "OCR",
+        "expected": "开始建造",
         "inverse": true,
+        "roi": "FactoryClickStart",
+        "roi_offset": [
+            -20,
+            -20,
+            40,
+            40
+        ],
         "action": "Custom",
         "custom_action": "FactoryChooseStartSuccessAct"
     },
