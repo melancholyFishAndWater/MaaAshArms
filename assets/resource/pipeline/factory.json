@@ -84,7 +84,8 @@
             "[JumpBack]FactoryClickCharacter",
             // TODO 子节点卡住
             "[JumpBack]BaseBranchError",
-            "[JumpBack]BaseMoveUpDown"
+            "[JumpBack]BaseMoveUp",
+            "[JumpBack]BaseMoveDown"
         ]
     },
     // INFO 是否结束

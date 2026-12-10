@@ -195,17 +195,6 @@
         ],
         "duration": 1000
     },
-    "BaseMoveUpDown": {
-        "desc": "上滑动x次 下滑动x次",
-        "recognition": "Custom",
-        "custom_recognition": "BaseMoveUpDownReco",
-        "custom_recognition_param": {
-            "from_": "unknow", // 一个任务链存在不同节点调用时需要修改 父节点 可以为空
-            "x": "10"
-        },
-        "action": "Custom",
-        "custom_action": "BaseMoveUpDownAct"
-    },
     /* -------------------- 动作-点击 -------------------- */
     "BaseClickConfirm": {
         "desc": "通用点击确认",

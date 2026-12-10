@@ -171,7 +171,15 @@
                 "build_number",
                 "build_skip",
                 "factory_daily"
-            ]
+            ],
+            "pipeline_override": {
+                "BaseMoveUp": {
+                    "max_hit": 10
+                },
+                "BaseMoveDown": {
+                    "max_hit": 10
+                }
+            }
         },
         {
             "name": "Training",
