@@ -1,7 +1,7 @@
 import time
 from re import search
-from typing import Any, LiteralString
-from numpy import frombuffer, ndarray, dtype
+from typing import Optional, Literal
+from numpy import ndarray
 
 from maa.agent.agent_server import AgentServer
 from maa.custom_recognition import CustomRecognition
@@ -17,62 +17,170 @@ from maa.pipeline import JTemplateMatch, JOCR
 
 from agentlog import log
 from params import parse_params
-from rect import DEFAULT_HIT_BOX
+from rect import DEFAULT_HIT_BOX, toTuple
 
 # 今日 建造过的次数
 built_times: int = 0
-# 角色临时图片: 结束时间戳
-_timestamp_by_dolls_image: dict[tuple[Any, LiteralString, bytes], float] = {}
-# 尝试领取的角色图片
-_reward_image: ndarray
+# 总建造对象列表
+_global_build_items: list["__BuildItem"] = []
+# 动态建造对象列表，给 _get_build_items 惰性加载用
+__build_items: list["__BuildItem"] = []
 
 
-# 获取红叉位置
-def _get_cancel_buttons(
-    context: Context, image: ndarray
-) -> list[tuple[int, int, int, int]] | None:
+class __BuildItem:
+    """
+    建造对象
+
+    通过红叉位置获取建造对象的 dolls 图片和耗时显示的数字
+    """
+
+    def __init__(self, box: Rect, image: ndarray) -> None:
+        self.__box: Rect = box
+        self.__image: ndarray = image
+        # 惰性加载
+        self.__dolls_image: Optional[ndarray] = None
+        self.__time: Optional[tuple[int, int]] = None
+        # 其他变量
+        self.__created_at: float = time.time()
+        self.will_be_rewarded: bool = False  # 将被领取标志
+
+    def __str__(self) -> str:
+        return f"__BuildItem(id={id(self)}, box={self.__box}, created_at={self.__created_at})"
+
+    @property
+    def box(self):
+        return self.__box
+
+    def get_state(self, context: Context) -> Literal["busy", "rewardable", "unknown"]:
+        """
+        获取建造对象状态
+
+        Args:
+            context (Context): 上下文
+
+        Returns:
+            Literal["busy", "rewardable", "unknown"]: 建造对象的状态
+        """
+        time_ = self.get_time(context)
+        if time_ is None:
+            return "unknown"
+        elif time_[0] + time_[1] > 0:
+            return "busy"
+        else:
+            return "rewardable"
+
+    def get_dolls_image(self) -> ndarray:
+        """
+        获取 dolls 图片
+
+        Returns:
+            ndarray: dolls 图片
+        """
+        if self.__dolls_image is not None:
+            return self.__dolls_image
+
+        offset = (-1047, 186, 82, -33)
+        box = self.__box
+        x = box[0] + offset[0]
+        y = box[1] + offset[1]
+        w = box[2] + offset[2]
+        h = box[3] + offset[3]
+        self.__dolls_image = self.__image[y : y + h, x : x + w]
+        return self.__dolls_image
+
+    def get_time(self, context: Context) -> Optional[tuple[int, int]]:
+        """
+        获取耗时显示的数字
+
+        Args:
+            context (Context): 上下文
+
+        Returns:
+            Optional[tuple[int, int]]: 返回 (分钟, 秒) 或 None
+        """
+        if self.__time is not None:
+            return self.__time
+
+        # OCR 和断言
+        result = context.run_recognition_direct(
+            JRecognitionType.OCR,
+            JOCR([r"\d\d:\d\d"], roi=toTuple(self.box), roi_offset=(-628, 210, 60, 0)),
+            self.__image,
+        )
+        if result is None or not result.hit:
+            log.debug(f"获取耗时显示的数字失败: {self.__box}")
+            return None
+
+        # 提取时间
+        assert type(result.best_result) == OCRResult
+        m = search(r"(\d\d):(\d\d)", result.best_result.text)
+        if m:
+            self.__time = (int(m.group(1)), int(m.group(2)))
+            return self.__time
+        else:
+            log.debug(f"正则提取时间失败: {result.best_result.text}")
+            return None
+
+    def is_same_to(self, context: Context, to: "__BuildItem") -> bool:
+        """
+        判断当前建造对象是否与给定的建造对象相同
+
+        实际上是通过比较 dolls 图片来判断是否相同
+
+        图片相似阈值为 0.8
+
+        Args:
+            to (__BuildItem): 待比较的建造对象
+
+        Returns:
+            bool: 是否相似
+        """
+        if not context.override_image("temp", self.get_dolls_image()):
+            log.warn(f"{self} 保存临时图片失败")
+            return False
+
+        same_d = context.run_recognition_direct(
+            JRecognitionType.TemplateMatch,
+            JTemplateMatch(["temp"], threshold=[0.8]),
+            to.get_dolls_image(),
+        )
+        return same_d is not None and same_d.hit
+
+
+def _get_build_items(context: Context, image: ndarray) -> list[__BuildItem]:
+    """
+    惰性返回建造对象列表，可能为空列表（没有红叉）
+
+    根据当前页面红叉的位置，获取建造对象列表
+
+    Args:
+        context (Context): 上下文
+        image (ndarray): 图片
+
+    Returns:
+        list[__BuildItem]: 建造对象列表
+    """
+
+    global __build_items
+    if __build_items:
+        return __build_items
+
     result = context.run_recognition_direct(
         JRecognitionType.TemplateMatch,
         JTemplateMatch(["Factory/CancelButtonGreen.png"], roi=(1125, 90, 111, 370)),
         image,
     )
-    if result and result.hit:
-        l = result.filtered_results
-        final = []
-        for i in l:
-            assert type(i) == TemplateMatchResult
-            box = i.box
-            final.append((box[0], box[1], box[2], box[3]))
-        return final
+    if result is None or not result.hit:
+        return []
 
-
-# 获取临时 DOLLS 图片
-def _get_dolls_image(
-    image: ndarray,
-    cancel_box: tuple[int, int, int, int],
-) -> ndarray:
-    """
-    获取临时 DOLLS 图片
-
-    Returns:
-        ndarray: 临时 DOLLS 图片
-    """
-    offset = (-1047, 186, 82, -33)
-    x = cancel_box[0] + offset[0]
-    y = cancel_box[1] + offset[1]
-    w = cancel_box[2] + offset[2]
-    h = cancel_box[3] + offset[3]
-    new_image = image[y : y + h, x : x + w]
-    return new_image
-
-
-# 基于红叉位置获取剩余时间
-def _get_time(context: Context, image: ndarray, cancel_box: tuple[int, int, int, int]):
-    return context.run_recognition_direct(
-        JRecognitionType.OCR,
-        JOCR([r"\d\d:\d\d"], roi=cancel_box, roi_offset=(-628, 210, 60, 0)),
-        image,
-    )
+    __build_items.clear()
+    l = result.filtered_results
+    for i in l:
+        assert type(i) == TemplateMatchResult
+        box = i.box
+        __build_items.append(__BuildItem(box=box, image=image))
+    log.debug("获取建造对象列表结束。".join([f"box: {i.box}; " for i in __build_items]))
+    return __build_items
 
 
 # ---------- reco ----------
@@ -83,36 +191,22 @@ def _get_time(context: Context, image: ndarray, cancel_box: tuple[int, int, int,
 class FactoryGetRewardReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
-    ) -> (
-        CustomRecognition.AnalyzeResult
-        | Rect
-        | list[int]
-        | ndarray[tuple[Any, ...], dtype[Any]]
-        | tuple[int, int, int, int]
-        | None
-    ):
-        # 提取变量
-        n_name = argv.node_name
-
-        boxes = _get_cancel_buttons(context, argv.image)
-        if not boxes:
-            log.debug(f"{n_name} 获取红叉位置失败，可能画面暂未恢复")
-            return
-        for i in boxes:
+    ) -> Rect | None:
+        items = _get_build_items(context, argv.image)
+        if not items:
+            log.debug(f"{argv.node_name} 建造对象为空")
+            return None
+        for i in items:
             # 时间
-            time_result = context.run_recognition_direct(
-                JRecognitionType.OCR,
-                JOCR(expected=["00:00"], roi=i, roi_offset=(-628, 210, 60, 0)),
-                argv.image,
-            )
-            if time_result is None or not time_result.hit:
-                continue
+            time_ = i.get_time(context)
 
-            # 保存给 FactoryGetRewardNextAct 用
-            global _reward_image
-            _reward_image = _get_dolls_image(argv.image, i)
+            if time_ is None or time_[0] + time_[1] > 0:
+                return
 
-            return i
+            # 给 FactoryGetRewardNextAct 用
+            i.will_be_rewarded = True
+
+            return i.box
 
 
 # 返回None或第一个可建造角色的选择区域
@@ -157,28 +251,21 @@ class FactoryClickCharacterReco(CustomRecognition):
             log.warn(f"{node_name} 识别可选择角色失败")
 
 
-# 检测任务是否满足结束条件 目前 满足建造次数则结束 全忙碌则结束
+# 检测任务是否满足结束条件 即：满足建造次数 或 全忙碌则结束
 @AgentServer.custom_recognition("FactoryCheckTaskEndReco")
 class FactoryCheckTaskEndReco(CustomRecognition):
 
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
-    ) -> (
-        CustomRecognition.AnalyzeResult
-        | Rect
-        | list[int]
-        | ndarray[tuple[Any, ...], dtype[Any]]
-        | tuple[int, int, int, int]
-        | None
-    ):
+    ) -> list[int] | None:
         # 提取变量
-        n_name = argv.node_name
+        node_name = argv.node_name
 
         try:
             d = parse_params(argv.custom_recognition_param, "build_times")
             max_ = d["build_times"]
         except Exception as e:
-            log.warn(f"{n_name} 解析参数失败: {e!r}")
+            log.warn(f"{node_name} 解析参数失败: {e!r}")
             return
 
         # 满足建造次数则结束
@@ -187,61 +274,35 @@ class FactoryCheckTaskEndReco(CustomRecognition):
             return DEFAULT_HIT_BOX
 
         # 获得取消按钮
-        boxes = _get_cancel_buttons(context, argv.image)
-        if not boxes:
-            log.debug(f"{n_name} 获取红叉失败")
+        items = _get_build_items(context, argv.image)
+        if not items:
+            log.debug(f"{node_name} 建造对象列表为空")
             return
 
         # 遍历以获得所有状态
-        for i in boxes:
-            # 获取 dolls 图片
-            dools_image = _get_dolls_image(argv.image, i)
-
-            if not context.override_image("temp", dools_image):
-                log.warn(f"{n_name} 保存临时图片失败")
-                continue
-
-            # 遍历图片分析相识度
-            for k in sorted(_timestamp_by_dolls_image.keys()):
-                image = frombuffer(k[2], dtype=dtype(k[1])).reshape(k[0])
-                same_d = context.run_recognition_direct(
-                    JRecognitionType.TemplateMatch,
-                    JTemplateMatch(["temp"], threshold=[0.8]),
-                    image,
-                )
-                if same_d is not None and same_d.hit:
-                    log.debug(f"{n_name} 状态存在，跳过识别时间: {dools_image[:5]}...")
+        for i in items:
+            for j in _global_build_items:
+                if i.is_same_to(context, j):
                     break
             else:
-                log.debug(f"{n_name} 状态不存在，新增识别时间: {dools_image[:5]}...")
-
-                # 时间OCR
-                time_result = _get_time(context, argv.image, i)
-                if not time_result or not time_result.hit:
-                    log.debug(f"{n_name} 识别时间失败: {dools_image[:5]}...")
-                    continue
-                best_time = time_result.best_result
-                assert type(best_time) == OCRResult
-
-                # 提取时间
-                m = search(r"(\d\d):(\d\d)", best_time.text)
-                if not m:
-                    log.debug(f"{n_name} 正则提取时间失败: {best_time.text}")
-                    continue
-
-                offset_sec = int(m.group(1)) * 60 + int(m.group(2))
-                sec = time.time() + offset_sec
-                key = (dools_image.shape, dools_image.dtype.str, dools_image.tobytes())
-                _timestamp_by_dolls_image[key] = sec
-                log.debug(
-                    f"{n_name} 新增识别状态: {dools_image[:5]}... 结束时间戳: {sec}"
-                )
+                log.debug(f"{node_name} 未在全局建造对象中找到匹配项: {i}")
+                _global_build_items.append(i)
 
         # 全忙碌则结束
-        if len(_timestamp_by_dolls_image) == 3:
-            if all(v > time.time() for v in _timestamp_by_dolls_image.values()):
+        if len(_global_build_items) >= 3:
+            if all((i.get_state(context) == "busy" for i in _global_build_items)):
                 log.info(f"全部建造槽位处于忙碌，任务结束")
                 return DEFAULT_HIT_BOX
+
+
+@AgentServer.custom_recognition("FactoryBaseMoveReco")
+class FactoryBaseMoveReco(CustomRecognition):
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> list[int] | None:
+        __build_items.clear()
+        log.debug(f"清空动态建造对象列表")
+        return DEFAULT_HIT_BOX
 
 
 # ---------- action ----------
@@ -280,27 +341,22 @@ class FactoryChooseStartSuccessAct(CustomAction):
         return True
 
 
-# 领取成功或失败(角色已满)都执行 从字典中删除
-@AgentServer.custom_action("FactoryGetRewardNextAct")
-class FactoryGetRewardNextAct(CustomAction):
+# 领取成功或失败(角色已满)都执行 从全局列表中删除
+@AgentServer.custom_action("FactoryGetRewardEndAct")
+class FactoryGetRewardEndAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        if not context.override_image("temp", _reward_image):
-            log.warn(f"{argv.node_name} 保存临时图片失败")
+        item = next((i for i in _global_build_items if i.will_be_rewarded), None)
+        if item is None:
+            log.debug(f"{argv.node_name} 未找到将要领取奖励的建造对象")
             return True
 
         # 遍历图片分析相识度
-        for k in _timestamp_by_dolls_image.keys():
-            image = frombuffer(k[2], dtype=dtype(k[1])).reshape(k[0])
-            same_d = context.run_recognition_direct(
-                JRecognitionType.TemplateMatch,
-                JTemplateMatch(["temp"], threshold=[0.8]),
-                image,
-            )
-            if same_d is not None and same_d.hit:
-                del _timestamp_by_dolls_image[k]
-                log.debug(f"{argv.node_name} 状态存在，删除 key: {k[:5]}...")
-                return True
-
+        for i in _global_build_items:
+            if i.is_same_to(context, item):
+                _global_build_items.remove(i)
+                __build_items.remove(i)
+                log.debug(f"{argv.node_name} 已删除领取成功的建造对象: {i}")
+                break
         return True

@@ -177,7 +177,7 @@
             100
         ],
         "action": "Custom",
-        "custom_action": "FactoryGetRewardNextAct",
+        "custom_action": "FactoryGetRewardEndAct",
         "focus": {
             "Node.Recognition.Succeeded": "领取角色成功"
         }
@@ -208,11 +208,11 @@
         "action": "Click",
         "next": [
             "[JumpBack]BaseClickConfirm",
-            "FactoryClickCancelEnd"
+            "FactoryGetRewardEnd"
         ]
     },
     // 点击成功
-    "FactoryClickCancelEnd": {
+    "FactoryGetRewardEnd": {
         "desc": "确认取消订单完毕",
         "recognition": "OCR",
         "expected": "取消订单",
@@ -224,7 +224,7 @@
             142
         ],
         "action": "Custom",
-        "custom_action": "FactoryGetRewardNextAct"
+        "custom_action": "FactoryGetRewardEndAct"
     },
     /* -------------------- 动作-创建订单 -------------------- */
     "FactoryClickCreateOrder": {
