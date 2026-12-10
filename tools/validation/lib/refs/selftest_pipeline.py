@@ -14,6 +14,8 @@ from .model import (
     Ctx,
     DOC_VERSION_RE,
     NAMING_SPEC_VERSION,
+    Reg,
+    Option,
     Node,
     SPEC_STRUCTURE,
     STRUCT_SPEC_VERSION,
@@ -26,6 +28,8 @@ from .model import (
 )
 from .rules_misc import annotations_of
 from .rules_pipeline_a import (
+    check_a2_custom,
+    check_a3_custom_mapping,
     check_a13_naming,
     check_a13_references,
     check_a15_error_branch,
@@ -41,7 +45,40 @@ def synth_ctx(nodes: dict[str, dict], files: tuple[str, ...] = ("p.json",)) -> C
 
 def _checks_core() -> list[tuple]:
     """前半段用例：解析原语、A1–A15 等，返回 checks 列表。"""
-    checks = [
+    checks = []
+    mapping_cases = [
+        ("BaseMoveUp", "custom_recognition", "FactoryBaseMoveReco", False),
+        ("BaseMoveDown", "custom_recognition", "FactoryBaseMoveReco", False),
+        ("BaseMoveUp", "custom_action", "FactoryBaseMoveAct", False),
+        ("BaseClickConfirm", "custom_recognition", "FactoryBaseClickConfirmReco", False),
+        ("BaseClickConfirm", "custom_action", "FactoryBaseClickConfirmAct", False),
+        ("FactoryClickStart", "custom_recognition", "FactoryClickStartReco", False),
+        ("FactoryClickStart", "custom_recognition", "OtherFactoryClickStartReco", True),
+        ("BaseClickConfirm", "custom_recognition", "FactoryBaseClickReco", True),
+        ("BaseMoveUp", "custom_recognition", "FactoryBaseMoveAct", True),
+        ("BaseMoveUp", "custom_recognition", "factoryBaseMoveReco", True),
+        ("BaseMoveUp", "custom_recognition", "FactoryBaseMoveRecoExtra", True),
+    ]
+    for node, key, registration, expected in mapping_cases:
+        ctx = synth_ctx({node: {key: registration}})
+        check_a3_custom_mapping(ctx)
+        checks.append((bool(ctx.findings) == expected, f"A3 映射 {node}.{key}={registration}"))
+
+    for location in ("interface", "option", "preset", "unused"):
+        ctx = synth_ctx({})
+        patch = {"pipeline_override": {"BaseMoveUp": {"custom_recognition": "FactoryBaseMoveReco"}}}
+        ctx.regs["FactoryBaseMoveReco"] = Reg("FactoryBaseMoveReco", "recognition", "FactoryBaseMoveReco", Path("factory.py"), 1)
+        if location == "interface":
+            ctx.interface = {"task": [patch]}
+        elif location == "option":
+            ctx.options["X"] = Option("X", {"cases": [patch]}, Path("option.json"))
+        elif location == "preset":
+            ctx.presets = [(Path("preset.json"), patch)]
+        check_a2_custom(ctx)
+        checks.append((any(f.id == "A2-unused-registration" for f in ctx.findings) == (location == "unused"),
+                       f"A2 模块 Base 注册使用位置 {location}"))
+
+    checks += [
         (
             parse_ref("[JumpBack]Foo")[:2] == ("Foo", True),
             "parse_ref 字符串 + JumpBack",

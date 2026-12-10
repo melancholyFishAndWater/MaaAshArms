@@ -83,6 +83,12 @@ def check_a2_custom(ctx: Ctx) -> None:
                     find_line(node.file, node.name),
                     f"{node.name}.{key} = {name!r}，但它注册的是 {reg.kind}（{reg.file}:{reg.line}）",
                 )
+    # 模块专用 Base 实现常只出现在 interface / option 的 pipeline_override 中。
+    # 这些引用同样使注册生效，不能仅因基础 pipeline 未引用就报 unused。
+    override_sources = [ctx.interface, *(opt.data for opt in ctx.options.values()),
+                        *(preset for _file, preset in ctx.presets)]
+    for source in override_sources:
+        used.update(name for _key, name in iter_custom_refs(source))
     if ctx.regs:
         if any(f.id == "A0-parse-error" for f in ctx.findings):
             # 有 pipeline 文件解析不出来时，"引用集"是不完整的，不能下"没被引用"的结论
@@ -100,10 +106,10 @@ def check_a2_custom(ctx: Ctx) -> None:
 
 
 def check_a3_custom_mapping(ctx: Ctx) -> None:
-    """node-naming.md §7：注册名 = 节点名 + Reco/Act。
+    """node-naming.md §7：节点名 + Reco/Act，或模块前缀 + Base 节点名 + 后缀。
 
-    只查节点自身的 custom_* 字段（内联子识别是共用识别，不按父节点名判）；
-    只报"只被一个节点引用"的注册名 —— 被多个节点共用是刻意的复用，不算改名漏改。
+    BaseMoveUp/Down 可共用 <模块>BaseMoveReco/Act；只豁免明确的方向对，
+    不按任意子串放宽。内联子识别及已有多节点共用注册的行为保持不变。
     """
     users: dict[str, list[str]] = {}
     for node in ctx.nodes.values():
@@ -120,6 +126,13 @@ def check_a3_custom_mapping(ctx: Ctx) -> None:
             want = node.name + suffix
             if value == want:
                 continue
+            if node.name.startswith("Base"):
+                base_names = [node.name]
+                if node.name in ("BaseMoveUp", "BaseMoveDown"):
+                    base_names.append("BaseMove")
+                if any(re.fullmatch(r"[A-Z][A-Za-z0-9]*" + re.escape(base + suffix), value)
+                       for base in base_names):
+                    continue
             if len(users.get(value, [])) > 1:
                 continue
             ctx.add(
@@ -127,7 +140,9 @@ def check_a3_custom_mapping(ctx: Ctx) -> None:
                 "warn",
                 node.file,
                 find_line(node.file, node.name),
-                f"{node.name}.{key} = {value!r}，按 node-naming.md §7 应为 {want!r}",
+                f"{node.name}.{key} = {value!r}，按 node-naming.md §7 应为 {want!r}"
+                + ("，或模块前缀 + Base 节点名 + 后缀（BaseMoveUp/Down 可共用模块前缀 + BaseMove + 后缀）"
+                   if node.name.startswith("Base") else ""),
             )
 
 

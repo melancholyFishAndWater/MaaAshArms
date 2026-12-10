@@ -1,6 +1,8 @@
 # 节点命名与分类
 
-版本号: v3.6
+版本号: v3.7
+
+**v3.7 变更**：Base 节点允许使用模块专用注册名；`BaseMoveUp` / `BaseMoveDown` 可共用 `<模块>BaseMoveReco/Act`。
 
 **v3.6 变更**：`[jp]` 提示节点供外部以 `[JumpBack]` 调用，不禁止普通自环；自身及嵌套子流程不得以 `[JumpBack]` 引用回自身。
 
@@ -242,7 +244,10 @@ A20 检查 `next` / `on_error` 的有效静态引用，不推演动态锚点或�
 
 ### 注册名与类名
 
-- 注册名 = 节点名 + 后缀：识别用 `<节点名>Reco`，动作用 `<节点名>Act`。
+- 默认注册名 = 节点名 + 后缀：识别用 `<节点名>Reco`，动作用 `<节点名>Act`。
+- 对 `Base*` 公共节点，模块专用实现可命名为 `<模块><Base节点名>Reco/Act`，模块前缀使用英文 PascalCase，例如 `FactoryBaseClickConfirmReco`。
+- `BaseMoveUp` / `BaseMoveDown` 可共用 `<模块>BaseMoveReco/Act`，例如 `FactoryBaseMoveReco`；不因只有一个方向当前使用就报 A3。其他节点不任意省略词段。
+- 上述命名同时适用于 pipeline 定义和界面选项的覆盖；注册存在性、种类、类名和后缀约束不变。
 - 类名一般与注册名一致。
 
 ### 参数键

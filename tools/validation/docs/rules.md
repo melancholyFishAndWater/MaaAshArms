@@ -44,7 +44,7 @@
 | 组 | 规则 | 管什么 |
 | --- | --- | --- |
 | 解析 | `A0-parse-error` / `A0-duplicate-node` | pipeline 文件 JSONC 解析失败、节点重名 |
-| 引用 | `A1-dangling-node`、`A2-unknown-custom` / `A2-unused-registration`、`A3-custom-name-mapping`、`A31-unreferenced-node` | `next` / `on_error` 悬空引用；自定义识别/动作没被任何节点引用或 agent 侧没有；注册名 = 节点名 + `Reco`/`Act`；节点自己没人引用（探针 warn、动作/分支 error、`base.json` 一律 warn） |
+| 引用 | `A1-dangling-node`、`A2-unknown-custom` / `A2-unused-registration`、`A3-custom-name-mapping`、`A31-unreferenced-node` | `next` / `on_error` 悬空引用；自定义识别/动作没被任何节点引用或 agent 侧没有；注册名默认 = 节点名 + `Reco`/`Act`，Base 节点允许模块前缀（`BaseMoveUp/Down` 可共用 `<模块>BaseMoveReco/Act`）；节点自己没人引用（探针 warn、动作/分支 error、`base.json` 一律 warn） |
 | 结构 | `A4-shadowed-candidate`、`A5-spin-trap`、`A6-complement-unreachable`、`A7-jumpback-target`、`A11-bad-regex` / `A11-bounded-quantifier`、`A12-bad-focus-key` | 必然命中挡路、`[JumpBack]` 空转陷阱、取反 cut 不可达、`[JumpBack]` 落点、`expected` 正则质量、`focus` 键名 |
 | 命名 | `A13-*`（`branch-action` / `branch-next` / `branch-recognition` / `click-synonym` / `legacy-prefix` / `missing-prefix` / `probe-action` / `probe-next` / `verb` / `file-case` / `key-case`）、`A27-click-ok-banned` | 节点命名与分类、同义写法、参数键 snake_case、片段文件名；`Ok` 结尾禁用（确认统一 `*Confirm`） |
 | 语义 | `A15-error-branch-jumpback` / `A15-error-branch-shadowed` / `A15-error-branch-conflict`、`A17-guard-in-next`、`A28-next-list-cap` | 通用错误分支位次（shadowed 提示潜在遮蔽，conflict 为 error）；守卫探针重复识别；候选数量复核 |
@@ -53,6 +53,10 @@
 | 可读性 | `A23-section-comment-probe`、`A24-node-comment-missing` | 分节注释下紧跟的节点类型；主干节点缺注释 |
 | 停用与内联 | `A25-ensure-banned`、`A26-single-consumer-probe`、`A30-and-inline-sub` | `Ensure` 类别停用；单探针内联；多条件 `And` 内联子识别 |
 | 识别预算 | `A29-and-box-index`、`A30` | `And` 组合多条件要显式 `box_index`（只报带 `action` 的节点） |
+
+### 模块专用 Base 注册
+
+A3 允许 Base 节点使用 `<模块><Base节点名>Reco/Act`；`BaseMoveUp` / `BaseMoveDown` 还可共用 `<模块>BaseMoveReco/Act`。普通任务节点不因此放宽。A2 的已使用注册集合同时包含 interface、option、preset 覆盖中的 custom 引用，避免只在覆盖中使用的实现被误报未使用。
 
 ### Confirm 按钮识别（A33）
 
