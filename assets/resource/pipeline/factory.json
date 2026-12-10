@@ -310,15 +310,25 @@
     },
     "FactoryChooseStartSuccess": {
         "desc": "建造成功",
-        "recognition": "OCR",
-        "expected": "开始建造",
+        "recognition": "ColorMatch",
+        "lower": [
+            169,
+            51,
+            19
+        ],
+        "upper": [
+            210,
+            73,
+            38
+        ],
+        "count": 600,
         "inverse": true,
         "roi": "FactoryClickStart",
         "roi_offset": [
-            -20,
-            -20,
-            40,
-            40
+            30,
+            24,
+            -59,
+            -45
         ],
         "action": "Custom",
         "custom_action": "FactoryChooseStartSuccessAct"
