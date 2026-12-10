@@ -1,7 +1,7 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "type": "object",
-    "$comment": "使用命名规范 v3.7; 使用任务链结构 v4.1",
+    "$comment": "使用命名规范 v3.8; 使用任务链结构 v4.1",
     "patternProperties": {
         "^(?!\\$).*": {
             "defaultSnippets": [

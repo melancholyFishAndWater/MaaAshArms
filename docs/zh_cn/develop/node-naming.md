@@ -1,6 +1,8 @@
 # 节点命名与分类
 
-版本号: v3.7
+版本号: v3.8
+
+**v3.8 变更**：`Success` 与 `Failed` 是对立终态，`End` 表示这两类状态的结束；`xxxEnd` 使用同主干的 `xxxSuccessReco/Act` 或 `xxxFailedReco/Act` 时，A3 不强制同名。
 
 **v3.7 变更**：Base 节点允许使用模块专用注册名；`BaseMoveUp` / `BaseMoveDown` 可共用 `<模块>BaseMoveReco/Act`。
 
@@ -248,6 +250,7 @@ A20 检查 `next` / `on_error` 的有效静态引用，不推演动态锚点或�
 - 对 `Base*` 公共节点，模块专用实现可命名为 `<模块><Base节点名>Reco/Act`，模块前缀使用英文 PascalCase，例如 `FactoryBaseClickConfirmReco`。
 - `BaseMoveUp` / `BaseMoveDown` 可共用 `<模块>BaseMoveReco/Act`，例如 `FactoryBaseMoveReco`；不因只有一个方向当前使用就报 A3。其他节点不任意省略词段。
 - 上述命名同时适用于 pipeline 定义和界面选项的覆盖；注册存在性、种类、类名和后缀约束不变。
+- `xxxEnd` 可使用 `xxxSuccessReco/Act` 或 `xxxFailedReco/Act`：`End` 汇总成功或失败的结束，不要求注册名同为 `End`。主干 `xxx` 必须相同且非空，`Reco` / `Act` 种类仍需对应；不据此把 `Success` 与 `Failed` 互换，也不推断识别逻辑相同。
 - 类名一般与注册名一致。
 
 ### 参数键

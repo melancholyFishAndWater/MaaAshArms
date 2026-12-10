@@ -54,6 +54,10 @@
 | 停用与内联 | `A25-ensure-banned`、`A26-single-consumer-probe`、`A30-and-inline-sub` | `Ensure` 类别停用；单探针内联；多条件 `And` 内联子识别 |
 | 识别预算 | `A29-and-box-index`、`A30` | `And` 组合多条件要显式 `box_index`（只报带 `action` 的节点） |
 
+### End 终态注册名
+
+`xxxEnd` 可使用同主干的 `xxxSuccessReco/Act` 或 `xxxFailedReco/Act`，A3 不报名称映射不一致。主干必须非空且完全一致；识别/动作后缀不能混用，Success 与 Failed 彼此不兼容。A2 注册存在性与种类、D2 类名与后缀检查保持不变。
+
 ### 模块专用 Base 注册
 
 A3 允许 Base 节点使用 `<模块><Base节点名>Reco/Act`；`BaseMoveUp` / `BaseMoveDown` 还可共用 `<模块>BaseMoveReco/Act`。普通任务节点不因此放宽。A2 的已使用注册集合同时包含 interface、option、preset 覆盖中的 custom 引用，避免只在覆盖中使用的实现被误报未使用。

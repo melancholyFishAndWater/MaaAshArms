@@ -107,7 +107,7 @@ NEXT_CAP_EXCLUDED = frozenset({"BaseBranchError", "BaseErrorNext"})
 # v3.11：A21/A15-shadowed/A28 明确为结构复核提示。
 # v4.0：A21 检查自环有限 max_hit；移除旧 Loop 类别专属判据；A22 保留存量位置检查。
 # v4.1：A20 允许普通自环，禁止自身及嵌套子流程以 JumpBack 返回自身。
-NAMING_SPEC_VERSION = "v3.7"
+NAMING_SPEC_VERSION = "v3.8"
 NAMING_SPEC = Path("docs/zh_cn/develop/node-naming.md")
 STRUCT_SPEC_VERSION = "v4.1"
 STRUCT_SPEC = Path("docs/zh_cn/develop/pipeline-structure.md")

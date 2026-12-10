@@ -47,6 +47,17 @@ def _checks_core() -> list[tuple]:
     """前半段用例：解析原语、A1–A15 等，返回 checks 列表。"""
     checks = []
     mapping_cases = [
+        ("FlowEnd", "custom_recognition", "FlowSuccessReco", False),
+        ("FlowEnd", "custom_recognition", "FlowFailedReco", False),
+        ("FlowEnd", "custom_action", "FlowSuccessAct", False),
+        ("FlowEnd", "custom_action", "FlowFailedAct", False),
+        ("FlowEnd", "custom_recognition", "FlowEndReco", False),
+        ("FlowEnd", "custom_recognition", "OtherSuccessReco", True),
+        ("FlowEnd", "custom_recognition", "FlowSuccessAct", True),
+        ("FlowSuccess", "custom_recognition", "FlowFailedReco", True),
+        ("FlowFailed", "custom_recognition", "FlowSuccessReco", True),
+        ("FlowEndExtra", "custom_recognition", "FlowSuccessReco", True),
+        ("End", "custom_recognition", "SuccessReco", True),
         ("BaseMoveUp", "custom_recognition", "FactoryBaseMoveReco", False),
         ("BaseMoveDown", "custom_recognition", "FactoryBaseMoveReco", False),
         ("BaseMoveUp", "custom_action", "FactoryBaseMoveAct", False),

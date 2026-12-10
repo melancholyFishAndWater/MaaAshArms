@@ -126,6 +126,11 @@ def check_a3_custom_mapping(ctx: Ctx) -> None:
             want = node.name + suffix
             if value == want:
                 continue
+            # End 汇总同一主干的两种对立终态；不能因此混同 Success 与 Failed。
+            if node.name.endswith("End") and len(node.name) > len("End"):
+                stem = node.name[:-len("End")]
+                if value in (stem + "Success" + suffix, stem + "Failed" + suffix):
+                    continue
             if node.name.startswith("Base"):
                 base_names = [node.name]
                 if node.name in ("BaseMoveUp", "BaseMoveDown"):
