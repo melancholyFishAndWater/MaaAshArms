@@ -2,10 +2,9 @@
     /*
     INFO 领取奖励
 
-    使用任务链结构 v3.10 校验年月日 26/11/12
-    使用节点命名与分类 v3.3 校验年月日 26/11/12
+    使用任务链结构 v4.1 校验年月日 26/12/11
+    使用节点命名与分类 v3.8 校验年月日 26/12/11
     */
-    // INFO 任务入口
     "TaskReward": {
         "desc": "领取奖励任务",
         "timeout": 60000,
@@ -45,21 +44,23 @@
         "next": [
             "MissionEnterHome",
             "[JumpBack]BaseBranchError",
-            "MissionProbeUnrewardable"
+            "MissionStopUnrewardable"
         ]
     },
-    // 没有任务奖励
-    "MissionProbeUnrewardable": {
+    // 终止动作-没有任务奖励
+    "MissionStopUnrewardable": {
         "desc": "[end] 没有任务奖励",
         "recognition": "And",
         "all_of": [
             "MissionProbeRewardable"
         ],
-        "inverse": true
+        "inverse": true,
+        "action": "StopTask"
     },
     /* -------------------- 动作-进入主页 -------------------- */
     "MissionEnterHome": {
-        "desc": "进入任务奖励页面",
+        "desc": "[max] 进入任务奖励页面",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "MissionProbeTaskButton",
@@ -75,7 +76,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "[JumpBack]MissionClickGetReward",
             "[JumpBack]BaseClickRewardTap",
             "MissionProbeEnd",
@@ -100,7 +100,8 @@
     },
     // 一键领取
     "MissionClickGetReward": {
-        "desc": "[jp] 点击一键领取",
+        "desc": "[jp][max] 点击一键领取",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Reward/RewardLight.png",
         "method": 10001,
