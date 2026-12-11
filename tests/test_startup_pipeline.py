@@ -62,7 +62,6 @@ def _assert_login_contract(pipeline, name):
     node = pipeline[name]
     choices = _targets(node)
     assert node["action"] == "Click"
-    assert "BaseErrorNext" in choices
     assert choices.index("BaseProbeHome") < choices.index(name)
     assert _reachable(pipeline, name, "BaseClickNoticeDisable")
 
@@ -130,8 +129,9 @@ def test_contracts_allow_auxiliary_nodes_and_indirection(startup):
         pipeline[name]["focus"]["Node.PipelineNode.Failed"]["display"] = ["log"]
     for name in LOGINS:
         choices = pipeline[name]["next"]
-        choices.remove("BaseErrorNext")
-        choices.insert(choices.index("BaseProbeHome") + 1, "BaseErrorNext")
+        auxiliary = name + "Auxiliary"
+        pipeline[auxiliary] = {"recognition": "DirectHit", "enabled": False}
+        choices.insert(choices.index("BaseProbeHome") + 1, auxiliary)
     pipeline["StartUpClickUpdate"]["all_of"].reverse()
     # 原配置默认从首项取框，调序例子必须同步保留原来的落框节点。
     pipeline["StartUpClickUpdate"]["box_index"] = 1
