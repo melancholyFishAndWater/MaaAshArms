@@ -48,7 +48,7 @@
 | 探测节点 | `<任务前缀>Probe<页面/状态/元素>` | `EscortProbeHome`、`TrainProbeAcceptable`、`TrainingProbeHomeName` |
 | 分支节点 | `<任务前缀>Branch<状态/对象>` | `GiftBranchSortPage` |
 | 子过程入口 | `<任务前缀>Init` | `TrainingInit`、`EntrustInit` |
-| 出口节点 | `<任务前缀><动词>…Success/Failed` | `TrainGetRewardSuccess`、`FactoryGetRewardFailed` |
+| 出口节点 | `<任务前缀><动词>…Success/Failed` | `TrainGetRewardSuccess`、`FactoryBranchRewardFailed` |
 | 日常门控 | `<任务前缀>ProbeDaily` / `<任务前缀>DailyUpdate` | `EntrustProbeDaily`、`GiftDailyUpdate` |
 
 ## 三、节点分类（探测 / 分支 / 动作）

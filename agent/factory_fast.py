@@ -25,7 +25,7 @@ class FastStartOrgTaskReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
-        if context.get_hit_count("FactoryGetRewardSuccess") >= target_reward_times:
+        if context.get_hit_count("FactoryClickRewardSuccess") >= target_reward_times:
             return DEFAULT_HIT_BOX
 
 
@@ -48,19 +48,19 @@ class FastProbeCreateOrderReco(CustomRecognition):
     @staticmethod
     def clear(context: Context, argv: CustomRecognition.AnalyzeArg):
         """
-        清空 FactoryGetRewardSuccess 命中次数
+        清空 FactoryClickRewardSuccess 命中次数
 
         防止干扰建造
         """
-        b = context.clear_hit_count("FactoryGetRewardSuccess")
+        b = context.clear_hit_count("FactoryClickRewardSuccess")
         if not b:
-            log.warn(f"{argv.node_name} 清空 FactoryGetRewardSuccess 命中次数失败")
+            log.warn(f"{argv.node_name} 清空 FactoryClickRewardSuccess 命中次数失败")
 
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
         # 领取三次 直接下一步
-        if context.get_hit_count("FactoryGetRewardSuccess") >= 3:
+        if context.get_hit_count("FactoryClickRewardSuccess") >= 3:
             self.clear(context, argv)
             return DEFAULT_HIT_BOX
         # 滑动超过5次 条件下一步

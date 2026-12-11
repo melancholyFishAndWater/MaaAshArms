@@ -383,8 +383,8 @@ class FactoryChooseStartSuccessAct(CustomAction):
 
 
 # 领取成功或失败(角色已满)都执行 从全局列表中删除
-@AgentServer.custom_action("FactoryGetRewardEndAct")
-class FactoryGetRewardEndAct(CustomAction):
+@AgentServer.custom_action("FactoryClickRewardEndAct")
+class FactoryClickRewardEndAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:

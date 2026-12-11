@@ -56,7 +56,7 @@
         "timeout": 45000,
         "next": [
             "[JumpBack]FactoryClickSkip",
-            "[JumpBack]FactoryGetReward",
+            "[JumpBack]FactoryClickReward",
             "FastBranchCreateOrder",
             "[JumpBack]FastClickBackHome",
             "[JumpBack]BaseBranchError",
@@ -108,7 +108,7 @@
         "next": [
             "FastStartOrgTask",
             "[JumpBack]FactoryClickSkip",
-            "[JumpBack]FactoryGetReward",
+            "[JumpBack]FactoryClickReward",
             "[JumpBack]FactoryClickCreateOrder",
             "[JumpBack]FactoryChooseNumber",
             // TODO 子节点卡住

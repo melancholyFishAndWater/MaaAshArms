@@ -2,8 +2,8 @@
     /*
     INFO 工厂任务
 
-    使用任务链结构 v3.10 校验年月日 26/11/06
-    使用节点命名与分类 v3.3 校验年月日 26/11/06
+    使用任务链结构 v4.1 校验年月日 26/12/11
+    使用节点命名与分类 v3.8 校验年月日 26/12/11
     */
     "TaskFactory": {
         "desc": "订单工厂任务",
@@ -15,6 +15,7 @@
             "[JumpBack]BaseReturnHome"
         ]
     },
+    // 结束动作-每日
     "FactoryStopDaily": {
         "desc": "任务停止，今日执行过",
         "recognition": "Custom",
@@ -24,21 +25,10 @@
         },
         "action": "StopTask"
     },
-    /* -------------------- 通用探测 -------------------- */
-    "FactoryProbeHome": {
-        "desc": "在订单工厂页面",
-        "recognition": "OCR",
-        "expected": "订单工厂",
-        "roi": [
-            112,
-            8,
-            198,
-            51
-        ]
-    },
     /* -------------------- 动作-进入主页 -------------------- */
     "FactoryEnterHome": {
-        "desc": "从主页进入订单工厂",
+        "desc": "[max] 从主页进入订单工厂",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Factory/HomeButtonGreen.png",
         "green_mask": true,
@@ -53,7 +43,6 @@
         "action": "Click",
         "post_wait_freezes": 6000,
         "next": [
-            "BaseErrorNext",
             "FactoryBranchHome",
             "[JumpBack]BaseBranchError",
             "FactoryEnterHome"
@@ -77,9 +66,9 @@
         },
         "timeout": 45000,
         "next": [
-            "FactoryCheckTaskEnd",
+            "FactoryBranchTaskEnd",
             "[JumpBack]FactoryClickSkip",
-            "[JumpBack]FactoryGetReward",
+            "[JumpBack]FactoryClickReward",
             "[JumpBack]FactoryClickCreateOrder",
             "[JumpBack]FactoryClickCharacter",
             // TODO 子节点卡住
@@ -88,8 +77,8 @@
             "[JumpBack]BaseMoveDown"
         ]
     },
-    // INFO 是否结束
-    "FactoryCheckTaskEnd": {
+    // 结束分支-是否满足建造次数等
+    "FactoryBranchTaskEnd": {
         "desc": "检测任务是否满足结束条件",
         "recognition": "Custom",
         "custom_recognition": "FactoryCheckTaskEndReco",
@@ -100,7 +89,7 @@
             "FactoryDailyUpdate"
         ]
     },
-    // INFO 更新每日一次
+    // 更新每日一次
     "FactoryDailyUpdate": {
         "desc": "更新每日一次",
         "action": "Custom",
@@ -141,8 +130,8 @@
     //         66
     //     ]
     // },
-    /* -------------------- 分支-领取奖励 -------------------- */
-    "FactoryGetReward": {
+    /* -------------------- 动作-领取奖励 -------------------- */
+    "FactoryClickReward": {
         "desc": "[max] 领取奖励",
         "max_hit": 10,
         "recognition": "Custom",
@@ -156,20 +145,20 @@
         ],
         "post_wait_freezes": 3000,
         "next": [
-            "FactoryGetRewardSuccess",
-            "FactoryGetRewardFailed",
+            "FactoryClickRewardSuccess",
+            "FactoryBranchRewardFailed",
             "[JumpBack]BaseBranchError",
-            "FactoryGetReward"
+            "FactoryClickReward"
         ]
     },
     // 领取成功
-    "FactoryGetRewardSuccess": {
+    "FactoryClickRewardSuccess": {
         "desc": "领取奖励成功",
         "recognition": "TemplateMatch",
         "template": "Factory/CancelButtonGreen.png",
         "green_mask": true,
         "inverse": true,
-        "roi": "FactoryGetReward",
+        "roi": "FactoryClickReward",
         "roi_offset": [
             -10,
             -10,
@@ -177,13 +166,13 @@
             20
         ],
         "action": "Custom",
-        "custom_action": "FactoryGetRewardEndAct",
+        "custom_action": "FactoryClickRewardEndAct",
         "focus": {
             "Node.Recognition.Succeeded": "领取角色成功"
         }
     },
     /* -------------------- 分支-领取失败 -------------------- */
-    "FactoryGetRewardFailed": {
+    "FactoryBranchRewardFailed": {
         "desc": "领取奖励失败 库存满",
         "roi": [
             362,
@@ -204,15 +193,15 @@
     // 点击取消
     "FactoryClickCancel": {
         "desc": "点击取消建造按钮",
-        "target": "FactoryGetReward",
+        "target": "FactoryClickReward",
         "action": "Click",
         "next": [
             "[JumpBack]BaseClickConfirm",
-            "FactoryGetRewardEnd"
+            "FactoryClickRewardEnd"
         ]
     },
-    // 点击成功
-    "FactoryGetRewardEnd": {
+    // 点击结束
+    "FactoryClickRewardEnd": {
         "desc": "确认取消订单完毕",
         "recognition": "OCR",
         "expected": "取消订单",
@@ -224,11 +213,11 @@
             142
         ],
         "action": "Custom",
-        "custom_action": "FactoryGetRewardEndAct"
+        "custom_action": "FactoryClickRewardEndAct"
     },
-    /* -------------------- 动作-创建订单 -------------------- */
+    /* -------------------- jp动作-创建订单 -------------------- */
     "FactoryClickCreateOrder": {
-        "desc": "[max] 点击创建新订单",
+        "desc": "[max][jp] 点击创建新订单",
         "max_hit": 10,
         "recognition": "OCR",
         "expected": "创建新的订单",
@@ -250,9 +239,10 @@
             "FactoryClickCreateOrder"
         ]
     },
-    /* -------------------- 动作-点击角色 -------------------- */
+    /* -------------------- jp动作-点击角色 -------------------- */
     "FactoryClickCharacter": {
-        "desc": "选择角色",
+        "desc": "[max][jp] 选择角色",
+        "max_hit": 10,
         "recognition": "Custom",
         "custom_recognition": "FactoryClickCharacterReco",
         "action": "Click",
@@ -260,7 +250,6 @@
         "timeout": 60000,
         "rate_limit": 3000,
         "next": [
-            "BaseErrorNext",
             "FactoryChooseNumber",
             "FactoryClickCharacter",
             "[JumpBack]BaseBranchError"
@@ -268,7 +257,8 @@
     },
     // 点击建造数
     "FactoryChooseNumber": {
-        "desc": "选择建造数",
+        "desc": "[max] 选择建造数",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "^建造$",
         "roi": [
@@ -281,7 +271,6 @@
         "index": 0, // 建造数 agent 侧覆写
         "action": "Click",
         "next": [
-            "BaseErrorNext",
             "FactoryClickStart",
             "[JumpBack]BaseBranchError",
             "FactoryChooseNumber"
@@ -290,7 +279,8 @@
     },
     // 点击开始建造
     "FactoryClickStart": {
-        "desc": "选择开始建造",
+        "desc": "[max] 选择开始建造",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "开始建造",
         "roi": [
@@ -302,12 +292,12 @@
         "action": "Click",
         "post_wait_freezes": 2000,
         "next": [
-            "BaseErrorNext",
             "FactoryBranchNoMetal",
             "FactoryChooseStartSuccess",
             "FactoryClickStart"
         ]
     },
+    // 开始建造成功
     "FactoryChooseStartSuccess": {
         "desc": "建造成功",
         "recognition": "ColorMatch",
@@ -333,7 +323,7 @@
         "action": "Custom",
         "custom_action": "FactoryChooseStartSuccessAct"
     },
-    /* -------------------- 分支-资源不足 -------------------- */
+    /* -------------------- 结束分支-资源不足 -------------------- */
     "FactoryBranchNoMetal": {
         "desc": "建造失败 资源不足",
         "recognition": "OCR",
