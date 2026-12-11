@@ -1,7 +1,7 @@
-import time
 from re import search
 from typing import Optional, Literal
 from numpy import ndarray
+from datetime import datetime, timedelta
 
 from maa.agent.agent_server import AgentServer
 from maa.custom_recognition import CustomRecognition
@@ -24,7 +24,7 @@ built_times: int = 0
 # 总建造对象列表
 _global_build_items: list["__BuildItem"] = []
 # 动态建造对象列表，给 _get_build_items 惰性加载用
-__build_items: list["__BuildItem"] = []
+_build_items: list["__BuildItem"] = []
 
 
 class __BuildItem:
@@ -41,7 +41,7 @@ class __BuildItem:
         self.__dolls_image: Optional[ndarray] = None
         self.__time: Optional[tuple[int, int]] = None
         # 其他变量
-        self.__created_at: float = time.time()
+        self.__created_at: datetime = datetime.now()  # 创建时间戳
         self.will_be_rewarded: bool = False  # 将被领取标志
 
     def __str__(self) -> str:
@@ -64,7 +64,9 @@ class __BuildItem:
         time_ = self.get_time(context)
         if time_ is None:
             return "unknown"
-        elif time_[0] + time_[1] > 0:
+        elif datetime.now() < self.__created_at + timedelta(
+            minutes=time_[0], seconds=time_[1]
+        ):
             return "busy"
         else:
             return "rewardable"
@@ -90,7 +92,7 @@ class __BuildItem:
 
     def get_time(self, context: Context) -> Optional[tuple[int, int]]:
         """
-        获取耗时显示的数字
+        获取缓存的图片中，耗时显示的数字
 
         Args:
             context (Context): 上下文
@@ -161,9 +163,9 @@ def _get_build_items(context: Context, image: ndarray) -> list[__BuildItem]:
         list[__BuildItem]: 建造对象列表
     """
 
-    global __build_items
-    if __build_items:
-        return __build_items
+    global _build_items
+    if _build_items:
+        return _build_items
 
     result = context.run_recognition_direct(
         JRecognitionType.TemplateMatch,
@@ -173,14 +175,20 @@ def _get_build_items(context: Context, image: ndarray) -> list[__BuildItem]:
     if result is None or not result.hit:
         return []
 
-    __build_items.clear()
+    _build_items.clear()
     l = result.filtered_results
     for i in l:
         assert type(i) == TemplateMatchResult
         box = i.box
-        __build_items.append(__BuildItem(box=box, image=image))
-    log.debug("获取建造对象列表结束。".join([f"box: {i.box}; " for i in __build_items]))
-    return __build_items
+        _build_items.append(__BuildItem(box=box, image=image))
+    log.debug(
+        "获取建造对象列表结束。" + ", ".join([f"box: {i.box}; " for i in _build_items])
+    )
+    log.debug(
+        "当前全局建造对象列表: "
+        + ", ".join([f"box: {i.box}; " for i in _global_build_items])
+    )
+    return _build_items
 
 
 # ---------- reco ----------
@@ -196,17 +204,19 @@ class FactoryGetRewardReco(CustomRecognition):
         if not items:
             log.debug(f"{argv.node_name} 建造对象为空")
             return None
-        for i in items:
-            # 时间
-            time_ = i.get_time(context)
 
-            if time_ is None or time_[0] + time_[1] > 0:
-                return
+        # 找到第一个可领取的建造对象 无论是否被标记为将被领取（防止多次扫描）
+        item = next((i for i in items if i.get_state(context) == "rewardable"), None)
+        if item is None:
+            log.debug(f"{argv.node_name} 没有找到可领取的建造对象")
+            return None
 
-            # 给 FactoryGetRewardNextAct 用
-            i.will_be_rewarded = True
+        log.debug(f"{argv.node_name} 找到可领取的建造对象: {item}")
 
-            return i.box
+        # 给 FactoryGetRewardNextAct 用
+        item.will_be_rewarded = True
+
+        return item.box
 
 
 # 返回None或第一个可建造角色的选择区域
@@ -229,7 +239,7 @@ class FactoryClickCharacterReco(CustomRecognition):
         )
         if not result or not result.hit:
             log.debug(f"{node_name} 不在选择建造页面 不选择")
-            return
+            return None
 
         # 遍历识别找到不处于正在建造的角色的box
         for i in range(2):
@@ -249,6 +259,7 @@ class FactoryClickCharacterReco(CustomRecognition):
                     return roi
         else:
             log.warn(f"{node_name} 识别可选择角色失败")
+            return None
 
 
 # 检测任务是否满足结束条件 即：满足建造次数 或 全忙碌则结束
@@ -266,7 +277,7 @@ class FactoryCheckTaskEndReco(CustomRecognition):
             max_ = d["build_times"]
         except Exception as e:
             log.warn(f"{node_name} 解析参数失败: {e!r}")
-            return
+            return None
 
         # 满足建造次数则结束
         if built_times >= max_:
@@ -277,7 +288,7 @@ class FactoryCheckTaskEndReco(CustomRecognition):
         items = _get_build_items(context, argv.image)
         if not items:
             log.debug(f"{node_name} 建造对象列表为空")
-            return
+            return None
 
         # 遍历以获得所有状态
         for i in items:
@@ -300,7 +311,7 @@ class FactoryBaseMoveReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
-        __build_items.clear()
+        _build_items.clear()
         log.debug(f"清空动态建造对象列表")
         return DEFAULT_HIT_BOX
 
@@ -347,16 +358,16 @@ class FactoryGetRewardEndAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        item = next((i for i in _global_build_items if i.will_be_rewarded), None)
-        if item is None:
-            log.debug(f"{argv.node_name} 未找到将要领取奖励的建造对象")
+        global_item = next((i for i in _global_build_items if i.will_be_rewarded), None)
+        if global_item is None:
+            log.warn(f"{argv.node_name} 未找到将要领取奖励的建造对象")
             return True
 
         # 遍历图片分析相识度
-        for i in _global_build_items:
-            if i.is_same_to(context, item):
-                _global_build_items.remove(i)
-                __build_items.remove(i)
-                log.debug(f"{argv.node_name} 已删除领取成功的建造对象: {i}")
+        for item in _global_build_items.copy():
+            if item.is_same_to(context, global_item):
+                _global_build_items.remove(global_item)
+                _build_items.remove(item)
+                log.debug(f"{argv.node_name} 已删除领取成功的建造对象: {item}")
                 break
         return True
