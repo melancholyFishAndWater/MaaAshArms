@@ -2,10 +2,9 @@
     /*
     INFO 联络人
 
-    使用任务链结构 v3.10 校验年月日 26/11/06
-    使用节点命名与分类 v3.3 校验年月日 26/11/06
+    使用任务链结构 v4.1 校验年月日 26/12/11
+    使用节点命名与分类 v3.8 校验年月日 26/12/11
     */
-    // INFO 任务入口
     "TaskFriend": {
         "desc": "联络人任务",
         "next": [
@@ -15,9 +14,9 @@
         ]
     },
     /* -------------------- 动作-进入联络人 -------------------- */
-    // INFO 进入联络人
     "FriendEnterHome": {
-        "desc": "进入联络人页面",
+        "desc": "[max] 进入联络人页面",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Friend/HomeButtonGreen.png",
         "green_mask": true,
@@ -31,7 +30,6 @@
         ],
         "action": "Click",
         "next": [
-            "BaseErrorNext",
             "[JumpBack]BaseProbeBlackPage",
             "FriendClickButtonLight",
             "[JumpBack]BaseBranchError",
@@ -40,7 +38,6 @@
         ]
     },
     /* -------------------- 动作-一键赠领 -------------------- */
-    // INFO 点一键赠领
     "FriendClickButtonLight": {
         "desc": "[max] 点击一键赠领按钮",
         "max_hit": 2,
@@ -62,7 +59,7 @@
             "BaseTaskStop"
         ]
     },
-    // INFO 赠领完成
+    // 赠领完成
     "FriendProbeButtonDart": {
         "desc": "[end] 一键赠领按钮不可按", // INFO 游戏问题 不一定会暗淡 所以只做备选
         "method": 10001,
