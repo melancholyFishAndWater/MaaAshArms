@@ -1,6 +1,8 @@
 # 节点命名与分类
 
-版本号: v3.8
+版本号: v3.9
+
+**v3.9 变更**：标准动作动词新增 `Update`，用于更新状态、计数或缓存等数据；作为动作节点时必须显式包含 `action`，`DailyUpdate` 类后缀的既有豁免不变。
 
 **v3.8 变更**：`Success` 与 `Failed` 是对立终态，`End` 表示这两类状态的结束；`xxxEnd` 使用同主干的 `xxxSuccessReco/Act` 或 `xxxFailedReco/Act` 时，A3 不强制同名。
 
@@ -203,6 +205,7 @@ A20 检查 `next` / `on_error` 的有效静态引用，不推演动态锚点或�
 | `Close` | 关掉弹窗/页面 | `NoticeClose`、`TrainCloseStatusArrow` |
 | `Stop` | 因某个条件结束任务（`action: StopTask`，提示写 `focus`） | `StopNoMetal` |
 | `Init` | 进入某页后的初始化（清计数、读参数） | `TrainingInit`、`ReplaysInit` |
+| `Update` | 更新状态、计数或缓存等数据 | `TrainingUpdateStatus` |
 | `Enable` | 不点界面，开关另一条任务链的节点（`override_pipeline`） | `EntrustEnableTaskReward`（启用领奖任务） |
 
 ## 五、术语分层

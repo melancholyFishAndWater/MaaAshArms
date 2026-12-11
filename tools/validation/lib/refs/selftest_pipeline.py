@@ -302,9 +302,14 @@ def _checks_core() -> list[tuple]:
         )
     )
 
+    update_ctx = synth_ctx({"XUpdateStatus": {"action": "Custom"}})
+    check_a13_naming(update_ctx)
+    checks.append((not any(f.id == "A13-verb" for f in update_ctx.findings),
+                   "Update 进动词表：XUpdateStatus 不报 A13-verb"))
+
     action_names = ["X" + verb + "Target" for verb in (
         "Click", "Enter", "Choose", "TouchDown", "TouchUp",
-        "Move", "Close", "Stop", "Init", "Enable",
+        "Move", "Close", "Stop", "Init", "Enable", "Update",
     )] + ["StartUpEnterIcon", "ClickConfirm", "XInit"]
     exempt_names = ["XProbeClickButton", "XBranchGetReward", "TaskStartUp", "StartUpProbeHome",
                     "XClickConfirmSuccess", "XEnterHomeFailed", "XStopEnd", "XGetter", "XCloseup",

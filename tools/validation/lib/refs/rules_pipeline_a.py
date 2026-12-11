@@ -372,7 +372,7 @@ def check_a12_focus(ctx: Ctx) -> None:
 
 def _action_name_requires_action(name: str) -> bool:
     """只认角色位置的完整 CamelCase 动词，不把 Probe/Branch 的宾语当动作。"""
-    if name.startswith("Task") or name.endswith(("Success", "Failed", "End")):
+    if name.startswith("Task") or name.endswith(("DailyUpdate", "Success", "Failed", "End")):
         return False
     # StartUp 是任务前缀，不把 StartUpProbeHome 的 Start 当作动作。
     body = name[len("StartUp") :] if name.startswith("StartUp") else name
