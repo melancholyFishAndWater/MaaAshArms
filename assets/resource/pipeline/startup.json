@@ -2,8 +2,8 @@
     /*
     INFO 启动游戏
 
-    使用任务链结构 v3.11 校验年月日 26/11/15
-    使用节点命名与分类 v3.3 校验年月日 26/11/15
+    使用任务链结构 v4.1 校验年月日 26/12/12
+    使用节点命名与分类 v3.9 校验年月日 26/12/12
     */
     "TaskStartUp": {
         "desc": "启动游戏任务",
@@ -34,7 +34,8 @@
     */
     // 点击启动 
     "StartUpEnterIcon": {
-        "desc": "点击游戏图标",
+        "desc": "[max] 点击游戏图标",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": [
             "StartUp/GameIcoBiliBili.png"
@@ -111,7 +112,8 @@
     },
     /* -------------------- 分支-加载中 -------------------- */
     "StartUpBranchLoading": {
-        "desc": "游戏加载中",
+        "desc": "[max] 游戏加载中",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "\\d",
         "roi": [
@@ -145,6 +147,7 @@
             "Node.Recognition.Succeeded": "游戏更新"
         }
     },
+    // 有下载文字
     "StartUpProbeDownloadText": {
         "desc": "[end] 有下载文字",
         "recognition": "OCR",
@@ -159,7 +162,8 @@
     /* -------------------- 动作-登录 -------------------- */
     // 蓝色的登录按钮
     "StartUpEnterLogin": {
-        "desc": "点击登录按钮",
+        "desc": "[max] 点击登录按钮",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "登录",
         "roi": [
@@ -172,7 +176,6 @@
         "post_wait_freezes": 6000,
         "timeout": 60000,
         "next": [
-            "BaseErrorNext",
             "BaseProbeHome",
             "[JumpBack]BaseClickRewardTap",
             "[JumpBack]BaseClickNoticeDisable",
@@ -182,7 +185,8 @@
     },
     // 点击进入游戏
     "StartUpEnterSignIn": {
-        "desc": "点击进入游戏",
+        "desc": "[max] 点击进入游戏",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "StartUp/ClickLogin.png",
         "roi": [
@@ -199,7 +203,6 @@
         "post_wait_freezes": 6000,
         "timeout": 60000,
         "next": [
-            "BaseErrorNext",
             "BaseProbeHome",
             "BaseClickNoticeDisable",
             "BaseClickNoticeClose",
