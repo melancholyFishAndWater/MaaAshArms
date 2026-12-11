@@ -2,8 +2,8 @@
     /*
     INFO 赠礼
 
-    使用任务链结构 v3.10 校验年月日 26/11/06
-    使用节点命名与分类 v3.3 校验年月日 26/11/06
+    使用任务链结构 v4.1 校验年月日 26/12/11
+    使用节点命名与分类 v3.8 校验年月日 26/12/11
     */
     "TaskGift": {
         "desc": "赠礼任务",
@@ -18,7 +18,7 @@
             "[JumpBack]BaseReturnHome"
         ]
     },
-    // 每日一次
+    // 结束动作-每日一次
     "GiftStopDaily": {
         "desc": "任务停止，今日执行过",
         "recognition": "Custom",
@@ -44,7 +44,8 @@
     INFO 其余参数见 FeiduEnterHome
     */
     "GiftEnterFeidu": {
-        "desc": "进入废都",
+        "desc": "[end] 进入废都",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "FeiduProbeHomeButtom"
@@ -54,16 +55,15 @@
         "timeout": 60000,
         "rate_limit": 3000,
         "next": [
-            "BaseErrorNext",
             "GiftEnterTavern",
             "GiftEnterFeidu",
             "[JumpBack]BaseBranchError"
         ]
     },
     /* -------------------- 动作-酒馆 -------------------- */
-    // 进入酒馆
     "GiftEnterTavern": {
-        "desc": "从废都进入酒馆",
+        "desc": "[end] 从废都进入酒馆",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "酒馆夜话",
         "roi": [
@@ -75,7 +75,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "GiftEnterHome",
             "GiftEnterTavern",
             "[JumpBack]BaseBranchError"
@@ -83,7 +82,8 @@
     },
     // 进入赠礼主页
     "GiftEnterHome": {
-        "desc": "进入赠礼主页",
+        "desc": "[max] 进入赠礼主页",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "深入交流",
         "roi": [
@@ -105,7 +105,6 @@
         "timeout": 60000, // 比较卡顿的话进去时间长
         "rate_limit": 3000,
         "next": [
-            "BaseErrorNext",
             "GiftBranchHome",
             "[JumpBack]GiftClickRules",
             "GiftEnterHome",
@@ -127,7 +126,8 @@
     },
     /* -------------------- 动作-选择页面 -------------------- */
     "GiftClickCharacters": {
-        "desc": "进入角色选择页面",
+        "desc": "[max] 进入角色选择页面",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "GiftProbeMaxFavorability",
@@ -138,12 +138,12 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "GiftClickRules",
             "GiftClickCharacters",
             "[JumpBack]BaseBranchError"
         ]
     },
+    // 有点击切换DOLLS文字
     "GiftProbeEnterCharacters": {
         "desc": "[end] 有点击切换DOLLS文字",
         "recognition": "OCR",
@@ -155,6 +155,7 @@
             36
         ]
     },
+    // 好感数字是5
     "GiftProbeMaxFavorability": {
         "desc": "[end] 好感数字是5",
         "recognition": "OCR",
@@ -178,7 +179,8 @@
     },
     /* -------------------- 动作-排序 -------------------- */
     "GiftClickRules": {
-        "desc": "进入排序规则选择页面",
+        "desc": "[max] 进入排序规则选择页面",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Feidu/Sort.png",
         "method": 10001,
@@ -192,7 +194,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "GiftChooseFavorability",
             "GiftClickRules",
             "[JumpBack]BaseBranchError",
@@ -221,7 +222,8 @@
     },
     // 点确认
     "GiftClickSortConfirm": {
-        "desc": "点击确认按钮",
+        "desc": "[max] 点击确认按钮",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Base/Confirm.png",
         "method": 10001,
@@ -236,7 +238,6 @@
         "rate_limit": 3000,
         "timeout": 30000,
         "next": [
-            "BaseErrorNext",
             "GiftClickSortConfirm", // 先于反转 保证没有确认按钮 会有点到角色的风险
             "GiftChooseReverse",
             "[JumpBack]BaseBranchError",
@@ -290,7 +291,8 @@
     },
     /* -------------------- 动作-赠礼 -------------------- */
     "GiftEnterGifts": {
-        "desc": "进入选择礼物页面",
+        "desc": "[max] 进入选择礼物页面",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "GiftProbeNoMaxFavorability",
@@ -306,12 +308,12 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "GiftChooseFirstGift",
             "[JumpBack]BaseBranchError",
             "GiftEnterGifts"
         ]
     },
+    // 好感度不是5
     "GiftProbeNoMaxFavorability": {
         "desc": "[end] 好感数字不是5",
         "recognition": "OCR",
@@ -351,7 +353,8 @@
     },
     /* -------------------- 动作-选礼物 -------------------- */
     "GiftChooseFirstGift": {
-        "desc": "点击当前页面可送的礼物",
+        "desc": "[max] 点击当前页面可送的礼物",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "^[xX]?[1-9]\\d*",
         "replace": [
@@ -414,7 +417,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "GiftClickGiveButton",
             "[JumpBack]BaseBranchError",
             "GiftChooseFirstGift"
@@ -422,7 +424,8 @@
     },
     /* -------------------- 动作-点击赠送 -------------------- */
     "GiftClickGiveButton": {
-        "desc": "点击赠送",
+        "desc": "[max] 点击赠送",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "赠送",
         "roi": [
@@ -434,10 +437,10 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "GiftBranchFinish",
             "GiftBranchNoGifts",
-            "[JumpBack]BaseClickConfirm",
+            "[JumpBack]BaseClickConfirm", // INFO 即使送满了也继续送
+            "[JumpBack]BaseBranchError", // PERF 因为可能不会遮住赠送按钮 直接 ocr 可能会先触发点击
             "GiftClickGiveButton"
         ]
     },
@@ -481,10 +484,7 @@
         ],
         "next": [
             "GiftChooseFirstGift"
-        ],
-        "focus": {
-            "Node.PipelineNode.Succeeded": "赠礼成功"
-        }
+        ]
     },
     /* -------------------- 分支-送完 -------------------- */
     "GiftBranchFinish": {
@@ -493,7 +493,10 @@
         "custom_recognition": "GiftBranchFinishReco",
         "next": [
             "GiftDailyUpdate"
-        ]
+        ],
+        "focus": {
+            "Node.PipelineNode.Succeeded": "赠礼成功"
+        }
     },
     /* -------------------- 动作-更新每日 -------------------- */
     "GiftDailyUpdate": {
