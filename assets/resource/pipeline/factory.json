@@ -171,10 +171,10 @@
         "inverse": true,
         "roi": "FactoryGetReward",
         "roi_offset": [
-            -50,
-            -50,
-            100,
-            100
+            -10,
+            -10,
+            20,
+            20
         ],
         "action": "Custom",
         "custom_action": "FactoryGetRewardEndAct",
