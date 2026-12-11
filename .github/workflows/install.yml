@@ -9,22 +9,10 @@ env:
   MXU_VERSION: "v2.12.3"
 
 on:
+  # 分支推送只跑 check；临时包通过 PR 或手动构建，避免发 tag 时重复打包。
   push:
     tags:
       - "v*"
-    branches:
-      - "**"
-    paths:
-      - ".github/workflows/install.yml"
-      - ".github/workflows/android-build.yml"
-      - "Android/**"
-      - "tools/android-packaging.mjs"
-      - "assets/**"
-      - "**.py"
-      - "requirements.txt"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".python-version"
   pull_request:
     branches:
       - "**"

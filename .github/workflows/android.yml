@@ -1,22 +1,7 @@
 name: Android APK
 
 on:
-  push:
-    branches: ["**"]
-    paths:
-      - "Android/**"
-      - "agent/**"
-      - "assets/**"
-      - "requirements.txt"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "tools/android-packaging.mjs"
-      - "tests/android-packaging.test.mjs"
-      - "tests/test_android*.py"
-      - "logo.png"
-      - "LICENSE"
-      - ".gitmodules"
-      - ".github/workflows/android*.yml"
+  # 发布 APK 由 install 的 v* tag 构建统一负责；此入口只提供 PR / 手动临时包。
   pull_request:
     paths:
       - "Android/**"
