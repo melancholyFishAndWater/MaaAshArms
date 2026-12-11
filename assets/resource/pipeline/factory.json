@@ -154,7 +154,7 @@
             -31,
             -31
         ],
-        "post_wait_freezes": 500,
+        "post_wait_freezes": 3000,
         "next": [
             "FactoryGetRewardSuccess",
             "FactoryGetRewardFailed",

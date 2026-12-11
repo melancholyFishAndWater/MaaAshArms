@@ -16,6 +16,7 @@ from maa.context import (
 from maa.pipeline import JTemplateMatch, JOCR
 
 from agentlog import log
+from direct import ocr
 from params import parse_params
 from rect import DEFAULT_HIT_BOX, toTuple
 
@@ -51,7 +52,9 @@ class __BuildItem:
     def box(self):
         return self.__box
 
-    def get_state(self, context: Context) -> Literal["busy", "rewardable", "unknown"]:
+    def get_state(
+        self, context: Context
+    ) -> Literal["busy", "rewardable", "unknown", "choose_build_or_building"]:
         """
         获取建造对象状态
 
@@ -59,7 +62,11 @@ class __BuildItem:
             context (Context): 上下文
 
         Returns:
-            Literal["busy", "rewardable", "unknown"]: 建造对象的状态
+            Literal["busy", "rewardable", "unknown", "choose_build_or_building"]: 建造对象的状态
+                - busy: 正在建造中
+                - rewardable: 可领取
+                - unknown: 未知状态
+                - choose_build_or_building: 处于选择建造数量 或 建造中
         """
         time_ = self.get_time(context)
         if time_ is None:
@@ -68,6 +75,8 @@ class __BuildItem:
             minutes=time_[0], seconds=time_[1]
         ):
             return "busy"
+        elif self.is_choose_build_or_building(context):
+            return "choose_build_or_building"
         else:
             return "rewardable"
 
@@ -122,6 +131,27 @@ class __BuildItem:
         else:
             log.debug(f"正则提取时间失败: {result.best_result.text}")
             return None
+
+    def is_choose_build_or_building(self, context: Context) -> bool:
+        """
+        获取缓存的图片中，处于选择建造数量 或 建造中
+
+        Args:
+            context (Context): 上下文
+
+        Returns:
+            bool: 是否是
+        """
+        return (
+            ocr(
+                context,
+                JOCR(
+                    [r"建造"], roi=toTuple(self.box), roi_offset=(130, -155, -90, -10)
+                ),
+                self.__image,
+            )
+            is not None
+        )
 
     def is_same_to(self, context: Context, to: "__BuildItem") -> bool:
         """
