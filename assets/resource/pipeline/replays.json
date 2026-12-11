@@ -2,8 +2,8 @@
     /*
     INFO 自动代理任务
 
-    使用任务链结构 v4.0 校验年月日 26/12/03
-    使用节点命名与分类 v3.5 校验年月日 26/12/03
+    使用任务链结构 v4.1 校验年月日 26/12/11
+    使用节点命名与分类 v3.8 校验年月日 26/12/11
     */
     "TaskReplays": {
         "desc": "自动代理任务",
@@ -11,7 +11,7 @@
             "[JumpBack]ReplaysInit",
             "ReplaysBranchFormation",
             "ReplaysBranchBattle",
-            "ReplaysBranchDefaultEnd",
+            "ReplaysUpdateDefaultEnd",
             "ReplaysBranchMetalFinish",
             "[JumpBack]BaseBranchError",
             "ReplaysStopNotFormation"
@@ -33,7 +33,7 @@
             "times": 2 // 执行次数
         }
     },
-    /* -------------------- 动作-非编队页面 -------------------- */
+    /* -------------------- 终止动作-非编队页面 -------------------- */
     "ReplaysStopNotFormation": {
         "desc": "[end] 非编队页面 任务结束",
         "recognition": "And",
@@ -46,7 +46,7 @@
             "Node.Action.Succeeded": "任务结束 请在编队页面运行此任务"
         }
     },
-    /* -------------------- 动作-掉线重连 -------------------- */
+    /* -------------------- 终止动作-掉线重连 -------------------- */
     "ReplaysStopConnect": {
         "desc": "[end] 游戏掉线重连成功 代理结束",
         "recognition": "And",
@@ -85,7 +85,7 @@
             "BattleStopNoReplayAuto"
         ]
     },
-    /* -------------------- 动作-需要建造 -------------------- */
+    /* -------------------- 终止动作-需要建造 -------------------- */
     "ReplaysStopBuild": {
         "desc": "需要建造 任务结束",
         "recognition": "OCR",
@@ -101,7 +101,7 @@
             "Node.PipelineNode.Succeeded": "DOLLS不足 需要建造 任务结束"
         }
     },
-    /* -------------------- 动作-未开启代理作战 -------------------- */
+    /* -------------------- 终止动作-未开启代理作战 -------------------- */
     "ReplaysStopReplayOff": {
         "desc": "未开启代理作战",
         "recognition": "TemplateMatch",
@@ -113,7 +113,8 @@
     },
     /* -------------------- 动作-进入战斗 -------------------- */
     "ReplaysEnterBattle": {
-        "desc": "进入战斗",
+        "desc": "[max] 进入战斗",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "BattleProbeReplayLight",
@@ -123,7 +124,6 @@
         "action": "Click",
         "post_wait_freezes": 2000,
         "next": [
-            "BaseErrorNext",
             "BattleStopNoProps",
             "ReplaysBranchBattle",
             "ReplaysEnterBattle",
@@ -146,12 +146,12 @@
             "[JumpBack]BattleProbeNow",
             "[JumpBack]BattleProbeLoading",
             "[JumpBack]BattleProbeWin",
-            "ReplaysBranchDefaultEnd",
+            "ReplaysUpdateDefaultEnd",
             "ReplaysBranchMetalFinish",
             "[JumpBack]BaseBranchError"
         ]
     },
-    /* -------------------- 分支-金属不足 -------------------- */
+    /* -------------------- 结束分支-金属不足 -------------------- */
     "ReplaysBranchMetalFinish": {
         "desc": "金属不足结束",
         "recognition": "OCR",
@@ -183,7 +183,7 @@
         }
     },
     /* -------------------- 分支-正常结束 -------------------- */
-    "ReplaysBranchDefaultEnd": {
+    "ReplaysUpdateDefaultEnd": {
         "desc": "代理正常结束",
         "recognition": "OCR",
         "expected": "已完成\\d+次代理指挥",
@@ -215,6 +215,7 @@
             "ReplaysBranchFormation" // INFO 大循环
         ]
     },
+    // 终止动作-满足代理次数
     "ReplaysStopTimes": {
         "desc": "[end] 满足代理次数 任务结束",
         "recognition": "Custom",
