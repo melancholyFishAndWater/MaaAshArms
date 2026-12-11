@@ -15,7 +15,7 @@
             "[JumpBack]BaseReturnHome"
         ]
     },
-    // 结束动作-每日
+    // 终止动作-每日
     "FactoryStopDaily": {
         "desc": "任务停止，今日执行过",
         "recognition": "Custom",
@@ -77,7 +77,7 @@
             "[JumpBack]BaseMoveDown"
         ]
     },
-    // 结束分支-是否满足建造次数等
+    // 终止分支-是否满足建造次数等
     "FactoryBranchTaskEnd": {
         "desc": "检测任务是否满足结束条件",
         "recognition": "Custom",

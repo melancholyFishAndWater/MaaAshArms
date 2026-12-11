@@ -18,7 +18,7 @@
             "[JumpBack]BaseReturnHome"
         ]
     },
-    // 结束动作-每日一次
+    // 终止动作-每日一次
     "GiftStopDaily": {
         "desc": "任务停止，今日执行过",
         "recognition": "Custom",
