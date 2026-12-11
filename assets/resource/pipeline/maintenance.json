@@ -2,10 +2,9 @@
     /*
     INFO 维修会任务
 
-    使用任务链结构 v3.10 校验年月日 26/11/06
-    使用节点命名与分类 v3.3 校验年月日 26/11/06
+    使用任务链结构 v4.1 校验年月日 26/12/11
+    使用节点命名与分类 v3.8 校验年月日 26/12/11
     */
-    // INFO 任务入口
     "TaskMaintenance": {
         "desc": "维修会任务",
         "next": [
@@ -29,7 +28,8 @@
     },
     /* -------------------- 动作-进入维修会 -------------------- */
     "MaintenanceEnterHome": {
-        "desc": "进入维修会",
+        "desc": "[max] 进入维修会",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "维修会",
         "roi": [
@@ -41,7 +41,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "MaintenanceBranchHome",
             "[JumpBack]BaseBranchError",
             "MaintenanceEnterHome"
@@ -57,19 +56,21 @@
         "next": [
             "[JumpBack]MaintenanceClickFinish",
             "[JumpBack]MaintenanceEnterRange",
-            "MaintenanceProbeAllBusy",
+            "MaintenanceStopAllBusy",
             "[JumpBack]BaseBranchError"
         ]
     },
-    "MaintenanceProbeAllBusy": {
+    // 终止动作-全部忙碌
+    "MaintenanceStopAllBusy": {
         "desc": "[end] 全部忙碌（有忙碌按钮 且 无接取 且 无完成）",
         "recognition": "Custom",
-        "custom_recognition": "MaintenanceProbeAllBusyReco"
+        "custom_recognition": "MaintenanceStopAllBusyReco",
+        "action": "StopTask"
     },
     /* -------------------- 动作-领取 -------------------- */
-    // INFO 点完成
     "MaintenanceClickFinish": {
-        "desc": "点完成按钮进领取页面",
+        "desc": "[max] 点完成按钮进领取页面",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Maintenance/Done.png",
         "roi": [
@@ -81,15 +82,15 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "MaintenanceClickCharacterType",
             "[JumpBack]BaseBranchError",
             "MaintenanceClickFinish"
         ]
     },
-    // INFO 角色类型
+    // 角色类型
     "MaintenanceClickCharacterType": {
-        "desc": "点击角色类型处 弹信息确认",
+        "desc": "[max] 点击角色类型处 弹信息确认",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": [
             "ARMS",
@@ -108,15 +109,15 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "MaintenanceClickCharacterConfirm",
             "[JumpBack]BaseBranchError",
             "MaintenanceClickCharacterType"
         ]
     },
-    // INFO 确认转零件
+    // 确认转零件
     "MaintenanceClickCharacterConfirm": {
-        "desc": "点击确认转换为零件",
+        "desc": "[max] 点击确认转换为零件",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Base/Confirm.png",
         "method": 10001,
@@ -129,16 +130,15 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "MaintenanceProbeHome",
             "MaintenanceClickCharacterConfirm",
             "[JumpBack]BaseBranchError"
         ]
     },
     /* -------------------- 动作-接取 -------------------- */
-    // INFO 进入范围
     "MaintenanceEnterRange": {
-        "desc": "点可接取进范围页面",
+        "desc": "[max] 点可接取进范围页面",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Maintenance/Able.png",
         "roi": [
@@ -150,16 +150,16 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "MaintenanceClickStart",
             "[JumpBack]BaseBranchError",
             "MaintenanceStopNoMetal",
             "MaintenanceEnterRange"
         ]
     },
-    // INFO 开始行动
+    // 开始行动
     "MaintenanceClickStart": {
-        "desc": "点击开始行动",
+        "desc": "[max] 点击开始行动",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Maintenance/ActionLight.png",
         "action": "Click",
@@ -171,13 +171,12 @@
         ],
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "MaintenanceProbeHome",
             "[JumpBack]BaseBranchError",
             "MaintenanceClickStart"
         ]
     },
-    // INFO 合金不足
+    // 合金不足
     "MaintenanceStopNoMetal": {
         "desc": "[end] 开始行动按钮暗淡 合金不足 任务结束",
         "recognition": "TemplateMatch",

@@ -30,8 +30,8 @@ _REQUIRED_STREAK = 2
 _streak_by_task: dict[int, int] = {}
 
 
-@AgentServer.custom_recognition("MaintenanceProbeAllBusyReco")
-class MaintenanceProbeAllBusyReco(CustomRecognition):
+@AgentServer.custom_recognition("MaintenanceStopAllBusyReco")
+class MaintenanceStopAllBusyReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> CustomRecognition.AnalyzeResult | Rect | None:
@@ -70,7 +70,9 @@ class MaintenanceProbeAllBusyReco(CustomRecognition):
         streak = _streak_by_task.get(task_id, 0) + 1
         if streak < _REQUIRED_STREAK:
             _streak_by_task[task_id] = streak
-            log.debug(f"{argv.node_name} 全忙判定 {streak}/{_REQUIRED_STREAK}，继续观察")
+            log.debug(
+                f"{argv.node_name} 全忙判定 {streak}/{_REQUIRED_STREAK}，继续观察"
+            )
             return None
 
         _streak_by_task.pop(task_id, None)
