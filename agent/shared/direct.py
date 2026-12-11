@@ -13,7 +13,17 @@ from agentlog import log
 
 
 def ocr(context: Context, jocr: JOCR, image: ndarray) -> Optional[OCRResult]:
-    # ocr识别
+    """
+    快速 ocr 识别
+
+    Args:
+        context (Context): 上下文
+        jocr (JOCR): JOCR 对象
+        image (ndarray): 图片
+
+    Returns:
+        Optional[OCRResult]: ocr 识别结果，若识别失败则返回 None
+    """
     detail = context.run_recognition_direct(JRecognitionType.OCR, jocr, image)
     if detail is None or not detail.hit:
         log.debug(f"OCR失败")
