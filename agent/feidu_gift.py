@@ -43,7 +43,7 @@ class GiftBranchFinishReco(CustomRecognition):
                 roi=toTuple(d.recognition.box),
                 roi_offset=(-40, -40, 80, 80),
             ),
-            argv=argv,
+            image=argv.image,
         )
         if r is None:
             log.debug(f"{argv.node_name} 节点 OCR 识别失败")

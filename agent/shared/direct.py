@@ -7,19 +7,16 @@
 from typing import Optional
 from maa.context import Context, JRecognitionType, OCRResult
 from maa.pipeline import JOCR
-from maa.custom_recognition import CustomRecognition
-from maa.custom_action import CustomAction
+from numpy import ndarray
 
 from agentlog import log
 
 
-def ocr(
-    context: Context, jocr: JOCR, argv: CustomRecognition.AnalyzeArg
-) -> Optional[OCRResult]:
+def ocr(context: Context, jocr: JOCR, image: ndarray) -> Optional[OCRResult]:
     # ocr识别
-    detail = context.run_recognition_direct(JRecognitionType.OCR, jocr, argv.image)
+    detail = context.run_recognition_direct(JRecognitionType.OCR, jocr, image)
     if detail is None or not detail.hit:
-        log.debug(f"{argv.node_name} OCR失败")
+        log.debug(f"OCR失败")
         return None
     best = detail.best_result
     assert type(best) == OCRResult
