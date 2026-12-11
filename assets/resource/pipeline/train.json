@@ -2,8 +2,8 @@
     /*
     INFO 武装押运
 
-    使用任务链结构 v3.1 校验年月日 26/10/31
-    使用节点命名与分类 v3.1 校验年月日 26/10/31
+    使用任务链结构 v4.1 校验年月日 26/12/12
+    使用节点命名与分类 v3.9 校验年月日 26/12/12
     */
     "TaskTrain": {
         "desc": "武装押运任务",
@@ -16,7 +16,8 @@
     },
     /* -------------------- 动作-进入一览 -------------------- */
     "TrainEnterOverview": {
-        "desc": "进入武装押运一览",
+        "desc": "[max] 进入武装押运一览",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Train/TrainButton.png",
         "method": 10001,
@@ -30,7 +31,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "TrainEnterHome",
             "[JumpBack]BaseBranchError",
             "TrainEnterOverview"
@@ -53,6 +53,7 @@
             "[JumpBack]BaseBranchError"
         ]
     },
+    // 在武装押运一览
     "TrainProbeOverview": {
         "desc": "[end] 在武装押运一览",
         "recognition": "OCR",
@@ -64,6 +65,7 @@
             38
         ]
     },
+    // 读列车状态
     "TrainProbeStatus": {
         "desc": "[end] 读取列车状态 派遣数与列车列表 返回点击位置",
         "recognition": "Custom",
@@ -75,6 +77,7 @@
             "level_two_number": 99
         }
     },
+    // jp动作-点击进入武装押运主界面
     "TrainClickHomeButton": {
         "desc": "[jp] 点击进入武装押运主界面",
         "target": "TrainProbeStatus", // INFO 低风险高性能
@@ -94,11 +97,12 @@
         ],
         "next": [
             "TrainStopAllBusy",
-            "[JumpBack]TrainBranchReward",
+            "[JumpBack]TrainBranchRewardable",
             "[JumpBack]TrainBranchAcceptable",
             "[JumpBack]BaseBranchError"
         ]
     },
+    // 终止动作--全部列车忙碌
     "TrainStopAllBusy": {
         "desc": "[end] 全部列车忙碌 任务结束",
         "recognition": "Custom",
@@ -108,21 +112,21 @@
             "Node.Action.Succeeded": "全部列车忙碌 任务结束"
         }
     },
-    /* -------------------- 分支-领取奖励 -------------------- */
-    "TrainBranchReward": {
+    /* -------------------- 1-分支-领取奖励 -------------------- */
+    "TrainBranchRewardable": {
         "desc": "有可领取奖励 分支",
         "recognition": "Custom",
-        "custom_recognition": "TrainBranchRewardReco",
+        "custom_recognition": "TrainBranchRewardableReco",
         "next": [
-            "BaseErrorNext",
             "TrainClickRewardInfo",
             "[JumpBack]TrainInfoMover",
             "[JumpBack]BaseBranchError"
         ]
     },
-    // INFO 点击箭头
+    // 点击箭头
     "TrainClickRewardInfo": {
-        "desc": "点击可以领取奖励的路线",
+        "desc": "[max] 点击可以领取奖励的路线",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Base/BlueMarkGreen.png",
         "green_mask": true,
@@ -141,14 +145,13 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
-            "TrainBranchRewardPage",
+            "TrainBranchRewardablePage",
             "[JumpBack]BaseBranchError",
             "TrainClickRewardInfo"
         ]
     },
-    // INFO 奖励页面
-    "TrainBranchRewardPage": {
+    // 分支-奖励页面
+    "TrainBranchRewardablePage": {
         "desc": "奖励详情页分支",
         "recognition": "TemplateMatch",
         "template": "Train/Locked.png",
@@ -159,14 +162,15 @@
             533
         ],
         "next": [
-            "TrainGetReward",
+            "TrainClickReward",
             "[JumpBack]TrainMoveUp",
             "[JumpBack]BaseBranchError"
         ]
     },
-    // INFO 领取奖励
-    "TrainGetReward": {
-        "desc": "领取列车奖励",
+    // 领取奖励
+    "TrainClickReward": {
+        "desc": "[max] 领取列车奖励",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Train/RewardButton.png",
         "roi": [
@@ -178,14 +182,13 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "TrainGetRewardSuccess",
-            "TrainGetReward",
+            "TrainClickReward",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseClickTapBox"
         ]
     },
-    // INFO 领取成功
+    // 领取成功
     "TrainGetRewardSuccess": {
         "desc": "[end] 领取列车奖励成功",
         "recognition": "And",
@@ -198,19 +201,18 @@
             "BaseClickRewardTap"
         ]
     },
-    /* -------------------- 分支-接取发车 -------------------- */
+    /* -------------------- 2-分支-接取发车 -------------------- */
     "TrainBranchAcceptable": {
         "desc": "可以发车 分支",
         "recognition": "Custom",
         "custom_recognition": "TrainBranchAcceptableReco",
         "next": [
-            "BaseErrorNext",
             "TrainBranchAcceptInfo",
             "[JumpBack]BaseBranchError",
             "[JumpBack]TrainInfoMover"
         ]
     },
-    /* -------------------- 动作-目标路线 -------------------- 
+    /* 2-动作-目标路线 
     先判断是否可以直接进去编队页面
     1.避免直接点击箭头后，游戏较卡识别可以进入，但点完箭头回到页面顶部，然后超时
     2.方便接取后直接进入并发车
@@ -222,13 +224,13 @@
             "TrainProbeAcceptInfoButton"
         ],
         "next": [
-            "BaseErrorNext",
             "TrainBranchAcceptPage",
             "[JumpBack]TrainClickAcceptInfo",
             "[JumpBack]BaseBranchError",
             "[JumpBack]TrainInfoMover"
         ]
     },
+    // 点击目标路线
     "TrainClickAcceptInfo": {
         "desc": "[jp] 点击目标路线",
         "recognition": "And",
@@ -238,12 +240,13 @@
         "action": "Click",
         "post_wait_freezes": 1000
     },
+    // 有目标路线按钮
     "TrainProbeAcceptInfoButton": {
         "desc": "[end] 有目标路线按钮",
         "recognition": "Custom",
         "custom_recognition": "TrainProbeAcceptInfoButtonReco"
     },
-    // INFO 接取页面
+    /* -------------------- 2-分支-接取页面 -------------------- */
     "TrainBranchAcceptPage": {
         "desc": "目标接取页面分支",
         "recognition": "TemplateMatch",
@@ -263,20 +266,21 @@
             "[JumpBack]BaseBranchError"
         ]
     },
+    // 无法进入编队页面
     "TrainProbeEnterFailed": {
         "desc": "[end] 无法进入编队页面",
         "recognition": "Custom",
         "custom_recognition": "TrainProbeEnterFailedReco"
     },
-    // INFO 进入编队
+    // 进入编队
     "TrainEnterFormation": {
-        "desc": "进入目标STATION编队页面",
+        "desc": "[max] 进入目标STATION编队页面",
+        "max_hit": 10,
         "recognition": "Custom",
         "custom_recognition": "TrainEnterFormationReco",
         "action": "Click",
         "post_wait_freezes": 3000,
         "next": [
-            "BaseErrorNext",
             "TrainBranchFormation",
             "[JumpBack]BaseBranchError",
             "TrainEnterFormation"
@@ -323,6 +327,7 @@
             "[JumpBack]BaseBranchError"
         ]
     },
+    // 终止动作-合金不足
     "TrainStopNoMetal": {
         "desc": "[end] 合金不足 任务结束",
         "recognition": "Custom",
@@ -332,9 +337,10 @@
             "Node.PipelineNode.Succeeded": "合金不足 任务结束"
         }
     },
-    // INFO 点击推荐
+    // 点击推荐
     "TrainClickRecommend": {
-        "desc": "点击推荐",
+        "desc": "[max] 点击推荐",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "TrainProbeNeedRecommend",
@@ -344,7 +350,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "TrainBranchRecommendSuccess",
             "[JumpBack]TrainBranchOverride",
             "[JumpBack]TrainBranchReset",
@@ -352,6 +357,7 @@
             "TrainClickRecommend"
         ]
     },
+    // 车厢不足
     "TrainProbeNeedRecommend": {
         "desc": "[end] 车厢不足 需要添加",
         "recognition": "OCR",
@@ -363,6 +369,7 @@
             35
         ]
     },
+    // 有推荐按钮
     "TrainProbeRecommend": {
         "desc": "[end] 有推荐按钮",
         "recognition": "TemplateMatch",
@@ -374,7 +381,7 @@
             116
         ]
     },
-    // INFO 推荐成功
+    // 推荐成功
     "TrainBranchRecommendSuccess": {
         "desc": "推荐成功",
         "recognition": "OCR",
@@ -409,9 +416,10 @@
             "[JumpBack]BaseClick"
         ]
     },
-    // INFO 点击出发按钮
+    // 点击出发按钮
     "TrainClickGoButtonLight": {
-        "desc": "点击亮的出发按钮",
+        "desc": "[max] 点击亮的出发按钮",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Train/GoTrainLight.png",
         "roi": [
@@ -423,15 +431,15 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "[JumpBack]BaseClickConfirm",
-            "TrainGoSuccess",
+            "TrainClickGoButtonSuccess",
             "[JumpBack]BaseBranchError",
             "TrainClickGoButtonLight",
             "[JumpBack]BaseClick"
         ]
     },
-    "TrainGoSuccess": {
+    // 发车成功
+    "TrainClickGoButtonSuccess": {
         "desc": "[end] 发车成功",
         "recognition": "TemplateMatch",
         "template": "Train/Locked.png",
@@ -442,9 +450,10 @@
             585
         ],
         "action": "Custom",
-        "custom_action": "TrainGoSuccessAct"
+        "custom_action": "TrainClickGoButtonSuccessAct"
     },
     /* -------------------- 分支-通用弹窗 -------------------- */
+    // 确认覆盖编队
     "TrainBranchOverride": {
         "desc": "覆盖编队弹窗 分支",
         "recognition": "OCR",
@@ -475,14 +484,17 @@
         ]
     },
     /* -------------------- 动作-通用移动 -------------------- */
+    // 移动路线详情列表
     "TrainInfoMover": {
-        "desc": "[jp] 尝试移动路线列表",
+        "desc": "[jp][max] 尝试移动路线列表",
+        "max_hit": 10,
         "recognition": "Custom",
         "custom_recognition": "TrainInfoMoverReco",
         "action": "Custom",
         "custom_action": "TrainInfoMoverAct",
         "post_wait_freezes": 1000
     },
+    // 移动路线列表
     "TrainMoveUp": {
         // INFO 滑动起点落在物品上会滑不动
         "desc": "列车页面上滑",

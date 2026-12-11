@@ -192,8 +192,8 @@ class TrainStopNoMetalReco(CustomRecognition):
 
 
 # 发车成功
-@AgentServer.custom_action("TrainGoSuccessAct")
-class TrainGoSuccessAct(CustomAction):
+@AgentServer.custom_action("TrainClickGoButtonSuccessAct")
+class TrainClickGoButtonSuccessAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
@@ -554,12 +554,13 @@ class TrainProbeEnterFailedReco(CustomRecognition):
 
 
 # 判断是否可以领取火车奖励
-@AgentServer.custom_recognition("TrainBranchRewardReco")
-class TrainBranchRewardReco(CustomRecognition):
+@AgentServer.custom_recognition("TrainBranchRewardableReco")
+class TrainBranchRewardableReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
         if any(i.stutus == "rewardable" for i in _train_list):
+            context.clear_hit_count("TrainInfoMover")
             return DEFAULT_HIT_BOX
 
 
@@ -573,6 +574,7 @@ class TrainBranchAcceptableReco(CustomRecognition):
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
         if any(i.stutus != "busy" for i in _train_list):
+            context.clear_hit_count("TrainInfoMover")
             return DEFAULT_HIT_BOX
 
 
