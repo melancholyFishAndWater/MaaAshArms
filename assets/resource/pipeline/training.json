@@ -2,8 +2,8 @@
     /*
     INFO 训练所任务
 
-    使用任务链结构 v4.0 校验年月日 26/12/06
-    使用节点命名与分类 v3.5 校验年月日 26/12/06
+    使用任务链结构 v4.1 校验年月日 26/12/12
+    使用节点命名与分类 v3.9 校验年月日 26/12/12
     */
     "TaskTraining": {
         "desc": "训练所任务",
@@ -106,27 +106,28 @@
             "TrainingGetStatus" // INFO 读取完成状态
         ],
         "next": [
-            "BaseErrorNext",
-            "TrainingCheckEnd",
+            "TrainingStopTaskEnd",
             "[JumpBack]TrainingEnterOne",
-            "[JumpBack]TrainingBranchBack",
+            "[JumpBack]TrainingClickBack",
             "[JumpBack]BaseBranchError"
         ]
     },
-    // INFO 读取完成状态
+    // 读取完成状态
     // TODO 改成符合规范
     "TrainingGetStatus": {
         "desc": "获取关卡完成状态",
         "recognition": "Custom",
         "custom_recognition": "TrainingGetStatusReco"
     },
-    "TrainingCheckEnd": {
+    // 终止动作-已无战斗次数
+    "TrainingStopTaskEnd": {
         "desc": "[end] 已无战斗次数",
         "recognition": "Custom",
-        "custom_recognition": "TrainingCheckEndReco"
+        "custom_recognition": "TrainingStopTaskEndReco",
+        "action": "StopTask"
     },
     /* -------------------- jp动作-返回 -------------------- */
-    "TrainingBranchBack": {
+    "TrainingClickBack": {
         "desc": "[jp] 从关卡内返回",
         "recognition": "And",
         "all_of": [
@@ -137,6 +138,7 @@
         "action": "Click",
         "post_wait_freezes": 1000
     },
+    // 符合返回条件
     "TrainingProbeBack": {
         "desc": "[end] 符合返回条件",
         "recognition": "ColorMatch",
@@ -188,12 +190,13 @@
             "[JumpBack]BaseProbeBlackPage"
         ]
     },
-    /* -------------------- 动作-战斗胜利 -------------------- */
-    // INFO 战斗失败，直接结束任务，我感觉没问题 见 BattleStopLoseEnd
-    "TrainingBattleWin": {
+    /* -------------------- 动作-战斗胜利 -------------------- 
+    INFO 战斗失败，直接结束任务，我感觉没问题 见 BattleStopLoseEnd
+    */
+    "TrainingUpdateBattleWin": {
         "desc": "训练所战斗胜利",
         "action": "Custom",
-        "custom_action": "TrainingBattleWinAct",
+        "custom_action": "TrainingUpdateBattleWinAct",
         "next": [
             "TrainingDailyUpdate"
         ]

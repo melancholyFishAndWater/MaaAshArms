@@ -125,8 +125,8 @@ class TrainingGetStatusReco(CustomRecognition):
 
 
 # 判断是否可以结束 返回box表示全部完成
-@AgentServer.custom_recognition("TrainingCheckEndReco")
-class TrainingCheckEndReco(CustomRecognition):
+@AgentServer.custom_recognition("TrainingStopTaskEndReco")
+class TrainingStopTaskEndReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> (
@@ -311,8 +311,8 @@ class TrainingInitAct(CustomAction):
 
 
 # 战斗胜利 追加完成关卡
-@AgentServer.custom_action("TrainingBattleWinAct")
-class TrainingBattleWinAct(CustomAction):
+@AgentServer.custom_action("TrainingUpdateBattleWinAct")
+class TrainingUpdateBattleWinAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:

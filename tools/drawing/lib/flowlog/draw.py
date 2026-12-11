@@ -33,7 +33,14 @@ from .media import (
     member_clock,
 )
 
-from .paint import NOTE_COLORS, PALETTE, PARENT_COLORS, _note_lines, load_font, text_width
+from .paint import (
+    NOTE_COLORS,
+    PALETTE,
+    PARENT_COLORS,
+    _note_lines,
+    load_font,
+    text_width,
+)
 
 from .stale import stale_label
 
@@ -79,7 +86,7 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
 
     f_name = load_font(max(11, int(options.font_size * options.scale)), bold=True)
     f_det = load_font(max(9, int((options.font_size - 3) * options.scale)))
-    # 父节点那一行比明细再小一档：实测最长的组合（`父 BattleWinSuccess：√TrainingBattleWin`）
+    # 父节点那一行比明细再小一档：实测最长的组合（`父 BattleWinSuccess：√TrainingUpdateBattleWin`）
     # 在 13px 下要 255px，而带图槽的框只有 216px 可写；11px 下 219px，刚好放得下。
     f_par = load_font(max(9, int((options.font_size - 5) * options.scale)))
     f_title = load_font(int((options.font_size + 8) * options.scale), bold=True)

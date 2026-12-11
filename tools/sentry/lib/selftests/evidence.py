@@ -13,6 +13,8 @@ from typing import Any
 
 from .asserts import _eq, _contains
 from .deps import DEFAULT_ARTIFACT_DIR
+
+
 def check_evidence() -> list[str]:
     """失败证据的纯逻辑：解包白名单、附件名取 task_id、去重、扁平 context 键、可复制命令。
 
@@ -29,7 +31,7 @@ def check_evidence() -> list[str]:
 
     # 1) 解包白名单：zip slip 与绝对路径都丢掉，`debug/…` 保留
     names = [
-        "debug/on_error/2026.10.14-19.20.00.789_TrainingBattleWin.png",
+        "debug/on_error/2026.10.14-19.20.00.789_TrainingUpdateBattleWin.png",
         "../evil.txt",
         "/abs.png",
         "C:\\abs.png",
@@ -38,7 +40,7 @@ def check_evidence() -> list[str]:
     ]
     _eq(
         ev.safe_members(names),
-        ["debug/on_error/2026.10.14-19.20.00.789_TrainingBattleWin.png"],
+        ["debug/on_error/2026.10.14-19.20.00.789_TrainingUpdateBattleWin.png"],
         "解包白名单",
     )
 
@@ -78,10 +80,7 @@ def check_evidence() -> list[str]:
         [{"run_id": "aaa", "event_id": "e1", "task_id": 7}],
     )
     _eq(
-        [
-            (i["run_id"], i["event_id"], i["task_id"], len(i["images"]))
-            for i in indexed
-        ],
+        [(i["run_id"], i["event_id"], i["task_id"], len(i["images"])) for i in indexed],
         [("aaa", "e1", 7, 1), ("bbb", None, None, 1)],
         "事件索引按 run 归拢、没有元数据的留空",
     )

@@ -358,7 +358,7 @@ def parse_log(
 
         `invalid node id` / `node not completed` 这几条事件自己不带 task_id，但 `action` 里就是出问题的
         节点名（`[node.name=X]`），而它刚跑完、多半在 `Node.NextList` 记录里出现过（实测
-        `node not completed [node.name=TrainingBattleWin]` 落在 `BattleWinSuccess -> [TrainingBattleWin]`
+        `node not completed [node.name=TrainingUpdateBattleWin]` 落在 `BattleWinSuccess -> [TrainingUpdateBattleWin]`
         之后 0.4 s）→ 框里能直接给出派发者与候选表，而不是写"父 未记录"。
 
         `task_ref` 优先用调用方知道的那个 task（`task end` 那行自带 task_id），否则用**解析到这一行时
@@ -772,8 +772,11 @@ def parse_log(
         if out.span is None:
             # 仅事件日志没有 node-done：用本任务 NextList 与带 task_id 的终止事件
             # 建立有界窗口，不能把后续其他任务的无归属错误纳入。
-            starts = [stat.first_ts for (tid, _), stat in out.nextlist_stats.items()
-                      if tid == task_id and stat.first_ts is not None]
+            starts = [
+                stat.first_ts
+                for (tid, _), stat in out.nextlist_stats.items()
+                if tid == task_id and stat.first_ts is not None
+            ]
             ends = [ts for ts, tid in task_failed if tid == task_id]
             ends += [ts for ts, _entry, tid, _ret in out.task_ends if tid == task_id]
             if starts:
@@ -841,7 +844,11 @@ def parse_log(
                 continue
             # 只检查本次终止前最后一段派发记录，不拿整任务历史累计 miss 推断原因。
             recent = sorted(
-                (d for d in nextlists if d.task_id == best[2] and d.px == best[3] and d.ts <= best[0]),
+                (
+                    d
+                    for d in nextlists
+                    if d.task_id == best[2] and d.px == best[3] and d.ts <= best[0]
+                ),
                 key=lambda d: d.ts,
             )
             misses: list[Dispatcher] = []
@@ -860,7 +867,8 @@ def parse_log(
             label = "疑似识别超时" if suspected_timeout else "节点失败（原因未知）"
             reason = (
                 f"候选全未命中 ×{len(misses)}，持续 {(misses[0].ts - misses[-1].ts).total_seconds():.1f}s；缺少明确超时日志"
-                if suspected_timeout else "仅有 PipelineNode.Failed；缺少具体失败原因"
+                if suspected_timeout
+                else "仅有 PipelineNode.Failed；缺少具体失败原因"
             )
             out.events.append(
                 event_step(
