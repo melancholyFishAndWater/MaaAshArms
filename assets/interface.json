@@ -65,7 +65,7 @@
         {
             "name": "FeiduReward",
             "label": "收取资源",
-            "entry": "TaskFeiduReward",
+            "entry": "TaskFeidu",
             "group": [
                 "feidu"
             ],

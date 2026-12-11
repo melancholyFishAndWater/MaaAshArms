@@ -9,6 +9,8 @@ import sys
 
 
 from .asserts import CheckFailure, _eq, _contains, _note_text
+
+
 def check_flow_diagnostics() -> list[str]:
     """流程图解析的诊断行为：每种"画不出来/画得不全"的输入都要有自己的说法。
 
@@ -62,7 +64,9 @@ def check_flow_diagnostics() -> list[str]:
     parsed = parse_log(shuffled, None, None, None, False)
     _eq(parsed.stats.out_of_order, 1, "回跳行数")
     _eq([s.name for s in parsed.steps], ["First", "Second"], "回跳后按时间重排的顺序")
-    _contains(_note_text(build_notes(parsed, FlowOptions())), "已按时间重排", "回跳注记")
+    _contains(
+        _note_text(build_notes(parsed, FlowOptions())), "已按时间重排", "回跳注记"
+    )
 
     # 2) 只有识别事件：用识别记录合成步骤，不再抛"没有解析到任何节点执行记录"
     only_events = "\n".join(
@@ -74,7 +78,9 @@ def check_flow_diagnostics() -> list[str]:
     _eq(len(round_steps(parsed, FlowOptions(collapse=3))), 1, "--collapse 3 折成一格")
     _eq(len(round_steps(parsed, FlowOptions(collapse=1))), 4, "--collapse 1 每次一格")
     _contains(
-        _note_text(build_notes(parsed, FlowOptions())), "由识别记录还原", "仅事件模式注记"
+        _note_text(build_notes(parsed, FlowOptions())),
+        "由识别记录还原",
+        "仅事件模式注记",
     )
 
     # 3) 行尾被截断的 Task timeout：仍要出现，并标明数字不全
@@ -197,21 +203,30 @@ def check_flow_diagnostics() -> list[str]:
 
     # 11) 连 reco 行都没有、只剩事件总线时：按该 task 的 Node.NextList 派发记录还原成一条链
     #     （实测 PYTHON-31 的包在失败的那 95 秒里只有 `Node.*` 事件）
-    def nextlist(ts: str, kind: str, name: str, candidates: list[str], tid: int = 100) -> str:
+    def nextlist(
+        ts: str, kind: str, name: str, candidates: list[str], tid: int = 100
+    ) -> str:
         details = {
             "focus": {"name": name},
             "list": [{"name": c, "jump_back": False} for c in candidates],
             "name": name,
             "task_id": tid,
         }
-        return raw(f"{ts}", f"[msg=Node.NextList.{kind}] [details={json_module.dumps(details)}]")
+        return raw(
+            f"{ts}",
+            f"[msg=Node.NextList.{kind}] [details={json_module.dumps(details)}]",
+        )
 
     chain_log = "\n".join(
         [
             nextlist("00:41:00.000", "Starting", "TaskMine", ["TaskMine"]),
             nextlist("00:41:00.100", "Succeeded", "TaskMine", ["TaskMine"]),
-            nextlist("00:41:01.000", "Starting", "MineLoop", ["MineStep", "BaseBranchError"]),
-            nextlist("00:41:01.100", "Failed", "MineLoop", ["MineStep", "BaseBranchError"]),
+            nextlist(
+                "00:41:01.000", "Starting", "MineLoop", ["MineStep", "BaseBranchError"]
+            ),
+            nextlist(
+                "00:41:01.100", "Failed", "MineLoop", ["MineStep", "BaseBranchError"]
+            ),
         ]
     )
     parsed = parse_log(chain_log, None, None, 100, False)
@@ -228,17 +243,30 @@ def check_flow_diagnostics() -> list[str]:
         "派发链模式的注记",
     )
 
-    bounded_log = "\n".join([
-        nextlist("00:41:00.000", "Starting", "TaskMine", ["Mine"], 100),
-        nextlist("00:41:10.000", "Failed", "Mine", ["Mine"], 100),
-        raw("00:41:10.200", '[msg=Node.PipelineNode.Failed] [details={"name":"Mine","node_id":123,"task_id":100}]'),
-        raw("00:41:10.300", '[msg=Tasker.Task.Failed] [details={"task_id":100}]'),
-        raw("00:42:00.000", "invalid node id, handle error [node.name=Other]"),
-    ])
+    bounded_log = "\n".join(
+        [
+            nextlist("00:41:00.000", "Starting", "TaskMine", ["Mine"], 100),
+            nextlist("00:41:10.000", "Failed", "Mine", ["Mine"], 100),
+            raw(
+                "00:41:10.200",
+                '[msg=Node.PipelineNode.Failed] [details={"name":"Mine","node_id":123,"task_id":100}]',
+            ),
+            raw("00:41:10.300", '[msg=Tasker.Task.Failed] [details={"task_id":100}]'),
+            raw("00:42:00.000", "invalid node id, handle error [node.name=Other]"),
+        ]
+    )
     bounded = parse_log(bounded_log, None, None, 100, False)
     _eq(bounded.span is not None, True, "仅事件日志也有任务窗口")
-    _eq([e.name for e in bounded.events if e.kind == "event"], ["节点失败（原因未知） Mine"], "排除后续任务失败")
-    _eq([e.task_id for e in bounded.events if e.kind == "event"], [100], "终止失败保留 task_id")
+    _eq(
+        [e.name for e in bounded.events if e.kind == "event"],
+        ["节点失败（原因未知） Mine"],
+        "排除后续任务失败",
+    )
+    _eq(
+        [e.task_id for e in bounded.events if e.kind == "event"],
+        [100],
+        "终止失败保留 task_id",
+    )
 
     # 12) 日志里只有别的 task 的记录（`Node.NextList` 带 task_id 却不是它）：
     #     不能把整段识别记录当成这个 task 的步骤，否则同一次运行的每个 issue 都画出同一张混合图
@@ -271,7 +299,7 @@ def check_flow_diagnostics() -> list[str]:
             # 内部识别/动作是 MFA 自己建的，不是 pipeline 节点：不该进这份名字集合
             raw(
                 "00:43:00.600",
-                'Context::override_pipeline [pipeline_override={'
+                "Context::override_pipeline [pipeline_override={"
                 '"recognition/OCR/0dd7369e-4f37-4128-b174-58468dac622b":{"recognition":"OCR"},'
                 '"action/Swipe/bf1bbf9e-1dbd-4c81-8e71-a49d9f779661":{"action":"Swipe"}}] ',
             ),
@@ -309,6 +337,7 @@ def check_flow_diagnostics() -> list[str]:
         "运行期覆写合成的节点不算已删除 各自有说法"
     )
     return out
+
 
 def check_overview_render() -> list[str]:
     """遥测 issue 的概览卡渲染 + 文件名碰撞（`--telemetry-bulk` 没命中日志包时的降级产物）。"""
@@ -357,7 +386,9 @@ def check_overview_render() -> list[str]:
             "被别的产物占用时追加哈希",
         )
         # 同一个 issue 的旧记录不算占用：last_seen 变了也沿用原名（否则每来一次新事件就换名）
-        manifest["cases"]["PYTHON-Z.png"] = {"fingerprint": dict(fp_a, last_seen="OTHER")}
+        manifest["cases"]["PYTHON-Z.png"] = {
+            "fingerprint": dict(fp_a, last_seen="OTHER")
+        }
         _eq(
             overview_filename("PYTHON-Z", tmp, manifest, fp_a),
             "PYTHON-Z.png",
@@ -442,7 +473,8 @@ def check_overview_render() -> list[str]:
         def add(record_name: str, **extra) -> None:
             for suffix in (".png", ".mmd"):
                 with open(
-                    _os.path.join(pdir, _os.path.splitext(record_name)[0] + suffix), "wb"
+                    _os.path.join(pdir, _os.path.splitext(record_name)[0] + suffix),
+                    "wb",
                 ) as handle:
                     handle.write(b"x")
             prune_manifest["cases"][record_name] = {
@@ -635,7 +667,9 @@ def check_overview_render() -> list[str]:
         old = "PYTHON-3D_疑似过时.png"
         new = f"PYTHON-3D_{RELEASE_MARK}_疑似过时.png"
         for suffix in (".png", ".mmd"):
-            with open(_os.path.join(rdir, _os.path.splitext(old)[0] + suffix), "wb") as fh:
+            with open(
+                _os.path.join(rdir, _os.path.splitext(old)[0] + suffix), "wb"
+            ) as fh:
                 fh.write(b"x")
         rmap["cases"][old] = {"issue": "PYTHON-3D", "path": _os.path.join(rdir, old)}
         _eq(rename_artifact(rdir, rmap, old, new), True, "改名成功")
@@ -646,7 +680,11 @@ def check_overview_render() -> list[str]:
             "同干的 .mmd 跟着改",
         )
         _eq(_os.path.isfile(_os.path.join(rdir, old)), False, "旧名字不再占着")
-        _eq(new in rmap["cases"] and old not in rmap["cases"], True, "manifest 记录搬到新名字")
+        _eq(
+            new in rmap["cases"] and old not in rmap["cases"],
+            True,
+            "manifest 记录搬到新名字",
+        )
         _eq(
             rename_artifact(rdir, rmap, "PYTHON-ZZ.png", "PYTHON-ZZ_new.png"),
             False,
@@ -680,7 +718,12 @@ def check_tasker_observations() -> list[str]:
     debug.mkdir(parents=True)
     event_id = "event-synthetic"
     (tmp / "PYTHON-SYN" / "evidence.json").write_text(
-        _json.dumps({"event": {"id": event_id, "received": "2026-11-13T11:30:20.236000Z"}, "trace": {"markers": ["2026-11-13 19:30:19.903 TaskExplore"]}}),
+        _json.dumps(
+            {
+                "event": {"id": event_id, "received": "2026-11-13T11:30:20.236000Z"},
+                "trace": {"markers": ["2026-11-13 19:30:19.903 TaskExplore"]},
+            }
+        ),
         encoding="utf-8",
     )
 
@@ -714,7 +757,12 @@ def check_tasker_observations() -> list[str]:
     _eq(
         tasker_observations(
             load_case([str(debug)]),
-            IssueCard("PYTHON-SYN", "Maa task failed: Explore", event_id="wrong", received=card.received),
+            IssueCard(
+                "PYTHON-SYN",
+                "Maa task failed: Explore",
+                event_id="wrong",
+                received=card.received,
+            ),
         ),
         [],
         "event.id 不等于 card.event_id 时不产出观察",
@@ -722,8 +770,10 @@ def check_tasker_observations() -> list[str]:
     original = (debug / "maafw.log").read_text(encoding="utf-8")
     (debug / "maafw.log").write_text(
         original
-        + raw("2026-11-13 19:30:20.000", "Px1", "Tx1", "[entry=TaskExplore]") + "\n"
-        + raw("2026-11-13 19:30:20.001", "Px1", "Tx1", "Tasker not inited") + "\n",
+        + raw("2026-11-13 19:30:20.000", "Px1", "Tx1", "[entry=TaskExplore]")
+        + "\n"
+        + raw("2026-11-13 19:30:20.001", "Px1", "Tx1", "Tasker not inited")
+        + "\n",
         encoding="utf-8",
     )
     ambiguous = tasker_observations(load_case([str(debug)]), card)
@@ -868,7 +918,9 @@ def check_evidence_pack_gate() -> list[str]:
         assert base is not None
 
         def stamp(offset_seconds: int) -> str:
-            return (base + timedelta(seconds=offset_seconds)).strftime("%H:%M:%S.%f")[:-3]
+            return (base + timedelta(seconds=offset_seconds)).strftime("%H:%M:%S.%f")[
+                :-3
+            ]
 
         zy = tmp / "PYTHON-ZY"
         (zy / "debug").mkdir(parents=True)
@@ -937,7 +989,9 @@ def check_local_release_assist() -> list[str]:
     (release_debug / "on_error").mkdir()
 
     def raw(ts: str, msg: str, px: str = "Px1") -> str:
-        return f"[2026-11-09 {ts}][INF][{px}][Tx1][PipelineTask.cpp][L1][MaaNS::T] {msg}"
+        return (
+            f"[2026-11-09 {ts}][INF][{px}][Tx1][PipelineTask.cpp][L1][MaaNS::T] {msg}"
+        )
 
     def done(ts: str, name: str, tid: int, px: str = "Px1") -> str:
         return raw(
@@ -948,7 +1002,10 @@ def check_local_release_assist() -> list[str]:
         )
 
     def timeout(ts: str, node: str) -> str:
-        return raw(ts, f"Task timeout [pretask.name={node}] [duration_since(start_clock)=21140ms]")
+        return raw(
+            ts,
+            f"Task timeout [pretask.name={node}] [duration_since(start_clock)=21140ms]",
+        )
 
     pack_lines = [
         done("10:00:10.000", "TaskMine", 200000001),
@@ -1007,7 +1064,8 @@ def check_local_release_assist() -> list[str]:
         # 给了本机事件号也照样按内容认：不因为事件号就跳过对账
         with_event = local.find(pack, 200000001, event_id=event_id)
         _eq(
-            with_event is not None and _os.path.basename(with_event.log_path) == true_log.name,
+            with_event is not None
+            and _os.path.basename(with_event.log_path) == true_log.name,
             True,
             "事件号 + 内容都对上 → 认同一份",
         )
@@ -1064,7 +1122,11 @@ def check_local_release_assist() -> list[str]:
         rotated = release2 / "maafw.bak.2026.11.09-10.20.00.000.log"
         rotated.write_text(
             "\n".join(
-                [other_task_lines[0], other_task_lines[1], done("10:10:40.000", "BStep", 200000099)]
+                [
+                    other_task_lines[0],
+                    other_task_lines[1],
+                    done("10:10:40.000", "BStep", 200000099),
+                ]
             )
             + "\n",
             encoding="utf-8",
@@ -1110,8 +1172,7 @@ def check_local_release_assist() -> list[str]:
             )
             multi = both.find(shared_case, 200000099)
             _eq(
-                multi is not None
-                and _os.path.basename(multi.log_path) == rotated.name,
+                multi is not None and _os.path.basename(multi.log_path) == rotated.name,
                 True,
                 "多根时仍按内容认，不按根的顺序",
             )
@@ -1126,14 +1187,13 @@ def check_local_release_assist() -> list[str]:
             assert copied is not None
             again = copied.find(shared_case, 200000099)
             _eq(
-                again is not None
-                and _os.path.basename(again.log_path) == rotated.name,
+                again is not None and _os.path.basename(again.log_path) == rotated.name,
                 True,
                 "两个根装着同一份日志时照用，不判成歧义",
             )
 
         # PYTHON-57：task_id 跨任务复用。同一天 08:23 的 TaskMaintenance 与 20:59 的
-        # TaskFeiduReward 都是 200000004；只按 task 号会选中维修会那份旧日志。
+        # TaskFeidu 都是 200000004；只按 task 号会选中维修会那份旧日志。
         reuse = tmp / "reuse" / "debug"
         reuse.mkdir(parents=True)
         (tmp / "reuse" / "logs").mkdir()
@@ -1143,9 +1203,7 @@ def check_local_release_assist() -> list[str]:
             f"event_id={event57}\n",
             encoding="utf-8",
         )
-        generic = (
-            "[2026-12-01 09:00:00.000][INF][Px1][Tx1][Controller.cpp][L1] controller create ok"
-        )
+        generic = "[2026-12-01 09:00:00.000][INF][Px1][Tx1][Controller.cpp][L1] controller create ok"
 
         def task_start(ts: str, entry_name: str, tid: int, px: str) -> str:
             return raw(
@@ -1159,12 +1217,14 @@ def check_local_release_assist() -> list[str]:
         reuse_pack.mkdir(parents=True)
         shared = done("21:10:57.000", "BaseProbeHome", 200000004, "Px8")
         feidu_lines = [
-            task_start("20:59:12.668", "TaskFeiduReward", 200000004, "Px9"),
+            task_start("20:59:12.668", "TaskFeidu", 200000004, "Px9"),
             generic,
             shared,
             done("21:10:57.500", "FeiduBranchHome", 200000004, "Px9"),
         ]
-        (reuse_pack / "maafw.log").write_text("\n".join(feidu_lines) + "\n", encoding="utf-8")
+        (reuse_pack / "maafw.log").write_text(
+            "\n".join(feidu_lines) + "\n", encoding="utf-8"
+        )
         wrong = reuse / "maafw.bak.2026.12.01-20.59.12.445.log"
         wrong.write_text(
             "\n".join(
@@ -1178,12 +1238,14 @@ def check_local_release_assist() -> list[str]:
             + "\n",
             encoding="utf-8",
         )
-        (reuse / "maafw.log").write_text("\n".join(feidu_lines) + "\n", encoding="utf-8")
+        (reuse / "maafw.log").write_text(
+            "\n".join(feidu_lines) + "\n", encoding="utf-8"
+        )
         reuse_local = LocalRelease.discover(str(tmp / "reuse"))
         assert reuse_local is not None
         reuse_case = load_case([str(reuse_pack)])
         picked = reuse_local.find(
-            reuse_case, 200000004, entry="TaskFeiduReward", event_id=event57
+            reuse_case, 200000004, entry="TaskFeidu", event_id=event57
         )
         _eq(
             picked is not None and _os.path.basename(picked.log_path) == "maafw.log",
@@ -1206,6 +1268,7 @@ def check_local_release_assist() -> list[str]:
         "本地 release 按内容认运行 / 同时间同 task 不同内容不算 / 两份都对得上不猜 / "
         "共享 trace 时按 task 归属而不是失败行锚定 / 同 task 号跨任务按入口分辨 各有断言"
     ]
+
 
 def check_incremental_trace() -> list[str]:
     """增量绘制的分步摘要：代码摘要只认代码、数据步只认数据、理由要点到是哪一步。
@@ -1264,7 +1327,9 @@ def check_incremental_trace() -> list[str]:
             True,
             "只差注释/docstring 的源码摘要相同",
         )
-        _eq(module_digest(plain) != module_digest(changed), True, "改一个字面量摘要就变")
+        _eq(
+            module_digest(plain) != module_digest(changed), True, "改一个字面量摘要就变"
+        )
         broken = write("broken.py", "def f(:\n")
         _eq(
             module_digest(broken) == module_digest(broken),
@@ -1288,7 +1353,11 @@ def check_incremental_trace() -> list[str]:
             True,
             "注记变化改 options 摘要",
         )
-        _eq(notes_payload([Note("a", "fail")]), [["a", "fail"]], "注记载荷是 (文本, 颜色)")
+        _eq(
+            notes_payload([Note("a", "fail")]),
+            [["a", "fail"]],
+            "注记载荷是 (文本, 颜色)",
+        )
         _eq(
             canonical({"b": 1, "a": (2, [3])}),
             {"a": [2, [3]], "b": 1},
@@ -1383,7 +1452,11 @@ def check_scene_images() -> list[str]:
     )
 
     entries = scene_entries(str(on_error))
-    _eq([name for _ts, name, _entry in entries], ["NodeA", "NodeB", "NodeC"], "按时刻枚举")
+    _eq(
+        [name for _ts, name, _entry in entries],
+        ["NodeA", "NodeB", "NodeC"],
+        "按时刻枚举",
+    )
     when = _datetime(2026, 11, 9, 10, 0, 6)
     picked = select_scene(entries, when, "NodeB")
     _eq(
@@ -1402,8 +1475,9 @@ def check_scene_images() -> list[str]:
         "不知道失败时刻时只取最新那张",
     )
     _eq(
-        select_scene(entries, _datetime(2026, 11, 9, 10, 0, 6), "NodeB", max_gap=60)[0]
-        .member.rsplit("_", 1)[-1],
+        select_scene(entries, _datetime(2026, 11, 9, 10, 0, 6), "NodeB", max_gap=60)[
+            0
+        ].member.rsplit("_", 1)[-1],
         "NodeB.png",
         "15 分钟以内的图照常挑",
     )
@@ -1492,7 +1566,9 @@ def check_scene_images() -> list[str]:
     with open(_os.path.join(scene_dir(str(tmp)), "note.txt"), "wb") as handle:
         handle.write(b"n")
     _eq(
-        prune_scene(str(tmp), manifest, set(again), issues={"PYTHON-ZZ"}, keep_issues=set()),
+        prune_scene(
+            str(tmp), manifest, set(again), issues={"PYTHON-ZZ"}, keep_issues=set()
+        ),
         1,
         "没有记录、但名字是本工具现场图命名的旧文件也按归属删",
     )
@@ -1522,4 +1598,3 @@ def check_scene_images() -> list[str]:
         "名字带问题名 / 日志包来源加后缀 / 按失败时刻挑同批图 / 同秒加序号 / "
         "内容没变不重写 / 清理按归属且保住没导出的那几张 各有断言"
     ]
-

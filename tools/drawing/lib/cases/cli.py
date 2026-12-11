@@ -92,6 +92,7 @@ def _sentry_failure_hint(exc: Exception) -> str:
         )
     return ""
 
+
 def _with_telemetry(options: FlowOptions, annotation) -> FlowOptions:
     """把遥测结论并进 options：产物名用问题号、注记带上、release 当版本基线。"""
     version = options.version or annotation.version or None
@@ -129,7 +130,11 @@ def _failure_time(case: Case | None, options: FlowOptions | None) -> datetime | 
         )
     except (OSError, TypeError, ValueError):
         return None
-    fails = [event.ts for event in parsed.events if event.kind == "event" and not event.completed]
+    fails = [
+        event.ts
+        for event in parsed.events
+        if event.kind == "event" and not event.completed
+    ]
     return max(fails) if fails else None
 
 
@@ -178,10 +183,15 @@ def _scene_for(
         (MediaEntry(member=path, path=path), False)
         for path in _evidence_scene(card.short_id, when, node, max_gap=limit, card=card)
     ]
-    local_matched = bool(options and any(kind == "local" for _text, kind in options.extra_notes))
-    if (not entries and pack_case is not None and
-        (origin == "case" or (local_matched and exact)) and
-        _case_matches_card(pack_case, card) is not False):
+    local_matched = bool(
+        options and any(kind == "local" for _text, kind in options.extra_notes)
+    )
+    if (
+        not entries
+        and pack_case is not None
+        and (origin == "case" or (local_matched and exact))
+        and _case_matches_card(pack_case, card) is not False
+    ):
         # 补充日志包（`--case` 的 debug 目录 / 导出包）：按失败时刻认"命中图"，
         # 名字带 `_日志包`，与遥测自带的那张分开
         entries = [
@@ -213,7 +223,7 @@ def _assist_pack(
 
     只用**内容对账**（`local_release.find`：日志行逐字相同 + 同 task + 同任务入口）。对不上就
     返回 None——不按时间挑运行：本地日志的文件名是轮转时刻、不是内容区间，同一小时里可能有好几份。
-    `entry`（如 `TaskFeiduReward`）用来区分同一 task_id 在不同任务间复用的情况（PYTHON-57）。
+    `entry`（如 `TaskFeidu`）用来区分同一 task_id 在不同任务间复用的情况（PYTHON-57）。
     认出来之后，`Case` 只带那份日志（`root` 留空）：`vision()` / `on_error()` 按"日志所在
     目录"解析，正好是本地 `<debug>/vision`、`<debug>/on_error`。
     """
@@ -230,12 +240,26 @@ def _assist_pack(
 
     def completeness(candidate: Case) -> tuple[int, int, int]:
         try:
-            parsed = parse_log(candidate.log_source(), options.t_from, options.t_to, task_id, False, px=options.px)
+            parsed = parse_log(
+                candidate.log_source(),
+                options.t_from,
+                options.t_to,
+                task_id,
+                False,
+                px=options.px,
+            )
         except (OSError, ValueError, TypeError):
             return (-1, -1, -1)
         # node-done 是真实执行记录；其次比较步骤/事件覆盖，截断记录越少越好。
-        return (sum(step.kind == "hit" for step in parsed.steps) if not parsed.derived_from else 0,
-                len(parsed.steps) + len(parsed.events), -parsed.stats.truncated_skipped)
+        return (
+            (
+                sum(step.kind == "hit" for step in parsed.steps)
+                if not parsed.derived_from
+                else 0
+            ),
+            len(parsed.steps) + len(parsed.events),
+            -parsed.stats.truncated_skipped,
+        )
 
     if completeness(local_case) <= completeness(case):
         log.info("本地日志未比证据包更完整，保留原来源：%s", label or case.label)
@@ -334,7 +358,10 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "写进注记与产物名，并用那个 release 当「疑似过时」基线",
     )
     ap.add_argument(
-        "--no-telemetry", dest="telemetry", action="store_false", help="不关联遥测（纯离线）"
+        "--no-telemetry",
+        dest="telemetry",
+        action="store_false",
+        help="不关联遥测（纯离线）",
     )
     ap.add_argument(
         "--telemetry-offline",
@@ -342,7 +369,9 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         help="只读本地遥测库、不联网刷新（库不存在时就不反查）",
     )
     ap.add_argument(
-        "--telemetry-issue", default=None, help="指定问题号（如 PYTHON-2X），不再自动反查"
+        "--telemetry-issue",
+        default=None,
+        help="指定问题号（如 PYTHON-2X），不再自动反查",
     )
     ap.add_argument(
         "--telemetry-version",
@@ -355,7 +384,10 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "release 解析不出本项目版本的 issue 不算命中；命中的 issue 版本不在范围的包（--case）跳过",
     )
     ap.add_argument(
-        "--telemetry-days", type=int, default=14, help="本地遥测库保留最近 N 天（默认 14）"
+        "--telemetry-days",
+        type=int,
+        default=14,
+        help="本地遥测库保留最近 N 天（默认 14）",
     )
     ap.add_argument(
         "--telemetry-gap", type=int, default=3, help="反查的时间窗（天，默认 3）"
@@ -449,11 +481,19 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "（不按时间猜——本地日志名是轮转时刻，不是内容区间）",
     )
     ap.add_argument(
-        "--local-log", nargs="+", action="extend", default=None, metavar="PATH",
+        "--local-log",
+        nargs="+",
+        action="extend",
+        default=None,
+        metavar="PATH",
         help="辅助面板 log/logs 目录或单份日志；可传多个、可重复，不要求安装根",
     )
     ap.add_argument(
-        "--local-debug", nargs="+", action="extend", default=None, metavar="PATH",
+        "--local-debug",
+        nargs="+",
+        action="extend",
+        default=None,
+        metavar="PATH",
         help="辅助 debug 目录或单份框架日志；可传多个、可重复，包含全部轮转日志",
     )
     ap.add_argument(
@@ -498,30 +538,45 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     args = parser.parse_args(arguments)
     from tools._cli_args import check_explicit_args
 
-    check_explicit_args(parser, arguments, conflicts=(
-        ("--telemetry", "--no-telemetry"),
-        ("--fetch-evidence", "--no-fetch-evidence"),
-        ("--telemetry-bulk", "--no-telemetry"),
-        ("--telemetry-refresh", "--telemetry-offline"),
-        ("--local-release", "--no-local-release"),
-        ("--local-log", "--no-local-release"),
-        ("--local-debug", "--no-local-release"),
-        ("--list-cases", "--telemetry-only"),
-        ("--all-tasks", "--task-id"),
-        ("--no-overlay", "--overlay-min"),
-        *(("--no-telemetry", flag) for flag in ("--telemetry-only", "--telemetry-version", "--telemetry-issue", "--telemetry-refresh")),
-    ), requires=(("--clean-flow", "--telemetry-bulk"),))
+    check_explicit_args(
+        parser,
+        arguments,
+        conflicts=(
+            ("--telemetry", "--no-telemetry"),
+            ("--fetch-evidence", "--no-fetch-evidence"),
+            ("--telemetry-bulk", "--no-telemetry"),
+            ("--telemetry-refresh", "--telemetry-offline"),
+            ("--local-release", "--no-local-release"),
+            ("--local-log", "--no-local-release"),
+            ("--local-debug", "--no-local-release"),
+            ("--list-cases", "--telemetry-only"),
+            ("--all-tasks", "--task-id"),
+            ("--no-overlay", "--overlay-min"),
+            *(
+                ("--no-telemetry", flag)
+                for flag in (
+                    "--telemetry-only",
+                    "--telemetry-version",
+                    "--telemetry-issue",
+                    "--telemetry-refresh",
+                )
+            ),
+        ),
+        requires=(("--clean-flow", "--telemetry-bulk"),),
+    )
     if args.telemetry_only and not args.case:
         parser.error("--telemetry-only 需要 --case <日志/证据包> 才能反查")
     filters = [
-        flag for flag, value in (
+        flag
+        for flag, value in (
             ("--telemetry-version", args.telemetry_version),
             ("--telemetry-issue", args.telemetry_issue),
             ("--task-id", args.task_id),
             ("--pid", args.pid),
             ("--from", args.t_from),
             ("--to", args.t_to),
-        ) if value is not None
+        )
+        if value is not None
     ]
     if not args.prune and filters:
         parser.error("--no-prune 与范围过滤参数互斥：" + "、".join(filters))
@@ -536,14 +591,10 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if log_path:
         log.info("日志 → %s", log_path)
     if args.telemetry_only and not args.telemetry:
-        log.error(
-            "--telemetry-only 要开着遥测（别同时给 --no-telemetry）。"
-        )
+        log.error("--telemetry-only 要开着遥测（别同时给 --no-telemetry）。")
         return 1
     if not args.case and not args.telemetry_bulk:
-        log.error(
-            "需要 --case <证据包> 或 --telemetry-bulk（两者都不给画不了）。"
-        )
+        log.error("需要 --case <证据包> 或 --telemetry-bulk（两者都不给画不了）。")
         return 1
     if args.telemetry_only and not args.case:
         log.error("--telemetry-only 需要 --case <日志/证据包> 才能反查。")
@@ -645,7 +696,9 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         roots: list[str] = [*(args.local_release or []), default_root()]
         try:
             local = LocalReleases.discover(
-                roots, log_paths=args.local_log, debug_paths=args.local_debug,
+                roots,
+                log_paths=args.local_log,
+                debug_paths=args.local_debug,
             )
         except ValueError as exc:
             parser.error(str(exc))
@@ -699,7 +752,9 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 removed,
             )
         else:
-            log.info("批量出图前清空输出目录（--clean-flow）：%s（没有旧产物）", args.outdir)
+            log.info(
+                "批量出图前清空输出目录（--clean-flow）：%s（没有旧产物）", args.outdir
+            )
     os.makedirs(args.outdir, exist_ok=True)
     manifest = load_manifest(args.outdir)
     set_release_mark_enabled(args.release_mark)
@@ -713,7 +768,9 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             release_mark.RELEASE_MARK,
         )
     elif args.release_mark:
-        log.info("已修复待发版：最新 tag 之后没有 Fixes 的提交（%s）", label or "无可用范围")
+        log.info(
+            "已修复待发版：最新 tag 之后没有 Fixes 的提交（%s）", label or "无可用范围"
+        )
     else:
         log.info("已修复待发版：--no-release-mark，产物名不加标记")
     code_now = code_stages()
@@ -791,7 +848,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             if args.telemetry_only:
                 # 预览也只列合条件的：否则 --telemetry-only 与真跑出来的那批对不上
                 matches = (
-                    [m for m in annotation.matches if version_filter.matches(m.card.release)]
+                    [
+                        m
+                        for m in annotation.matches
+                        if version_filter.matches(m.card.release)
+                    ]
                     if version_filter is not None
                     else annotation.matches
                 )
@@ -821,7 +882,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         assisted = None
         if local is not None:
             task_hint = case_options.task_id
-            if task_hint is None and annotation is not None and annotation.card is not None:
+            if (
+                task_hint is None
+                and annotation is not None
+                and annotation.card is not None
+            ):
                 task_hint = _evidence_task_id(case, annotation.card)[0]
             assisted = _assist_pack(
                 case,
@@ -962,7 +1027,9 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             # 包内 release 不符就重拉最新事件，重拉不到才退概览卡（见 `_usable_evidence_case`）
             stale_pack = False
             if ev_case is not None and _case_matches_card(ev_case, card) is False:
-                log.warning("证据包标题或事件与 %s 不一致，不用于该 issue", card.short_id)
+                log.warning(
+                    "证据包标题或事件与 %s 不一致，不用于该 issue", card.short_id
+                )
                 scene_invalidated.add(card.short_id)
                 ev_case = None
                 stale_pack = True
@@ -982,25 +1049,44 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             if local is not None and ev_case is None:
                 current_event = str(getattr(card, "event_id", "") or "")
                 current_label = str(getattr(card, "label", "") or "")
-                local_event = local.find_event(current_event, f"Task{current_label}" if current_label else "")
+                local_event = local.find_event(
+                    current_event, f"Task{current_label}" if current_label else ""
+                )
                 if local_event is not None:
                     run, local_tid, fail_stamp, local_px = local_event
                     local_case = Case(label=card.short_id, log_path=run.log_path)
                     local_options = replace(
-                        options, issue=card.short_id, task_id=local_tid, px=local_px,
-                        t_from=None, t_to=fail_stamp,
-                        version=None, version_source="",
-                        extra_notes=[*options.extra_notes, *((text, "local") for text in run.note_lines())],
+                        options,
+                        issue=card.short_id,
+                        task_id=local_tid,
+                        px=local_px,
+                        t_from=None,
+                        t_to=fail_stamp,
+                        version=None,
+                        version_source="",
+                        extra_notes=[
+                            *options.extra_notes,
+                            *((text, "local") for text in run.note_lines()),
+                        ],
                     )
                     try:
                         local_result = run_case(
-                            local_case, local_options, outdir=args.outdir, mermaid=args.mermaid,
-                            force=args.force, manifest=manifest, issue_only=True,
-                            stem_extra=f"task{local_tid}", origin="bulk", kept=kept,
+                            local_case,
+                            local_options,
+                            outdir=args.outdir,
+                            mermaid=args.mermaid,
+                            force=args.force,
+                            manifest=manifest,
+                            issue_only=True,
+                            stem_extra=f"task{local_tid}",
+                            origin="bulk",
+                            kept=kept,
                             issue_label=current_label,
                         )
                     except (FileNotFoundError, ValueError, OSError) as exc:
-                        log.warning("当前事件本地日志画不出流程（%s）：%s", card.short_id, exc)
+                        log.warning(
+                            "当前事件本地日志画不出流程（%s）：%s", card.short_id, exc
+                        )
                     else:
                         evidence_drawn += local_result is not None
                         evidence_skipped += local_result is None
@@ -1067,7 +1153,9 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                                     render_case.on_error()
                                     if render_case is not ev_case
                                     and _case_matches_card(ev_case, card) is True
-                                    else _evidence_on_error_resolver(card.short_id, card)
+                                    else _evidence_on_error_resolver(
+                                        card.short_id, card
+                                    )
                                 ),
                                 issue_only=True,
                                 stem_extra=stem_extra,
@@ -1227,4 +1315,3 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         f"manifest → {os.path.join(args.outdir, MANIFEST_NAME)}"
     )
     return 1 if failed and not drawn else 0
-

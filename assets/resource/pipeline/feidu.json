@@ -1,12 +1,12 @@
 {
     /*
-    INFO 废都
+    INFO 领取废都资源任务
 
-    使用任务链结构 v3.10 校验年月日 26/11/06
-    使用节点命名与分类 v3.3 校验年月日 26/11/06
+    使用任务链结构 v4.1 校验年月日 26/12/11
+    使用节点命名与分类 v3.8 校验年月日 26/12/11
     */
-    "TaskFeiduReward": {
-        "desc": "领取资源任务",
+    "TaskFeidu": {
+        "desc": "领取废都资源任务",
         "next": [
             "FeiduBranchHome",
             "FeiduEnterHome",
@@ -14,7 +14,7 @@
             "[JumpBack]BaseReturnHome"
         ]
     },
-    /* -------------------- 通用探测 -------------------- */
+    /* -------------------- 通用探测-在废都页面 -------------------- */
     "FeiduProbeHome": {
         "desc": "[end] 在废都页面",
         "recognition": "And",
@@ -23,6 +23,7 @@
             "BaseProbeHelpButton"
         ]
     },
+    // 有废都重建标题
     "FeiduProbeHomeName": {
         "desc": "[end] 有废都重建标题",
         "recognition": "OCR",
@@ -34,6 +35,7 @@
             45
         ]
     },
+    // 有问号
     "FeiduProbeHomeButtom": {
         "desc": "[end] 有进入废都按钮",
         "recognition": "TemplateMatch",
@@ -58,9 +60,8 @@
         "action": "Click",
         "post_wait_freezes": 2000,
         "timeout": 60000,
-        "rate_limit": 3000,
+        "rate_limit": 5000,
         "next": [
-            "BaseErrorNext",
             "[JumpBack]BaseProbeBlackPage",
             "FeiduBranchHome",
             "[JumpBack]BaseBranchError"
@@ -74,16 +75,15 @@
             "FeiduProbeHome"
         ],
         "next": [
-            "[JumpBack]FeiduGetMoney",
-            "[JumpBack]FeiduGetPart",
-            "[JumpBack]FeiduGetMetal",
+            "[JumpBack]FeiduClickMoney",
+            "[JumpBack]FeiduClickPart",
+            "[JumpBack]FeiduClickMetal",
             "[JumpBack]BaseBranchError",
             "FeiduProbeHome" // INFO 无可领
         ]
     },
-    /* -------------------- 动作-领取资源 -------------------- */
-    // INFO 领废都钱
-    "FeiduGetMoney": {
+    /* -------------------- 动作-领废都钱 -------------------- */
+    "FeiduClickMoney": {
         "desc": "领取废都钱",
         "recognition": "TemplateMatch",
         "template": [
@@ -100,8 +100,8 @@
             ]
         }
     },
-    // INFO 领改造件
-    "FeiduGetPart": {
+    /* -------------------- 动作-领改造件 -------------------- */
+    "FeiduClickPart": {
         "desc": "领取改造件",
         "recognition": "TemplateMatch",
         "template": [
@@ -119,8 +119,8 @@
             ]
         }
     },
-    // INFO 领金属
-    "FeiduGetMetal": {
+    /* -------------------- 动作-领金属 -------------------- */
+    "FeiduClickMetal": {
         "desc": "领取金属",
         "recognition": "TemplateMatch",
         "max_hit": 2, // 可能会溢出

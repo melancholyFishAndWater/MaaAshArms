@@ -14,8 +14,8 @@
    `Task timeout`、`invalid node id`、`node not completed`、`reco [result=`，优先长行）；
 2. 在本地各份 `debug/maafw*.log` 里找这些行**逐字出现**的那一份；
 3. 再用 `task_id` 复核：那份日志里必须真有这个 task 的归属记录；给了任务入口
-   （`entry`，如 `TaskFeiduReward`）时还要求 `task_id` 与入口在同一行出现——任务号会跨任务
-   复用，实测同一天 08:23 的 `TaskMaintenance` 与 20:59 的 `TaskFeiduReward` 都是 200000004
+   （`entry`，如 `TaskFeidu`）时还要求 `task_id` 与入口在同一行出现——任务号会跨任务
+   复用，实测同一天 08:23 的 `TaskMaintenance` 与 20:59 的 `TaskFeidu` 都是 200000004
    （PYTHON-57）。
    命中唯一 → 用它（比证据包完整得多的同一份日志 + 同目录的 `vision/`、`on_error/`）；
    命中多份或零份 → **不用**，并在日志里说清，不猜。
@@ -201,9 +201,9 @@ class LocalRelease:
         `PYTHON-1E` 与训练/委托那几个共用一条），包的日志切片里失败行属于**另一个**任务，
         按失败行锚定会挑到别的运行那一份，而真正跑过这个 task 的是轮转掉的另一份日志。
 
-        `entry` 给了还要求同一份日志里这个 `task_id` 与任务入口（如 `TaskFeiduReward`）同行出现。
+        `entry` 给了还要求同一份日志里这个 `task_id` 与任务入口（如 `TaskFeidu`）同行出现。
         任务号会跨进程/跨任务复用：实测 2026-12-01 08:23 的 `TaskMaintenance` 与 20:59 的
-        `TaskFeiduReward` 都是 task 200000004；只按 task 号会把维修会日志当成收取资源（PYTHON-57）。
+        `TaskFeidu` 都是 task 200000004；只按 task 号会把维修会日志当成收取资源（PYTHON-57）。
 
         因此失败行在"给了 task"时只当**优先**（同名候选里优先挑锚得上那份），不再是门槛：
         选定后若没有锚上行，会打一行说明。`task_id` 没给时仍然要求锚上失败行——
@@ -231,7 +231,9 @@ class LocalRelease:
             # 判身份仍然是下面逐字对账；一份都不盖住时不缩，交给内容判定
             pack_span = _pack_span(case)
             covering = [
-                path for path in candidates if _overlaps(self.time_range(path), pack_span)
+                path
+                for path in candidates
+                if _overlaps(self.time_range(path), pack_span)
             ]
             if covering:
                 candidates = covering
@@ -321,12 +323,18 @@ class LocalRelease:
             panel_log=hint[1] if hint is not None else "",
         )
 
-    def find_event(self, event_id: str, entry: str) -> tuple[LocalRun, int, datetime, str] | None:
+    def find_event(
+        self, event_id: str, entry: str
+    ) -> tuple[LocalRun, int, datetime, str] | None:
         """坏/缺遥测包时独立核验：本机面板 event_id + 同入口唯一失败收尾（10 秒内）。"""
         hint = self.panel_event(event_id)
         if hint is None or hint[0] is None or not entry:
             return None
-        from tools.drawing.lib.flowlog.constants import LINE_RE, TASK_END_RE, TASKER_TASK_RE
+        from tools.drawing.lib.flowlog.constants import (
+            LINE_RE,
+            TASK_END_RE,
+            TASKER_TASK_RE,
+        )
 
         hits: dict[tuple[datetime, int, str], str] = {}
         for path in self.logs():
@@ -339,7 +347,10 @@ class LocalRelease:
                     if line is None:
                         continue
                     stamp = _parse_ts(line.group("ts"))
-                    if stamp is None or not 0 <= (hint[0] - stamp).total_seconds() <= 10:
+                    if (
+                        stamp is None
+                        or not 0 <= (hint[0] - stamp).total_seconds() <= 10
+                    ):
                         continue
                     msg = line.group("msg")
                     end = TASK_END_RE.search(msg)
@@ -364,8 +375,15 @@ class LocalRelease:
         stamp, tid, px = max(hits)
         path = hits[(stamp, tid, px)]
         debug = os.path.dirname(path)
-        run = LocalRun(path, debug, os.path.join(debug, "vision"), os.path.join(debug, "on_error"),
-                       f"本机事件 {event_id}；{entry} 失败收尾已核验、task {tid}", 0, hint[1])
+        run = LocalRun(
+            path,
+            debug,
+            os.path.join(debug, "vision"),
+            os.path.join(debug, "on_error"),
+            f"本机事件 {event_id}；{entry} 失败收尾已核验、task {tid}",
+            0,
+            hint[1],
+        )
         return run, tid, stamp, px
 
     def panel_event(self, event_id: str) -> tuple[datetime | None, str] | None:
@@ -384,13 +402,19 @@ class LocalRelease:
         if self._panel_logs is None:
             panel_dir = os.path.join(self.root, "logs")
             try:
-                paths = [os.path.join(panel_dir, name) for name in sorted(os.listdir(panel_dir))
-                         if name.lower().endswith(".log") and os.path.isfile(os.path.join(panel_dir, name))]
+                paths = [
+                    os.path.join(panel_dir, name)
+                    for name in sorted(os.listdir(panel_dir))
+                    if name.lower().endswith(".log")
+                    and os.path.isfile(os.path.join(panel_dir, name))
+                ]
             except OSError:
                 paths = []
         else:
             paths = self._panel_logs
-        marker = re.compile(r"event_id=" + re.escape(wanted) + r"(?![0-9a-z])", re.IGNORECASE)
+        marker = re.compile(
+            r"event_id=" + re.escape(wanted) + r"(?![0-9a-z])", re.IGNORECASE
+        )
         for path in paths:
             try:
                 with open(path, encoding="utf-8", errors="replace") as fh:
@@ -398,7 +422,10 @@ class LocalRelease:
                         if marker.search(raw) is None:
                             continue
                         m = LINE_TS_RE.match(raw)
-                        hit = (_parse_ts(m.group(1)) if m else None, os.path.basename(path))
+                        hit = (
+                            _parse_ts(m.group(1)) if m else None,
+                            os.path.basename(path),
+                        )
                         if found is not None and found[0] != hit[0]:
                             self._events[wanted] = None
                             return None
@@ -423,7 +450,10 @@ class LocalReleases:
 
     @classmethod
     def discover(
-        cls, roots: list[str], *, log_paths: list[str] | None = None,
+        cls,
+        roots: list[str],
+        *,
+        log_paths: list[str] | None = None,
         debug_paths: list[str] | None = None,
     ) -> LocalReleases | None:
         """根各自独立；显式面板/原生日志组成一个用户指定池，不猜目录配对。
@@ -437,27 +467,34 @@ class LocalReleases:
             if one is None:
                 log.info("提示：本地 release 根 %s 没有 debug/ 日志，跳过", root)
                 continue
-            if any(
-                _path_key(one.root) == _path_key(item.root)
-                for item in found
-            ):
+            if any(_path_key(one.root) == _path_key(item.root) for item in found):
                 continue
             found.append(one)
         panels = _explicit_logs(log_paths or [], native=False)
         natives = _explicit_logs(debug_paths or [], native=True)
         if panels or natives:
-            found.append(LocalRelease(
-                root="显式辅助日志池", _logs=natives, _panel_logs=panels,
-            ))
+            found.append(
+                LocalRelease(
+                    root="显式辅助日志池",
+                    _logs=natives,
+                    _panel_logs=panels,
+                )
+            )
         return cls(releases=found) if found else None
 
     def logs(self) -> list[str]:
         """所有根的日志（按根的顺序拼接）。"""
         return _unique_paths([path for one in self.releases for path in one.logs()])
 
-    def find_event(self, event_id: str, entry: str) -> tuple[LocalRun, int, datetime, str] | None:
+    def find_event(
+        self, event_id: str, entry: str
+    ) -> tuple[LocalRun, int, datetime, str] | None:
         """独立于遥测包查当前事件；不同根的身份必须一致。"""
-        hits = [hit for one in self.releases if (hit := one.find_event(event_id, entry)) is not None]
+        hits = [
+            hit
+            for one in self.releases
+            if (hit := one.find_event(event_id, entry)) is not None
+        ]
         identities = {(tid, stamp, px) for _run, tid, stamp, px in hits}
         if len(identities) != 1:
             return None
@@ -489,7 +526,9 @@ class LocalReleases:
             run = one.find(
                 case, task_id, label=label, event_id=event_id, quiet=True, entry=entry
             )
-            if run is not None and not any(_path_key(run.log_path) == _path_key(old.log_path) for old in runs):
+            if run is not None and not any(
+                _path_key(run.log_path) == _path_key(old.log_path) for old in runs
+            ):
                 runs.append(run)
         if not runs:
             log.info(
@@ -533,18 +572,31 @@ def _explicit_logs(paths: list[str], *, native: bool) -> list[str]:
     for path in _unique_paths(paths):
         if os.path.isdir(path):
             try:
-                candidates = [os.path.join(path, name) for name in sorted(os.listdir(path))
-                              if (LOCAL_LOG_RE.match(name) if native else name.lower().endswith(".log"))
-                              and os.path.isfile(os.path.join(path, name))]
+                candidates = [
+                    os.path.join(path, name)
+                    for name in sorted(os.listdir(path))
+                    if (
+                        LOCAL_LOG_RE.match(name)
+                        if native
+                        else name.lower().endswith(".log")
+                    )
+                    and os.path.isfile(os.path.join(path, name))
+                ]
             except OSError as error:
                 raise ValueError(f"无法读取辅助日志目录 {path}: {error}") from error
             if not candidates:
-                log.warning("显式%s日志目录 %s 没有可用的直属日志，跳过", "原生" if native else "面板", path)
+                log.warning(
+                    "显式%s日志目录 %s 没有可用的直属日志，跳过",
+                    "原生" if native else "面板",
+                    path,
+                )
             found.extend(candidates)
         elif os.path.isfile(path) and path.lower().endswith(".log"):
             found.append(path)
         else:
-            raise ValueError(f"辅助日志路径不存在或类型不支持（须为目录或 .log 文件）：{path}")
+            raise ValueError(
+                f"辅助日志路径不存在或类型不支持（须为目录或 .log 文件）：{path}"
+            )
     return _unique_paths(found)
 
 
@@ -629,7 +681,11 @@ def _overlaps(
 
 
 def _scan(
-    path: str, needles: list[str], task_id: int | None, anchor: str = "", entry: str = ""
+    path: str,
+    needles: list[str],
+    task_id: int | None,
+    anchor: str = "",
+    entry: str = "",
 ) -> tuple[int, bool, bool, bool]:
     """一份日志里：逐字对上几行、有没有这个 task、锚定的失败行在不在、task 与入口是否同源。
 
@@ -643,15 +699,19 @@ def _scan(
         return (0, False, False, False)
     found = sum(1 for needle in needles if needle in text)
     # 后面不能接数字：`task_id=2000000041` 里也含 `task_id=200000004`，不加边界会误判成有 task
-    task_ok = task_id is None or re.search(
-        rf'(?:task_id_=|"task_id":|task_id=){task_id}(?!\d)', text
-    ) is not None
+    task_ok = (
+        task_id is None
+        or re.search(rf'(?:task_id_=|"task_id":|task_id=){task_id}(?!\d)', text)
+        is not None
+    )
     # task_id 会跨进程/跨任务复用（PYTHON-57：08:23 的 TaskMaintenance 与 20:59 的
-    # TaskFeiduReward 同为 200000004）。给了入口就必须在同一行出现，才能算同一次任务。
+    # TaskFeidu 同为 200000004）。给了入口就必须在同一行出现，才能算同一次任务。
     if entry and task_id is not None:
         tasker = rf'"entry":"{re.escape(entry)}"[^\n]*"task_id":{task_id}(?!\d)'
-        pipeline = rf'\[entry_={re.escape(entry)}\][^\n]*\[task_id_={task_id}(?!\d)'
-        entry_ok = re.search(tasker, text) is not None or re.search(pipeline, text) is not None
+        pipeline = rf"\[entry_={re.escape(entry)}\][^\n]*\[task_id_={task_id}(?!\d)"
+        entry_ok = (
+            re.search(tasker, text) is not None or re.search(pipeline, text) is not None
+        )
     else:
         entry_ok = True
     anchor_ok = not anchor or anchor in text

@@ -11,7 +11,12 @@ from datetime import datetime, timedelta
 from typing import Any
 import re
 
-from tools.drawing.lib.flow_from_log import MediaResolver, _is_zip, parse_log, scan_tasks
+from tools.drawing.lib.flow_from_log import (
+    MediaResolver,
+    _is_zip,
+    parse_log,
+    scan_tasks,
+)
 
 from .pack import (
     EVIDENCE_ROOT,
@@ -87,18 +92,31 @@ def _evidence_on_error(short_id: str, card: Any = None) -> list[str]:
         if _case_matches_card(case, card) is not True:
             continue
         event_id = str(getattr(card, "event_id", "") or "").strip()
-        if not event_id or not isinstance(event, dict) or str(event.get("id") or "") != event_id:
+        if (
+            not event_id
+            or not isinstance(event, dict)
+            or str(event.get("id") or "") != event_id
+        ):
             continue
         events = manifest.get("events")
         paths: list[str] = []
         if isinstance(events, list):
             for item in events:
-                if isinstance(item, dict) and str(item.get("event_id") or "") == event_id:
-                    paths.extend(x for x in item.get("images", []) if isinstance(x, str))
+                if (
+                    isinstance(item, dict)
+                    and str(item.get("event_id") or "") == event_id
+                ):
+                    paths.extend(
+                        x for x in item.get("images", []) if isinstance(x, str)
+                    )
         # 有卡片但没有 events 清单时，不能把 written.images 中的历史图归给最新事件。
         if not isinstance(events, list):
             continue
-        pack_dir = os.path.dirname(cand) if os.path.basename(os.path.normpath(cand)) == "debug" else cand
+        pack_dir = (
+            os.path.dirname(cand)
+            if os.path.basename(os.path.normpath(cand)) == "debug"
+            else cand
+        )
         base = os.path.realpath(os.path.join(cand, "on_error"))
         result: list[str] = []
         for rel in paths:
@@ -112,7 +130,6 @@ def _evidence_on_error(short_id: str, card: Any = None) -> list[str]:
         if result:
             return sorted(set(result))[:4]
     return []
-
 
 
 def _evidence_on_error_resolver(short_id: str, card: Any) -> MediaResolver:
@@ -167,7 +184,7 @@ def set_evidence_dirs(dirs: list[str] | None) -> None:
         path = os.path.abspath(os.path.expanduser(item))
         if path not in ordered:
             ordered.append(path)
-    for path in (dirs or []):
+    for path in dirs or []:
         full = os.path.abspath(os.path.expanduser(path))
         if not os.path.isdir(full):
             log.warning("--evidence-dir 不存在，跳过：%s", path)
@@ -276,13 +293,11 @@ def _task_window(parsed: Any, task_id: int) -> tuple[datetime, datetime] | None:
     return min(lo), max(hi)
 
 
-def _matches_failure_time(
-    parsed: Any, task_id: int, fail_ts: datetime | None
-) -> bool:
+def _matches_failure_time(parsed: Any, task_id: int, fail_ts: datetime | None) -> bool:
     """候选 task 的活动区间对不对得上证据包那次失败的时刻。
 
     一条 trace 里同一个任务常跑多次（重开一局、或者后面又来一遍），只按入口名认会挑到
-    **之后**那次（实测 PYTHON-33 的日志里 14:05 又跑了一次 `TaskFeiduReward`，而失败发生在
+    **之后**那次（实测 PYTHON-33 的日志里 14:05 又跑了一次 `TaskFeidu`，而失败发生在
     14:00）。拿不到失败时刻或窗口时放行，不猜。
     """
     if fail_ts is None:
@@ -465,7 +480,9 @@ def _usable_evidence_case(
             "包不在 %s 下（--evidence-dir 给的），重拉改不到它：退概览卡", EVIDENCE_ROOT
         )
         return None
-    _fetch_evidence(card.short_id, why=f"本地证据包是 {version}，不在筛选范围，按最新事件重拉")
+    _fetch_evidence(
+        card.short_id, why=f"本地证据包是 {version}，不在筛选范围，按最新事件重拉"
+    )
     refreshed = _evidence_case(card.short_id)
     new_version = _pack_version(refreshed) if refreshed is not None else None
     if refreshed is not None and (
@@ -519,4 +536,3 @@ def _fetch_evidence(short_id: str, *, why: str = "本地没有证据包") -> Non
             log.info("证据包已拉取：%s", short_id)
     except (ImportError, RuntimeError, OSError) as exc:
         log.warning("拉取 %s 失败：%s，退概览卡", short_id, exc)
-
