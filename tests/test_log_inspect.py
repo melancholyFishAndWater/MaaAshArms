@@ -140,3 +140,71 @@ def test_inputs_unchanged(logs, capsys):
     before = {path: path.read_bytes() for path in root.rglob("*.log")}
     invoke(capsys, str(root), "--view", "tasks")
     assert all(path.read_bytes() == content for path, content in before.items())
+
+
+@pytest.mark.parametrize("target", ["mxu", "mxu::startup", "mxu_lib", "mxu_lib::commands::maa_core"])
+def test_mxu_identity_uses_header_target_not_filename(tmp_path, capsys, target):
+    path = tmp_path / "renamed.log"
+    path.write_text(f"[2026-12-11 08:11:22][INFO][{target}] 启动 (pid=11632)\n", encoding="utf-8")
+    item = invoke(capsys, str(path))["items"][0]
+    assert item["client"] == "MXU"
+    assert item["client_evidence"] == [{"client": "MXU", "line": 1, "marker": f"[{target}]"}]
+    result = invoke(capsys, str(path), "--view", "search", "--pid", "Px11632", "--level", "INFO")
+    assert result["total"] == 1
+    assert result["items"][0]["ts"] == "2026-12-11T08:11:22.000"
+
+
+@pytest.mark.parametrize("text", [
+    "2026-12-11 08:11:28 INFO  [App] 加载成功\n",
+    "2026-12-11 08:31:17 [stdout] warn:提示 MXU 和 MFA\n",
+    "[2026-12-11 08:11:22][INFO][other] mentioned [mxu::startup] (pid=1)\n",
+    "[2026-12-11 08:11:22][INFO][mxu_fake::startup] text\n",
+    "[2026-12-11 08:11:22][INF] 程序版本：v2.16.4\n",
+    native("text MXU 当前 MFA 进程即将退出。"),
+])
+def test_generic_content_and_filenames_do_not_prove_client(tmp_path, capsys, text):
+    path = tmp_path / "mxu-tauri.log"
+    path.write_text(text, encoding="utf-8")
+    item = invoke(capsys, str(path))["items"][0]
+    assert item["client"] == "unknown" and item["client_evidence"] == []
+
+
+def test_mixed_identity_retains_both_evidence_lines(tmp_path, capsys):
+    path = tmp_path / "mixed.log"
+    path.write_text(
+        "[2026-12-11 08:11:22][INFO][mxu::startup] start\n"
+        "[2026-12-11 08:11:23][INF] [cfg=Default] 当前 MFA 进程即将退出。\n", encoding="utf-8")
+    item = invoke(capsys, str(path))["items"][0]
+    assert item["client"] == "mixed"
+    assert {row["client"] for row in item["client_evidence"]} == {"MXU", "MFA"}
+
+
+def test_frontend_and_capture_time_level_channel(tmp_path, capsys):
+    path = tmp_path / "capture.log"
+    path.write_text(
+        "2026-12-11 08:11:28 INFO  [App] loaded\n"
+        "2026-12-11 08:31:17 [stdout] warn:warning\n"
+        "2026-12-11 08:31:18 [stderr] raw exception\n", encoding="utf-8")
+    result = invoke(capsys, str(path), "--view", "search", "--from", "2026-12-11 08:31:00")
+    assert result["total"] == 2
+    assert [(row["level"], row["channel"], row["pid"]) for row in result["items"]] == [
+        ("WARN", "stdout", None), (None, "stderr", None)]
+    result = invoke(capsys, str(path), "--view", "search", "--level", "INFO")
+    assert result["total"] == 1 and result["items"][0]["format"] == "frontend"
+
+
+def test_mxu_pid_is_not_inherited_or_taken_from_body(tmp_path, capsys):
+    path = tmp_path / "pid.log"
+    path.write_text(
+        "[2026-12-11 08:11:22][INFO][mxu::startup] text (pid=1)\n"
+        "[2026-12-11 08:11:23][INFO][mxu::startup] (pid=2) quoted text\n"
+        "continuation\n", encoding="utf-8")
+    rows = invoke(capsys, str(path), "--view", "search")["items"]
+    assert [row["pid"] for row in rows] == ["Px1", None, None]
+    assert rows[2]["level"] is None and rows[2]["client"] is None
+
+
+def test_forwarded_task_text_is_not_a_native_task(tmp_path, capsys):
+    path = tmp_path / "agent.log"
+    path.write_text('2026-12-11 08:31:17 [stdout] task start: [cb_detail={"entry":"Fake","task_id":7}]\n', encoding="utf-8")
+    assert invoke(capsys, str(path), "--view", "tasks")["total"] == 0

@@ -15,8 +15,7 @@ from tools.logs.lib.formats import (
     LINE_RE, NODE_DONE_RE, TASK_END_RE, TASK_START_RE,
 )
 
-_PREFIX = re.compile(r"^\[(?P<ts>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?)\]\[(?P<level>[A-Z]+)\]")
-_PID = re.compile(r"\[(Px\d+)\]")
+from tools.logs.lib.headers import parse_header
 _TASK = re.compile(r'(?<![\w])(?:"task_id_?"\s*:\s*|task_id_?\s*=\s*)(\d+)(?![\w.])')
 
 
@@ -27,6 +26,10 @@ class LogLine:
     level: str | None
     pid: str | None
     text: str
+    format: str = "unknown"
+    client: str | None = None
+    marker: str | None = None
+    channel: str | None = None
 
 
 def _positive(value: str) -> int:
@@ -78,18 +81,11 @@ def _lines(path: Path, warnings: list[str]) -> list[LogLine]:
         for number, raw in enumerate(handle, 1):
             text = raw.rstrip("\r\n")
             replacements += text.count("\ufffd")
-            prefix = _PREFIX.match(text)
-            level = None
-            pid = None
-            if prefix:
-                try:
-                    previous = datetime.fromisoformat(prefix.group("ts"))
-                except ValueError:
-                    previous = None
-                level = prefix.group("level")
-                match = _PID.match(text, prefix.end())
-                pid = match.group(1) if match else None
-            rows.append(LogLine(number, previous, level, pid, text))
+            header = parse_header(text)
+            if header.format != "unknown":
+                previous = header.ts
+            rows.append(LogLine(number, previous, header.level, header.pid, text,
+                                header.format, header.client, header.marker, header.channel))
     if replacements:
         warnings.append(f"{path}: UTF-8 解码含 {replacements} 个替换字符（可能为原文字符）")
     return rows
@@ -121,7 +117,15 @@ def _excerpt(row: LogLine, max_chars: int) -> dict[str, Any]:
 
 def _inventory(path: Path, rows: list[LogLine]) -> dict[str, Any]:
     stamps = [row.ts for row in rows if row.ts is not None]
+    clients = sorted({row.client for row in rows if row.client})
+    evidence = []
+    for client in clients:
+        row = next(row for row in rows if row.client == client)
+        evidence.append({"client": client, "line": row.line, "marker": row.marker})
     return {
+        "formats": dict(sorted(Counter(row.format for row in rows).items())),
+        "client": clients[0] if len(clients) == 1 else "mixed" if clients else "unknown",
+        "client_evidence": evidence,
         "path": str(path), "size": path.stat().st_size, "line_count": len(rows),
         "first_ts": _stamp(stamps[0]) if stamps else None,
         "last_ts": _stamp(stamps[-1]) if stamps else None,
@@ -134,7 +138,9 @@ def _tasks(path: Path, rows: list[LogLine], args: argparse.Namespace, warnings: 
     tasks: dict[tuple[str | None, int], dict[str, Any]] = {}
     for row in rows:
         framework = LINE_RE.match(row.text)
-        message = framework.group("msg") if framework else row.text
+        if framework is None:
+            continue
+        message = framework.group("msg")
         start = TASK_START_RE.search(message)
         end = TASK_END_RE.search(message)
         done = NODE_DONE_RE.search(message)
@@ -237,7 +243,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     if not args.offset <= position < args.offset + args.limit:
                         continue
                     item = {"path": str(path), "ts": _stamp(row.ts), "level": row.level,
-                            "pid": row.pid, **_excerpt(row, args.max_chars)}
+                            "pid": row.pid, "format": row.format, "client": row.client,
+                            "channel": row.channel, **_excerpt(row, args.max_chars)}
                     item["context"] = [
                         _excerpt(r, args.max_chars)
                         for r in rows[max(0, index - args.context):index + 1 + args.context]
