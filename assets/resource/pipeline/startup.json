@@ -13,6 +13,8 @@
             "BaseClickNoticeDisable",
             "BaseClickNoticeClose",
             "BaseClickActivityClose",
+            "StartUpEnterLogin",
+            "StartUpEnterSignIn",
             "[JumpBack]BaseBranchError",
             "StartUpEnterIcon",
             "StartUpEnterPackageBlibili"
