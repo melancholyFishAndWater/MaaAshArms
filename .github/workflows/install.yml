@@ -294,7 +294,12 @@ jobs:
             assets/*.zip
             assets/*.apk
           tag_name: ${{ needs.meta.outputs.tag }}
-          body: ${{ needs.changelog.outputs.release_body }}
+          body: |
+            ${{ needs.changelog.outputs.release_body }}
+
+            ---
+
+            [已有 Mirror酱 CDK？点击前往高速下载](https://mirrorchyan.com/zh/projects?rid=MaaAshArms)
           draft: true                                   # ← 只改这一行
           prerelease: ${{ needs.meta.outputs.is_prerelease == 'true' }}
 
