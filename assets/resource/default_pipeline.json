@@ -1,6 +1,6 @@
 {
     "Default": {
-        "rate_limit": 2000
+        "rate_limit": 1000
     },
     "TemplateMatch": {
         "recognition": "TemplateMatch",
