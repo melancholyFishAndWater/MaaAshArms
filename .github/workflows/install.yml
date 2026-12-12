@@ -274,7 +274,8 @@ jobs:
     concurrency:
       group: release-${{ github.ref_name }}
     permissions:
-      contents: write          # 现在 install.yml 整个文件没有 permissions 块；gh 步骤需要写权限
+      contents: write
+      actions: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -304,3 +305,12 @@ jobs:
         run: |
           gh release edit "${{ needs.meta.outputs.tag }}" --draft=false --prerelease=${{ needs.meta.outputs.is_prerelease }}
           gh release view "${{ needs.meta.outputs.tag }}" --json isDraft,isPrerelease,assets
+
+      - name: Trigger MirrorChyanUploading
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          gh workflow run mirrorchyan_release.yml -f tag="$TAG"
+          gh workflow run mirrorchyan_release_note.yml -f tag="$TAG"
