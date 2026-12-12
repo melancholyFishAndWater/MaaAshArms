@@ -357,7 +357,7 @@ class FactoryStopDailyReco(CustomRecognition):
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
         r = _factory.reco(context, argv, func=lambda x: x >= 3)
-        factory.built_times = _factory.value
+        factory.daily_built_times = _factory.value
         return r
 
 
@@ -366,7 +366,7 @@ class FactoryDailyUpdateAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        return _factory.act(argv, factory.built_times)
+        return _factory.act(argv, factory.daily_built_times)
 
 
 # ----- 训练所 -----

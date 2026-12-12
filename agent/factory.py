@@ -21,7 +21,7 @@ from params import parse_params
 from rect import DEFAULT_HIT_BOX, toTuple
 
 # 今日 建造过的次数
-built_times: int = 0
+daily_built_times: int = 0
 # 总建造对象列表
 _global_build_items: list["__BuildItem"] = []
 # 动态建造对象列表，给 _get_build_items 惰性加载用
@@ -295,22 +295,27 @@ class FactoryClickCharacterReco(CustomRecognition):
 # 检测任务是否满足结束条件 即：满足建造次数 或 全忙碌则结束
 @AgentServer.custom_recognition("FactoryCheckTaskEndReco")
 class FactoryCheckTaskEndReco(CustomRecognition):
+    def get_max_build_times(self, argv: CustomRecognition.AnalyzeArg) -> Optional[int]:
+        try:
+            d = parse_params(argv.custom_recognition_param, "build_times")
+            max_ = d["build_times"]
+        except Exception as e:
+            log.warn(f"{argv.node_name} 解析参数失败: {e!r}")
+            return None
+        return max_
 
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
         # 提取变量
         node_name = argv.node_name
-
-        try:
-            d = parse_params(argv.custom_recognition_param, "build_times")
-            max_ = d["build_times"]
-        except Exception as e:
-            log.warn(f"{node_name} 解析参数失败: {e!r}")
-            return None
+        max_build_times = self.get_max_build_times(argv)
+        if max_build_times is None:
+            log.debug(f"{node_name} 获取建造次数失败，改用默认值 3")
+        max_build_times = 3
 
         # 满足建造次数则结束
-        if built_times >= max_:
+        if daily_built_times >= max_build_times:
             log.info("达到建造次数，任务结束")
             return DEFAULT_HIT_BOX
 
@@ -336,6 +341,7 @@ class FactoryCheckTaskEndReco(CustomRecognition):
                 return DEFAULT_HIT_BOX
 
 
+# 移动就清空动态建造对象列表，避免误操作
 @AgentServer.custom_recognition("FactoryBaseMoveReco")
 class FactoryBaseMoveReco(CustomRecognition):
     def analyze(
@@ -355,7 +361,6 @@ class FactoryBranchHomeAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        global built_times
         log.debug(f"{argv.node_name} 执行初始化")
         try:
             d = parse_params(argv.custom_action_param, "once_build_number")
@@ -376,9 +381,11 @@ class FactoryChooseStartSuccessAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        global built_times
-        built_times += 1
-        log.debug(f"{argv.node_name} 建造成功，建造数加一，当前数量: {built_times}")
+        global daily_built_times
+        daily_built_times += 1
+        log.debug(
+            f"{argv.node_name} 建造成功，建造数加一，当前数量: {daily_built_times}"
+        )
         return True
 
 
