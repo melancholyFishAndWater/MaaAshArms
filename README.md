@@ -49,11 +49,12 @@
 
 ## 快速使用
 
-1. 从[Releases](https://github.com/melancholyFishAndWater/MaaAshArms/releases)界面下载最新的符合自身条件的压缩包。
-2. 解压下载好的压缩包后双击或右键运行解压目录下的 `MaaAshArms.exe` 文件。
-3. 阅读功能说明后进行配置即可
+点击前往下载：
 
-推荐使用MuMu模拟器12运行游戏，[模拟器支持情况](https://maa.plus/docs/zh-cn/manual/device/windows.html)请查看官方文档。
+- [GitHub](https://github.com/melancholyFishAndWater/MaaAshArms/releases/latest)
+- [Mirror酱](https://mirrorchyan.com/zh/projects?rid=MaaAshArms)
+
+推荐使用MuMu模拟器12运行游戏。[点击查看模拟器支持情况](https://maa.plus/docs/zh-cn/manual/device/windows.html)。
 
 ### Android（实验性）
 
