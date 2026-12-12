@@ -10,6 +10,7 @@
         "next": [
             "EscortBranchHome",
             "EscortEnterHome",
+            "[JumpBack]EscortClickCancel",
             "[JumpBack]TrainCloseStatusArrow",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseReturnHome"
@@ -290,7 +291,7 @@
             "[JumpBack]BaseBranchError"
         ],
         "focus": {
-            "Node.Action.Succeeded": "接取失败 尝试取消接取"
+            "Node.Action.Succeeded": "取消接取"
         }
     },
     // 在取消页面
