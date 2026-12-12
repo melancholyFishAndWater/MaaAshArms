@@ -136,7 +136,8 @@
         ],
         "box_index": 2,
         "action": "Click",
-        "post_wait_freezes": 1000,
+        "timeout": 30000, // 低配机适配
+        "rate_limit": 4000,
         "next": [
             "GiftClickRules",
             "GiftClickCharacters",

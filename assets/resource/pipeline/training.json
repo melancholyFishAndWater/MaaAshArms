@@ -176,7 +176,8 @@
     },
     /* -------------------- 动作-进入编队 -------------------- */
     "TrainingEnterFormation": {
-        "desc": "进入编队页面",
+        "desc": "[max] 进入编队页面",
+        "max_hit": 10,
         "recognition": "Custom",
         "custom_recognition": "TrainingEnterFormationReco",
         "custom_recognition_param": {
@@ -184,10 +185,13 @@
         },
         "action": "Click",
         "post_wait_freezes": 2000,
+        "timeout": 30000,
+        "rate_limit": 4000,
         "next": [
             "TaskReplay",
             "[JumpBack]BaseBranchError",
-            "[JumpBack]BaseProbeBlackPage"
+            "[JumpBack]BaseProbeBlackPage",
+            "TrainingEnterFormation"
         ]
     },
     /* -------------------- 动作-战斗胜利 -------------------- 

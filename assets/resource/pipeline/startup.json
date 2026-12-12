@@ -113,7 +113,7 @@
     /* -------------------- 分支-加载中 -------------------- */
     "StartUpBranchLoading": {
         "desc": "[max] 游戏加载中",
-        "max_hit": 10,
+        "max_hit": 999, // 低配机适配
         "recognition": "OCR",
         "expected": "\\d",
         "roi": [
@@ -123,14 +123,14 @@
             108
         ],
         "timeout": 60000,
-        "rate_limit": 3000,
+        "rate_limit": 4000,
         "next": [
+            "StartUpBranchLoading",
             "StartUpEnterLogin",
             "StartUpEnterSignIn",
             "BaseStopServerMaintenance",
             "[JumpBack]StartUpClickUpdate",
-            "[JumpBack]BaseClickErrorConfirm",
-            "StartUpBranchLoading"
+            "[JumpBack]BaseClickErrorConfirm"
         ]
     },
     /* -------------------- jp动作-点击更新 -------------------- */
