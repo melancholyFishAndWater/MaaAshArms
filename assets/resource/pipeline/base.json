@@ -471,15 +471,12 @@
     "BaseStopServerMaintenance": {
         "desc": "[end] 游戏维护中 任务结束",
         "recognition": "OCR",
-        "expected": [
-            "维护中",
-            "维护时间"
-        ],
+        "expected": "维护",
         "roi": [
-            320,
-            148,
-            636,
-            423
+            532,
+            201,
+            405,
+            31
         ],
         "action": "StopTask",
         "focus": {
