@@ -9,6 +9,16 @@
 - 统计口径、release/版本口径、证据包与反查、已知坑：[`docs/`](docs/)
 - 改代码前要跑的校验清单：[`tools/validation/README.md`](../validation/README.md)
 
+## 每日跳过与速度报告
+
+`speed` 默认只统计明确完整执行的聚合组；没有执行分类的历史工件会列入未分类，不冒充完整执行。详见[分类口径](docs/methodology.md#每日跳过与完整执行)。
+
+```bash
+python -m tools.sentry.cli speed --input temp/speed/task_speed_op.json
+# 历史工件：查看含跳过可能性的原始调度耗时，不判完整执行性能改善
+python -m tools.sentry.cli speed --input temp/speed/task_speed_op.json --population all
+```
+
 ## 前置条件
 
 参数组合的互斥与依赖见[联动工作流的参数检查](../drawing/docs/workflows.md#参数冲突与前置检查)；冲突返回 2，且不会开始取证或绘图。

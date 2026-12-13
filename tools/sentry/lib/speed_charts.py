@@ -106,7 +106,8 @@ def render_speed_chart(report: Any, out_path: str, *, min_panels: int = 2) -> tu
     img = Image.new("RGB", (width, height), (250, 251, 253))
     d = ImageDraw.Draw(img)
 
-    d.text((MARGIN, 14), "跨版本耗时趋势（每任务一格，共享 x 轴）", font=f_title, fill=(20, 26, 40))
+    population = "明确完整执行" if report.population == "completed" else "全部调度，可能含每日跳过"
+    d.text((MARGIN, 14), f"跨版本耗时趋势（{population}）", font=f_title, fill=(20, 26, 40))
     d.text(
         (MARGIN, 40),
         f"最近 {len(report.versions)} 个版本 · 样本量门槛 n≥{report.min_count}"

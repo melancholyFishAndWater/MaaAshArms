@@ -93,6 +93,7 @@ class SpeedCell:
     avg: float
     count: int
     release: str = ""     # 原始 release 串；排序键只能从它算（RELEASE_PATTERN 带包名前缀）
+    execution_class: str = "unknown"
 
     @property
     def enough_samples(self) -> bool:
@@ -150,6 +151,8 @@ class SpeedReport:
     compare_min_count: int = DEFAULT_COMPARE_MIN_COUNT
     compares: tuple[CompareVerdict, ...] = field(default_factory=tuple)
     skipped_versions: tuple[str, ...] = field(default_factory=tuple)   # 无法解析版本号的 release
+    population: str = "completed"
+    excluded: tuple[dict, ...] = field(default_factory=tuple)
 
     def cell(self, task: str, version: str) -> SpeedCell | None:
         return self.cells.get((task, version))
@@ -172,7 +175,7 @@ def _is_system_row(task: str) -> bool:
     return task in CONFIG.system_labels or task in CONFIG.ignored_descriptions
 
 
-def parse_duration_rows(rows: Sequence[dict]) -> dict[tuple[str, str], SpeedCell]:
+def parse_duration_rows(rows: Sequence[dict], *, population: str = "completed") -> dict[tuple[str, str], SpeedCell]:
     """把聚合行变成 {(任务, 版本标签): SpeedCell}；系统伪任务与解析不出版本号的行丢弃。"""
     cells: dict[tuple[str, str], SpeedCell] = {}
     for row in rows:
@@ -181,6 +184,12 @@ def parse_duration_rows(rows: Sequence[dict]) -> dict[tuple[str, str], SpeedCell
         if not task or not release:
             continue
         if _is_system_row(task):
+            continue
+        execution = row.get("execution_class", "unknown")
+        if execution not in {"completed", "daily_skipped", "failed", "aborted"}:
+            execution = "unknown"
+        # status=ok 只证明框架返回，不证明实际执行了业务。
+        if population == "completed" and execution != "completed":
             continue
         label = version_label(release)
         if label is None:
@@ -191,12 +200,15 @@ def parse_duration_rows(rows: Sequence[dict]) -> dict[tuple[str, str], SpeedCell
         avg = _duration(row, "avg(span_duration)")
         if p50 is None:
             continue
+        if (task, label) in cells:
+            raise ValueError(f"{task}/{label}: 重复聚合行，不能合并分位数；请在取数前按所需执行类别聚合")
         cells[(task, label)] = SpeedCell(
             task=task, version=label, p50=p50,
             p95=p95 if p95 is not None else p50,
             avg=avg if avg is not None else p50,
             count=count,
             release=release,
+            execution_class=execution,
         )
     return cells
 
@@ -235,9 +247,25 @@ def build_speed_report(
     compare_min_count: int = DEFAULT_COMPARE_MIN_COUNT,
     task_filter: str | None = None,
     compare: str | None = None,
+    population: str = "completed",
 ) -> SpeedReport:
     """从聚合行构建报告：解析 → 排序 → 截断 → 组装。"""
-    cells = parse_duration_rows(rows)
+    if population not in {"completed", "all"}:
+        raise ValueError("population 必须是 completed 或 all")
+    cells = parse_duration_rows(rows, population=population)
+    excluded = []
+    aliases = task_alias_map() if task_filter else {}
+    wanted_filter = {aliases.get(t.strip().casefold(), t.strip()) for t in task_filter.split(",")} if task_filter else None
+    for row in rows:
+        task = row.get("description")
+        label = version_label(row.get("release", ""))
+        if not task or not label or _is_system_row(task) or (wanted_filter is not None and task not in wanted_filter):
+            continue
+        execution = row.get("execution_class", "unknown")
+        if population == "completed" and execution != "completed":
+            excluded.append({"task": task, "version": label, "execution_class": execution
+                             if execution in {"daily_skipped", "failed", "aborted"} else "unknown",
+                             "count": row_count(row) or 0})
 
     tasks = sorted({task for task, _version in cells})
     if task_filter:
@@ -271,6 +299,8 @@ def build_speed_report(
         compare_min_count=compare_min_count,
         compares=compares,
         skipped_versions=skipped,
+        population=population,
+        excluded=tuple(excluded),
     )
 
 
@@ -302,7 +332,8 @@ def build_compares(
         if base is None or new is None:
             continue
         ratio = new.p50 / base.p50 if base.p50 > 0 else float("inf")
-        enough = base.count >= compare_min_count and new.count >= compare_min_count
+        enough = (base.count >= compare_min_count and new.count >= compare_min_count
+                  and base.execution_class == new.execution_class == "completed")
         if not enough:
             verdict = "insufficient"
         elif ratio > noise_factor:
@@ -365,6 +396,7 @@ def _coverage(report: SpeedReport) -> tuple[int, int]:
 
 def write_console(report: SpeedReport, output) -> None:
     """表格：任务为行、版本为列，格子是 p50（样本不足标 n=N），另有对比判定表。"""
+    _write_population(report, output)
     headers = ["任务", *[f"{version}" for version in report.versions]]
     rows: list[list[str]] = []
     for task in report.tasks:
@@ -402,7 +434,18 @@ def _write_coverage(report: SpeedReport, output) -> None:
     output.write("> " + "；".join(parts) + "\n")
 
 
+def _write_population(report: SpeedReport, output) -> None:
+    output.write("> 口径：" + ("明确完整执行" if report.population == "completed" else "全部调度（可能含每日跳过，不代表完整执行）") + "；不是整套任务完整轮耗时。\n")
+    if report.excluded:
+        output.write("> 以下聚合组未进入完整执行耗时；仅有 avg/p50/p95 无法还原分类，未分类不代表跳过。\n")
+        output.write("| 任务 | 版本 | 执行类别 | 样本数 |\n|---|---|---|---:|\n")
+        for row in report.excluded:
+            output.write(f"| {row['task']} | {row['version']} | {row['execution_class']} | {row['count']} |\n")
+        output.write("> 范围：输入中匹配任务的全部版本，不受 --last 限制；各组计数不可跨组相加去重。\n")
+
+
 def write_markdown(report: SpeedReport, output) -> None:
+    _write_population(report, output)
     headers = ["任务", *report.versions]
     output.write("| " + " | ".join(headers) + " |\n")
     output.write("|" + "---|" * len(headers) + "\n")
@@ -432,6 +475,9 @@ def write_json(report: SpeedReport, output) -> None:
 
     json.dump(
         {
+            "population": report.population,
+            "excluded_groups": list(report.excluded),
+            "excluded_scope": "输入中匹配任务的全部版本（不受 --last 限制）；计数仅为各聚合组原值，不可跨组相加去重",
             "versions": list(report.versions),
             "tasks": list(report.tasks),
             "min_count": report.min_count,
@@ -444,6 +490,7 @@ def write_json(report: SpeedReport, output) -> None:
                     "p95": cell.p95,
                     "avg": cell.avg,
                     "count": cell.count,
+                    "execution_class": cell.execution_class,
                     "enough_samples": report.enough(cell),
                 }
                 for (task, version), cell in report.cells.items()
@@ -465,6 +512,8 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         description=module_summary(__doc__),
     )
     parser.add_argument("--input", help="fetch 落盘的速度聚合工件（.json）；不给则读 stdin")
+    parser.add_argument("--population", choices=("completed", "all"), default="completed",
+                        help="默认仅明确完整执行；all 查看原始调度耗时，未分类数据不判性能改善")
     parser.add_argument(
         "--last", type=int, default=DEFAULT_LAST,
         help=f"只看最近 N 个版本（默认 {DEFAULT_LAST}；0 = 全部）",
@@ -519,6 +568,7 @@ def collect_report(arguments: argparse.Namespace) -> SpeedReport:
         compare_min_count=arguments.compare_min_count,
         task_filter=arguments.task,
         compare=arguments.compare,
+        population=arguments.population,
     )
 
 

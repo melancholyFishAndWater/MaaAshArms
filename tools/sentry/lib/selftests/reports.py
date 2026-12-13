@@ -32,6 +32,7 @@ def check_speed_report() -> list[str]:
             "description": task,
             "release": release,
             "_count": count,
+            "execution_class": "completed",
             "p50(span_duration)": p50,
             "p95(span_duration)": p50 * 2,
             "avg(span_duration)": p50,
@@ -54,6 +55,26 @@ def check_speed_report() -> list[str]:
     ]
 
     report = build_speed_report(rows, last=0, min_count=2)
+
+    legacy = [dict(r) for r in rows[:4]]
+    for item in legacy:
+        item.pop("execution_class")
+    unclassified = build_speed_report(legacy, last=0)
+    _eq(len(unclassified.cells), 0, "历史聚合无分类不冒充完整执行")
+    _eq(len(unclassified.excluded), 4, "未分类聚合组保留审计计数")
+    mixed = build_speed_report(legacy, last=0, population="all",
+                               compare="v1.0.0-beta.1..v1.0.0-beta.10")
+    _eq(mixed.compares[0].verdict, "insufficient", "混合样本再多也不判性能方向")
+    classified = [row("Gift", rel("beta.1"), 100, 5)]
+    for kind in ("daily_skipped", "failed", "aborted", "unknown"):
+        item = row("Gift", rel("beta.1"), 1, 50)
+        item["execution_class"] = kind
+        classified.append(item)
+    clean = build_speed_report(classified, last=0)
+    _eq(clean.cell("Gift", "v1.0.0-beta.1").p50, 100, "跳过等类别不压低完整执行耗时")
+    _eq(len(clean.excluded), 4, "跳过失败中止未知分别列出")
+    _raises(lambda: build_speed_report(classified, population="all"), ValueError,
+            "不能平均聚合组分位数或静默覆盖同任务版本")
 
     # 1) 版本按语义排序：beta.9 必须在 beta.10 之前（字典序会排错，这是实测踩过的坑）
     _eq(
