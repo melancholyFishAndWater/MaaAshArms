@@ -26,12 +26,12 @@ FONT_CANDIDATES = (
 )
 
 MARGIN = 40
-PANEL_W = 200
-PANEL_H = 110
+PANEL_W = 360
+PANEL_H = 210
 PANEL_GAP = 26
 HEADER = 74
 LEGEND = 40
-COLUMNS_PER_BAND = 6          # 每行放几格
+COLUMNS_PER_BAND = 3          # 每行放几格
 AXIS_LABELS_PER_BAND = 3      # 每行底轴标几个版本（首/中/尾）
 
 
@@ -49,10 +49,8 @@ def _load_font(size: int, bold: bool = False):
 
 
 def _fmt(value: float) -> str:
-    """面板角落的极值标签：秒级不写小数，免得挤在一起。"""
-    if value >= 1000:
-        return f"{value / 1000:.0f}s"
-    return f"{value:.0f}"
+    """输入毫秒，所有纵轴与点标签统一显示秒。"""
+    return f"{value / 1000:.3g}"
 
 
 def _task_points(report: Any, task: str) -> list[tuple[int, float, bool]]:
@@ -117,7 +115,7 @@ def render_speed_chart(report: Any, out_path: str, *, min_panels: int = 2) -> tu
     )
 
     labels = report.versions
-    usable_w = PANEL_W - 30
+    usable_w = PANEL_W - 88
     step = usable_w / max(1, len(labels) - 1)
 
     for index, (task, points) in enumerate(drawable):
@@ -128,45 +126,52 @@ def render_speed_chart(report: Any, out_path: str, *, min_panels: int = 2) -> tu
         d.rectangle([px, py, px + PANEL_W, py + PANEL_H], fill=(255, 255, 255), outline=(210, 214, 224))
         d.text((px + 4, py + 3), task, font=f_panel, fill=(26, 43, 74))
 
-        real = [v for _i, v, _ok in points]
+        real = [v for _i, v, ok in points if ok]
         vmin, vmax = min(real), max(real)
-        span = (vmax - vmin) or 1.0
+        if vmin == vmax:
+            padding = max(abs(vmin) * 0.1, 1.0)
+            vmin, vmax = max(0.0, vmin - padding), vmax + padding
+        span = vmax - vmin
 
         def _x(vi: int, base: int = px) -> float:
-            return base + 15 + vi * step
+            return base + 66 + vi * step
 
         def _y(value: float, base: int = py) -> float:
-            return base + PANEL_H - 18 - (value - vmin) / span * (PANEL_H - 42)
+            return base + PANEL_H - 56 - (value - vmin) / span * (PANEL_H - 110)
+
+        d.text((px + 5, py + 25), "耗时（秒）", font=f_axis, fill=(96, 104, 122))
+        for value in (vmin, (vmin + vmax) / 2, vmax):
+            y = _y(value)
+            d.line([(px + 62, y), (px + PANEL_W - 18, y)], fill=(230, 233, 238))
+            d.text((px + 58, y - 7), _fmt(value), anchor="ra", font=f_axis, fill=(96, 104, 122))
+        d.line([(px + 64, _y(vmax)), (px + 64, _y(vmin)),
+                (px + PANEL_W - 18, _y(vmin))], fill=(160, 168, 180))
 
         prev: tuple[float, float] | None = None
+        previous_vi = None
         for vi, value, enough in points:
             if not enough:
                 prev = None      # 样本不足处断开，不跨过它连线
                 continue
             x, y = _x(vi), _y(value)
-            if prev is not None:
+            if prev is not None and previous_vi == vi - 1:
                 d.line([prev, (x, y)], fill=(72, 110, 180), width=2)
             d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=(72, 110, 180))
+            d.text((x, y - (16 if vi % 2 == 0 else 30)),
+                   _fmt(value), anchor="mm",
+                   font=f_axis, fill=(50, 75, 115))
             prev = (x, y)
+            previous_vi = vi
 
-        d.text((px + 4, py + PANEL_H - 16), _fmt(vmin), font=f_axis, fill=(140, 148, 162))
-        d.text((px + PANEL_W - 36, py + PANEL_H - 16), _fmt(vmax), font=f_axis, fill=(140, 148, 162))
-
-        # 每行底轴标首/中/尾；面板内不重复，省得挤
-        if col == 0:
-            band_y = py + PANEL_H + 5
-            picks = {0, len(labels) // 2, len(labels) - 1}
-            for vi in sorted(picks):
-                d.text(
-                    (_x(vi) - 18, band_y),
-                    labels[vi].replace("v1.0.0-", ""),
-                    font=f_axis,
-                    fill=(96, 104, 122),
-                )
+        picks = {0, len(labels) // 2, len(labels) - 1}
+        for vi in sorted(picks):
+            d.text((_x(vi), py + PANEL_H - 38), labels[vi].replace("v1.0.0-", ""),
+                   anchor="mt", font=f_axis, fill=(96, 104, 122))
+        d.text((px + PANEL_W / 2, py + PANEL_H - 18), "资源版本", anchor="mt", font=f_axis, fill=(96, 104, 122))
 
     d.text(
         (MARGIN, height - 26),
-        f"横轴：版本（最近 {len(labels)} 个，等距排列；跳号版本保持在其位置）· 纵轴：该任务 p50 耗时",
+        f"横轴：资源版本（等距，非时间）· 纵轴：p50 耗时（秒），各任务独立刻度 · 点旁数值为秒 · 样本不足或缺失处不连线",
         font=f_axis,
         fill=(140, 148, 162),
     )
