@@ -97,9 +97,14 @@ def render_speed_chart(report: Any, out_path: str, *, min_panels: int = 2) -> tu
     f_axis = _load_font(12)
 
     count = len(drawable)
-    rows = (count + COLUMNS_PER_BAND - 1) // COLUMNS_PER_BAND
-    width = MARGIN * 2 + COLUMNS_PER_BAND * (PANEL_W + PANEL_GAP)
-    height = HEADER + rows * (PANEL_H + PANEL_GAP) + LEGEND + MARGIN
+    columns = 2 if len(report.versions) > 12 else COLUMNS_PER_BAND
+    panel_w = max(PANEL_W, 88 + 25 * (len(report.versions) - 1))
+    rows = (count + columns - 1) // columns
+    width = MARGIN * 2 + columns * (panel_w + PANEL_GAP)
+    axis_labels = [f"R{i + 1:02d}" for i in range(len(report.versions))]
+    numbered = len(report.versions) > 12 or any(len(v) > 24 for v in report.versions)
+    mapping_height = len(report.versions) * 18 + 28 if numbered else 0
+    height = HEADER + rows * (PANEL_H + PANEL_GAP) + LEGEND + MARGIN + mapping_height
 
     img = Image.new("RGB", (width, height), (250, 251, 253))
     d = ImageDraw.Draw(img)
@@ -115,15 +120,15 @@ def render_speed_chart(report: Any, out_path: str, *, min_panels: int = 2) -> tu
     )
 
     labels = report.versions
-    usable_w = PANEL_W - 88
+    usable_w = panel_w - 88
     step = usable_w / max(1, len(labels) - 1)
 
     for index, (task, points) in enumerate(drawable):
-        row, col = divmod(index, COLUMNS_PER_BAND)
-        px = MARGIN + col * (PANEL_W + PANEL_GAP)
+        row, col = divmod(index, columns)
+        px = MARGIN + col * (panel_w + PANEL_GAP)
         py = HEADER + row * (PANEL_H + PANEL_GAP)
 
-        d.rectangle([px, py, px + PANEL_W, py + PANEL_H], fill=(255, 255, 255), outline=(210, 214, 224))
+        d.rectangle([px, py, px + panel_w, py + PANEL_H], fill=(255, 255, 255), outline=(210, 214, 224))
         d.text((px + 4, py + 3), task, font=f_panel, fill=(26, 43, 74))
 
         real = [v for _i, v, ok in points if ok]
@@ -142,10 +147,10 @@ def render_speed_chart(report: Any, out_path: str, *, min_panels: int = 2) -> tu
         d.text((px + 5, py + 25), "耗时（秒）", font=f_axis, fill=(96, 104, 122))
         for value in (vmin, (vmin + vmax) / 2, vmax):
             y = _y(value)
-            d.line([(px + 62, y), (px + PANEL_W - 18, y)], fill=(230, 233, 238))
+            d.line([(px + 62, y), (px + panel_w - 18, y)], fill=(230, 233, 238))
             d.text((px + 58, y - 7), _fmt(value), anchor="ra", font=f_axis, fill=(96, 104, 122))
         d.line([(px + 64, _y(vmax)), (px + 64, _y(vmin)),
-                (px + PANEL_W - 18, _y(vmin))], fill=(160, 168, 180))
+                (px + panel_w - 18, _y(vmin))], fill=(160, 168, 180))
 
         prev: tuple[float, float] | None = None
         previous_vi = None
@@ -165,9 +170,16 @@ def render_speed_chart(report: Any, out_path: str, *, min_panels: int = 2) -> tu
 
         picks = {0, len(labels) // 2, len(labels) - 1}
         for vi in sorted(picks):
-            d.text((_x(vi), py + PANEL_H - 38), labels[vi].replace("v1.0.0-", ""),
+            d.text((_x(vi), py + PANEL_H - 38), axis_labels[vi] if numbered else labels[vi].replace("v1.0.0-", ""),
                    anchor="mt", font=f_axis, fill=(96, 104, 122))
-        d.text((px + PANEL_W / 2, py + PANEL_H - 18), "资源版本", anchor="mt", font=f_axis, fill=(96, 104, 122))
+        d.text((px + panel_w / 2, py + PANEL_H - 18), "Release 分组", anchor="mt", font=f_axis, fill=(96, 104, 122))
+
+    if numbered:
+        base_y = HEADER + rows * (PANEL_H + PANEL_GAP)
+        d.text((MARGIN, base_y), "版本轴对应表（保留完整 Release，不合并 GUI / CI 版本）", font=f_panel, fill=(26, 43, 74))
+        for i, version in enumerate(report.versions):
+            cell = next(c for c in report.cells.values() if c.version == version)
+            d.text((MARGIN, base_y + 26 + i * 18), f"{axis_labels[i]}  {cell.release}", font=f_axis, fill=(96, 104, 122))
 
     d.text(
         (MARGIN, height - 26),

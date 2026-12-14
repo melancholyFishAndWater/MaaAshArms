@@ -56,6 +56,22 @@ def check_speed_report() -> list[str]:
 
     report = build_speed_report(rows, last=0, min_count=2)
 
+    duplicate = build_speed_report([rows[0], dict(rows[0])], last=0)
+    _eq(duplicate.duplicate_rows_removed, 1, "完全重复聚合只计一次")
+    fuzzy = dict(rows[0])
+    fuzzy["avg(span_duration)"] += 1e-13
+    _eq(build_speed_report([rows[0], fuzzy]).duplicate_rows_removed, 1,
+        "浮点序列化末位差异去重，不合并分位数")
+    conflict = dict(rows[0])
+    conflict["_count"] += 1
+    _raises(lambda: build_speed_report([rows[0], conflict]), ValueError, "不同计数聚合不能去重")
+    other_gui = dict(rows[0], release="MFA@v2.16.4+" + rows[0]["release"])
+    first_gui = dict(rows[0], release="MFA@v2.16.1+" + rows[0]["release"])
+    ci = dict(rows[0], release=rows[0]["release"] + "-ci.1-gabcdef0")
+    distinct = build_speed_report([first_gui, other_gui, ci, rows[0]], last=0)
+    _eq(len(distinct.cells), 4, "同资源不同GUI及CI保留原始Release身份")
+    _eq(len({c.release for c in distinct.cells.values()}), 4, "完整Release可复核")
+
     legacy = [dict(r) for r in rows[:4]]
     for item in legacy:
         item.pop("execution_class")

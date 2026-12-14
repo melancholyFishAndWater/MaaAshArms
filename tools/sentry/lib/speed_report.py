@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import math
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -153,6 +154,7 @@ class SpeedReport:
     skipped_versions: tuple[str, ...] = field(default_factory=tuple)   # 无法解析版本号的 release
     population: str = "completed"
     excluded: tuple[dict, ...] = field(default_factory=tuple)
+    duplicate_rows_removed: int = 0
 
     def cell(self, task: str, version: str) -> SpeedCell | None:
         return self.cells.get((task, version))
@@ -175,10 +177,42 @@ def _is_system_row(task: str) -> bool:
     return task in CONFIG.system_labels or task in CONFIG.ignored_descriptions
 
 
+def _unique_duration_rows(rows: Sequence[dict]) -> list[dict]:
+    """只去除全部字段相同的返回行；浮点允许序列化末位误差，不累加计数。"""
+    unique: list[dict] = []
+    for row in rows:
+        def same(previous: dict) -> bool:
+            if previous.keys() != row.keys():
+                return False
+            for key, value in row.items():
+                old = previous[key]
+                if key in DURATION_COLUMNS and isinstance(value, (int, float)) and isinstance(old, (int, float)):
+                    if not math.isclose(value, old, rel_tol=1e-12, abs_tol=1e-9):
+                        return False
+                elif value != old:
+                    return False
+            return True
+        if not any(same(previous) for previous in unique):
+            unique.append(row)
+    return unique
+
+
+def _release_labels(rows: Sequence[dict]) -> dict[str, str]:
+    groups: dict[str, set[str]] = {}
+    for row in rows:
+        release = row.get("release")
+        if isinstance(release, str) and (label := version_label(release)):
+            groups.setdefault(label, set()).add(release)
+    # 短标签有碰撞时使用完整 release，包含 GUI 和 CI 后缀，不依赖行顺序。
+    return {release: label if len(releases) == 1 else release
+            for label, releases in groups.items() for release in releases}
+
+
 def parse_duration_rows(rows: Sequence[dict], *, population: str = "completed") -> dict[tuple[str, str], SpeedCell]:
     """把聚合行变成 {(任务, 版本标签): SpeedCell}；系统伪任务与解析不出版本号的行丢弃。"""
     cells: dict[tuple[str, str], SpeedCell] = {}
-    for row in rows:
+    labels = _release_labels(rows)
+    for row in _unique_duration_rows(rows):
         task = row.get("description")
         release = row.get("release")
         if not task or not release:
@@ -191,7 +225,7 @@ def parse_duration_rows(rows: Sequence[dict], *, population: str = "completed") 
         # status=ok 只证明框架返回，不证明实际执行了业务。
         if population == "completed" and execution != "completed":
             continue
-        label = version_label(release)
+        label = labels.get(release)
         if label is None:
             continue
         count = row_count(row) or 0
@@ -252,13 +286,16 @@ def build_speed_report(
     """从聚合行构建报告：解析 → 排序 → 截断 → 组装。"""
     if population not in {"completed", "all"}:
         raise ValueError("population 必须是 completed 或 all")
+    original_count = len(rows)
+    rows = _unique_duration_rows(rows)
+    labels = _release_labels(rows)
     cells = parse_duration_rows(rows, population=population)
     excluded = []
     aliases = task_alias_map() if task_filter else {}
     wanted_filter = {aliases.get(t.strip().casefold(), t.strip()) for t in task_filter.split(",")} if task_filter else None
     for row in rows:
         task = row.get("description")
-        label = version_label(row.get("release", ""))
+        label = labels.get(row.get("release", ""))
         if not task or not label or _is_system_row(task) or (wanted_filter is not None and task not in wanted_filter):
             continue
         execution = row.get("execution_class", "unknown")
@@ -301,6 +338,7 @@ def build_speed_report(
         skipped_versions=skipped,
         population=population,
         excluded=tuple(excluded),
+        duplicate_rows_removed=original_count - len(rows),
     )
 
 
@@ -435,6 +473,7 @@ def _write_coverage(report: SpeedReport, output) -> None:
 
 
 def _write_population(report: SpeedReport, output) -> None:
+    output.write(f"> 已核验去重的重复返回行：{report.duplicate_rows_removed}；不累加计数、不合并分位数。\n")
     output.write("> 口径：" + ("明确完整执行" if report.population == "completed" else "全部调度（可能含每日跳过，不代表完整执行）") + "；不是整套任务完整轮耗时。\n")
     if report.excluded:
         output.write("> 以下聚合组未进入完整执行耗时；仅有 avg/p50/p95 无法还原分类，未分类不代表跳过。\n")
@@ -476,6 +515,8 @@ def write_json(report: SpeedReport, output) -> None:
     json.dump(
         {
             "population": report.population,
+            "duplicate_rows_removed": report.duplicate_rows_removed,
+            "release_axis": [{"version": version, "release": next(c.release for c in report.cells.values() if c.version == version)} for version in report.versions],
             "excluded_groups": list(report.excluded),
             "excluded_scope": "输入中匹配任务的全部版本（不受 --last 限制）；计数仅为各聚合组原值，不可跨组相加去重",
             "versions": list(report.versions),
@@ -491,6 +532,7 @@ def write_json(report: SpeedReport, output) -> None:
                     "avg": cell.avg,
                     "count": cell.count,
                     "execution_class": cell.execution_class,
+                    "release": cell.release,
                     "enough_samples": report.enough(cell),
                 }
                 for (task, version), cell in report.cells.items()
