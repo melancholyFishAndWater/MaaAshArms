@@ -29,6 +29,7 @@ import math
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 try:
     from .config import CONFIG
@@ -545,6 +546,96 @@ def write_json(report: SpeedReport, output) -> None:
     )
 
 
+def _ai_seconds(value_ms: float) -> str:
+    """AI 文本统一用秒，保留三位有效数字。"""
+    return f"{value_ms / 1000:.3g}s"
+
+
+def ai_summary(report: SpeedReport) -> str:
+    """精简摘要：只放口径、版本范围、任务索引与限制，供 AI 先定位再读块。"""
+    population = "明确完整执行" if report.population == "completed" else "全部调度（可能含每日跳过，不代表完整执行）"
+    filled, total = _coverage(report)
+    lines = [
+        "速度报告摘要（AI 用）",
+        f"口径：{population}",
+        f"去重：核验重复返回行 {report.duplicate_rows_removed} 行；不累加计数、不合并分位数",
+        f"范围：{len(report.versions)} 个版本 × {len(report.tasks)} 个任务；样本密度 {filled}/{total} 个格子达到 n≥{report.min_count}",
+        "单位：耗时均为秒（p50 中位数）；n= 为样本数",
+        "分块：versions.txt（版本轴）；tasks/（每任务一块）；compares.txt（有对比时）",
+        "限制：各任务 p50 不能相加当作整套任务完整轮耗时；未分类样本不代表每日跳过。",
+    ]
+    if report.skipped_versions:
+        lines.append("无法解析版本号：" + "、".join(report.skipped_versions))
+    lines.append("")
+    lines.append("任务块索引：")
+    for index, task in enumerate(report.tasks, 1):
+        points = [report.cell(task, version) for version in report.versions]
+        enough = sum(1 for cell in points if cell is not None and cell.count >= report.min_count)
+        lines.append(f"{index:02d}_{_safe_name(task)}.txt = {task}（达标 {enough} 点）")
+    return "\n".join(lines) + "\n"
+
+
+def ai_versions(report: SpeedReport) -> str:
+    """版本轴块：R 编号到完整 Release，避免短标签碰撞。"""
+    lines = ["版本轴（横轴编号 → 完整 Release）"]
+    for index, version in enumerate(report.versions, 1):
+        cell = next((c for c in report.cells.values() if c.version == version), None)
+        release = cell.release if cell is not None else version
+        lines.append(f"R{index:02d} = {release}")
+    return "\n".join(lines) + "\n"
+
+
+def ai_task_block(report: SpeedReport, task: str) -> str:
+    """单个任务的精简序列块；只保留实际存在的版本点。"""
+    points: list[str] = []
+    for index, version in enumerate(report.versions, 1):
+        cell = report.cell(task, version)
+        if cell is None:
+            continue
+        label = f"R{index:02d}"
+        if cell.count < report.min_count:
+            points.append(f"{label}=n={cell.count}")
+        else:
+            points.append(f"{label}={_ai_seconds(cell.p50)}(n={cell.count})")
+    population = "明确完整执行" if report.population == "completed" else "全部调度（可能含每日跳过）"
+    return f"任务：{task}\n口径：{population}\n序列：" + "、".join(points) + "\n"
+
+
+def ai_compares(report: SpeedReport) -> str:
+    """对比块；样本不足的判定原文保留。"""
+    lines = [f"对比（p50 比值；两侧都达到 n≥{report.compare_min_count} 才判方向）"]
+    for item in report.compares:
+        lines.append(
+            f"- {item.task}: {_ai_seconds(item.base_p50)} → {_ai_seconds(item.new_p50)}"
+            f"，{item.ratio:.2f}x，{_verdict_cell(item)}"
+            f"（n={item.base_count}/{item.new_count}）"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def _safe_name(task: str) -> str:
+    """任务名作为文件名时只保留文字、数字、汉字与连字符。"""
+    import re
+
+    cleaned = re.sub(r"[^\w\u4e00-\u9fff-]+", "_", task, flags=re.UNICODE).strip("_")
+    return cleaned or "task"
+
+
+def write_ai_blocks(report: SpeedReport, out_dir: str | Path) -> Path:
+    """把 AI 文本按块写入目录；返回目录路径。"""
+    directory = Path(out_dir)
+    tasks_dir = directory / "tasks"
+    tasks_dir.mkdir(parents=True, exist_ok=True)
+    (directory / "summary.txt").write_text(ai_summary(report), encoding="utf-8")
+    (directory / "versions.txt").write_text(ai_versions(report), encoding="utf-8")
+    for index, task in enumerate(report.tasks, 1):
+        path = tasks_dir / f"{index:02d}_{_safe_name(task)}.txt"
+        path.write_text(ai_task_block(report, task), encoding="utf-8")
+    if report.compares:
+        (directory / "compares.txt").write_text(ai_compares(report), encoding="utf-8")
+    return directory
+
+
 # ---------------------------------------------------------------- CLI
 
 
@@ -577,7 +668,10 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "--compare-min-count", type=int, default=DEFAULT_COMPARE_MIN_COUNT,
         help=f"对比判定要求两侧各自的最低样本量（默认 {DEFAULT_COMPARE_MIN_COUNT}；不足给「证据不足」）",
     )
-    parser.add_argument("--format", choices=("console", "markdown", "json"), default="console")
+    parser.add_argument("--format", choices=("console", "markdown", "json", "ai"), default="console",
+                        help="ai = 打印精简摘要；详细序列用 --out-dir 分块写入目录")
+    parser.add_argument("--out-dir", metavar="DIR",
+                        help="把 AI 文本分块写入 DIR：summary.txt / versions.txt / tasks/ / compares.txt")
     parser.add_argument(
         "--chart", metavar="PATH",
         help="同时画 small multiples 图（每任务一格）到 PATH；需要 Pillow",
@@ -625,9 +719,13 @@ def main(argv: Sequence[str] | None = None, prog: str | None = None) -> int:
     arguments = create_argument_parser(prog).parse_args(argv)
     report = collect_report(arguments)
 
-    writers = {"console": write_console, "markdown": write_markdown, "json": write_json}
+    writers = {"console": write_console, "markdown": write_markdown, "json": write_json,
+               "ai": lambda report, output: output.write(ai_summary(report))}
     writers[arguments.format](report, sys.stdout)
 
+    block_dir = arguments.out_dir
+    if arguments.format == "ai" and not block_dir:
+        block_dir = str(Path(arguments.input).with_suffix(".ai")) if arguments.input else "temp/speed/ai-report"
     if arguments.chart:
         # 延迟导入：绘图需要 Pillow，发布包解释器没有它；不画图的路径不受影响。
         try:
@@ -636,5 +734,10 @@ def main(argv: Sequence[str] | None = None, prog: str | None = None) -> int:
             from lib.speed_charts import write_chart
         write_chart(report, arguments.chart)
         print(f"\n图: {arguments.chart}", file=sys.stderr)
+        if not block_dir:
+            block_dir = str(Path(arguments.chart).with_suffix(".ai"))
+    if block_dir:
+        written = write_ai_blocks(report, block_dir)
+        print(f"AI 分块: {written}（{len(report.tasks)} 个任务块）", file=sys.stderr)
 
     return 0

@@ -17,7 +17,17 @@
 python -m tools.sentry.cli speed --input temp/speed/task_speed_op.json
 # 历史工件：查看含跳过可能性的原始调度耗时，不判完整执行性能改善
 python -m tools.sentry.cli speed --input temp/speed/task_speed_op.json --population all
+# AI 用分块文本：摘要 + 版本轴 + 每任务一块，写到输出目录
+python -m tools.sentry.cli speed --input temp/speed/task_speed_op.json --population all --last 0 \
+    --format ai --out-dir temp/speed/ai-blocks
+# 画图时自动在 <图>.ai/ 生成同样的分块，stdout 只留摘要
+python -m tools.sentry.cli speed --input temp/speed/task_speed_op.json --population all --last 0 \
+    --chart temp/speed/trend.png
 ```
+
+`--out-dir` 产物：`summary.txt`（口径、范围、任务索引）、`versions.txt`（R 编号 → 完整 Release）、
+`tasks/NN_<任务>.txt`（单任务紧凑序列）、`compares.txt`（仅有 `--compare` 时）。摘要控制在约 1 KB，
+详细数据按任务分块，避免一次把整张表塞进 AI 上下文。
 
 ## 前置条件
 

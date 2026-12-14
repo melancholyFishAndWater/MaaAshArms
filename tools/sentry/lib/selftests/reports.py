@@ -23,6 +23,9 @@ def check_speed_report() -> list[str]:
         build_speed_report,
         format_ms,
         write_console,
+        ai_summary,
+        ai_task_block,
+        ai_versions,
         write_json,
         write_markdown,
     )
@@ -198,6 +201,16 @@ def check_speed_report() -> list[str]:
     text = buffer.getvalue()
     _contains(text, "样本密度", "表格底部报样本密度")
     _contains(text, "n=1", "样本不足的格子标 n=N")
+
+    summary = ai_summary(report)
+    _contains(summary, "速度报告摘要（AI 用）", "AI 摘要标题")
+    _contains(summary, "任务块索引", "摘要给出任务块索引")
+    _contains(summary, "各任务 p50 不能相加", "摘要明确整轮耗时限制")
+    versions = ai_versions(report)
+    _contains(versions, "R01 = ", "版本块按 R 编号列完整 Release")
+    block = ai_task_block(report, "Training")
+    _contains(block, "任务：Training", "任务块以任务名开头")
+    _contains(block, "序列：", "任务块给出精简序列")
 
     buffer = _io.StringIO()
     write_markdown(report, buffer)
