@@ -40,8 +40,10 @@
             "ShopProbeHomeButton"
         ],
         "action": "Click",
-        "post_wait_freezes": 6000,
+        "timeout": 60000,
+        "rate_limit": 5000,
         "next": [
+            "[JumpBack]BaseProbeBlackPage",
             "BaseErrorNext",
             "ShopBranchHome",
             "[JumpBack]BaseBranchError",
