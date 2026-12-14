@@ -26,8 +26,10 @@ python -m tools.sentry.cli speed --input temp/speed/task_speed_op.json --populat
 ```
 
 `--out-dir` 产物：`summary.txt`（口径、范围、任务索引）、`versions.txt`（R 编号 → 完整 Release）、
-`tasks/NN_<任务>.txt`（单任务紧凑序列）、`compares.txt`（仅有 `--compare` 时）。摘要控制在约 1 KB，
-详细数据按任务分块，避免一次把整张表塞进 AI 上下文。
+`tasks/NN_<任务>.txt`（单任务紧凑序列）、`chart-data.csv`（折线图实际数据：task, axis, release,
+p50_seconds, count, plotted）、`compares.txt`（仅有 `--compare` 时）。摘要控制在约 1 KB，
+详细数据按任务分块，避免一次把整张表塞进 AI 上下文。`--format ai` 未给 `--out-dir` 时默认写
+`temp/speed/<输入名>.ai/`；`--chart` 未给 `--out-dir` 时写图旁的 `<图名>.ai/`。
 
 ## 前置条件
 

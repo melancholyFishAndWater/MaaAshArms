@@ -25,6 +25,7 @@ def check_speed_report() -> list[str]:
         write_console,
         ai_summary,
         ai_task_block,
+        ai_chart_data,
         ai_versions,
         write_json,
         write_markdown,
@@ -211,6 +212,9 @@ def check_speed_report() -> list[str]:
     block = ai_task_block(report, "Training")
     _contains(block, "任务：Training", "任务块以任务名开头")
     _contains(block, "序列：", "任务块给出精简序列")
+    chart_data = ai_chart_data(report)
+    _contains(chart_data, "task,axis,release,p50_seconds,count,plotted", "折线图数据有 CSV 表头")
+    _contains(chart_data, "Training,R", "折线图数据包含实际绘制任务")
 
     buffer = _io.StringIO()
     write_markdown(report, buffer)

@@ -153,9 +153,12 @@ sentry issue view <SHORT-ID>
 ### AI 分块文本
 
 给 AI 的结果默认不打印整张表：`--out-dir DIR` 写 `summary.txt`（口径、范围、任务块索引）、
-`versions.txt`（`R01…` → 完整 Release）、`tasks/NN_<任务>.txt`（单任务序列）与 `compares.txt`（有对比时）。
-`--format ai` 只把约 1 KB 摘要写到 stdout，详细数据按任务分块读取，避免上下文被整表占满。
-`--chart PATH` 未给 `--out-dir` 时自动写 `PATH` 去掉扩展名后的 `.ai/` 目录，stdout 只留图路径与分块目录。
+`versions.txt`（`R01…` → 完整 Release）、`tasks/NN_<任务>.txt`（单任务序列）、
+`chart-data.csv`（折线图数据：task, axis, release, p50_seconds, count, plotted）与 `compares.txt`（有对比时）。
+`--format ai` 只把约 1 KB 摘要写到 stdout，详细数据按任务分块读取，避免上下文被整表占满；
+未给 `--out-dir` 时默认写 `temp/speed/<输入名>.ai/`。`--chart PATH` 未给 `--out-dir` 时自动写
+`PATH` 去掉扩展名后的 `.ai/` 目录，stdout 只留图路径与分块目录。`chart-data.csv` 只列图上实际
+绘制的任务；`plotted=0` 的点是样本不足未画出的缺口，保留原因。
 
 下面的现有取数命令只能得到**未分类调度耗时**；查看时须加 `--population all`。
 

@@ -561,7 +561,7 @@ def ai_summary(report: SpeedReport) -> str:
         f"去重：核验重复返回行 {report.duplicate_rows_removed} 行；不累加计数、不合并分位数",
         f"范围：{len(report.versions)} 个版本 × {len(report.tasks)} 个任务；样本密度 {filled}/{total} 个格子达到 n≥{report.min_count}",
         "单位：耗时均为秒（p50 中位数）；n= 为样本数",
-        "分块：versions.txt（版本轴）；tasks/（每任务一块）；compares.txt（有对比时）",
+        "分块：versions.txt（版本轴）；tasks/（每任务一块）；chart-data.csv（折线图数据）；compares.txt（有对比时）",
         "限制：各任务 p50 不能相加当作整套任务完整轮耗时；未分类样本不代表每日跳过。",
     ]
     if report.skipped_versions:
@@ -613,6 +613,38 @@ def ai_compares(report: SpeedReport) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _chart_task_order(report: SpeedReport, min_panels: int = 2) -> list[str]:
+    """与 ``speed_charts._select_tasks`` 相同的选任务口径：至少 min_panels 个达标点。"""
+    scored: list[tuple[str, int]] = []
+    for task in report.tasks:
+        enough = sum(
+            1 for version in report.versions
+            if (cell := report.cell(task, version)) is not None and cell.count >= report.min_count
+        )
+        if enough >= min_panels:
+            scored.append((task, enough))
+    return [task for task, _enough in sorted(scored, key=lambda item: -item[1])]
+
+
+def ai_chart_data(report: SpeedReport) -> str:
+    """折线图数据：与图片实际绘制的任务一致，CSV 便于 AI 或程序读取。
+
+    列为 task, axis, release, p50_seconds, count, plotted。plotted=0 的点因样本不足
+    没有画在图上；保留它说明缺口的真实原因。
+    """
+    lines = ["task,axis,release,p50_seconds,count,plotted"]
+    for task in _chart_task_order(report):
+        for index, version in enumerate(report.versions, 1):
+            cell = report.cell(task, version)
+            if cell is None:
+                continue
+            plotted = 1 if cell.count >= report.min_count else 0
+            lines.append(
+                f"{task},R{index:02d},{cell.release},{cell.p50 / 1000:.6g},{cell.count},{plotted}"
+            )
+    return "\n".join(lines) + "\n"
+
+
 def _safe_name(task: str) -> str:
     """任务名作为文件名时只保留文字、数字、汉字与连字符。"""
     import re
@@ -628,6 +660,7 @@ def write_ai_blocks(report: SpeedReport, out_dir: str | Path) -> Path:
     tasks_dir.mkdir(parents=True, exist_ok=True)
     (directory / "summary.txt").write_text(ai_summary(report), encoding="utf-8")
     (directory / "versions.txt").write_text(ai_versions(report), encoding="utf-8")
+    (directory / "chart-data.csv").write_text(ai_chart_data(report), encoding="utf-8")
     for index, task in enumerate(report.tasks, 1):
         path = tasks_dir / f"{index:02d}_{_safe_name(task)}.txt"
         path.write_text(ai_task_block(report, task), encoding="utf-8")
@@ -725,7 +758,8 @@ def main(argv: Sequence[str] | None = None, prog: str | None = None) -> int:
 
     block_dir = arguments.out_dir
     if arguments.format == "ai" and not block_dir:
-        block_dir = str(Path(arguments.input).with_suffix(".ai")) if arguments.input else "temp/speed/ai-report"
+        stem = Path(arguments.input).stem if arguments.input else "report"
+        block_dir = str(Path("temp/speed") / f"{stem}.ai")
     if arguments.chart:
         # 延迟导入：绘图需要 Pillow，发布包解释器没有它；不画图的路径不受影响。
         try:
