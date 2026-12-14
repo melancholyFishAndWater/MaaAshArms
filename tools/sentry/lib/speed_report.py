@@ -571,7 +571,7 @@ def ai_summary(report: SpeedReport) -> str:
     for index, task in enumerate(report.tasks, 1):
         points = [report.cell(task, version) for version in report.versions]
         enough = sum(1 for cell in points if cell is not None and cell.count >= report.min_count)
-        lines.append(f"{index:02d}_{_safe_name(task)}.txt = {task}（达标 {enough} 点）")
+        lines.append(f"tasks/{index:02d}_{_safe_name(task)}.txt = {task}（达标 {enough} 点）")
     return "\n".join(lines) + "\n"
 
 
