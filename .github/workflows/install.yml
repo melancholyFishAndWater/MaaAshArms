@@ -128,6 +128,27 @@ jobs:
           git diff --exit-code -- requirements.txt
           uv sync --locked --only-group build
 
+      # 正式版包里的 agent.log 只记 INFO 及以上：直接匹配 agentlog.py 的那一行做字节替换，
+      # 打包入口随后把这份 agent/ 原样拷进 install/。预发布与分支/PR 工件不动，保持 TRACE。
+      # 字节替换不碰换行与编码，CRLF / LF 的 checkout 都能命中；匹配数不是 1 就直接失败。
+      - name: Set release agent log level
+        if: needs.meta.outputs.is_prerelease == 'false'
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path("agent/shared/agentlog.py")
+          old = b"    file_handler.setLevel(TRACE)"
+          new = b"    file_handler.setLevel(logging.INFO)"
+          data = path.read_bytes()
+          if data.count(old) != 1:
+              sys.exit(f"{path} 的文件日志等级行应恰好命中 1 次，实际 {data.count(old)} 次")
+          path.write_bytes(data.replace(old, new, 1))
+          print("agent 文件日志等级：TRACE -> INFO")
+          PY
+
       - name: Download MaaFramework
         uses: robinraju/release-downloader@v1
         with:
@@ -196,6 +217,20 @@ jobs:
           fi
           uv run --locked --only-group build python tools/install.py "${{ needs.meta.outputs.tag }}" "${{ matrix.platform.artifact_os }}" "${{ matrix.platform.arch }}" \
             "${args[@]}"
+
+      - name: Assert release agent log level
+        if: needs.meta.outputs.is_prerelease == 'false'
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import sys
+
+          data = Path("install/agent/shared/agentlog.py").read_bytes()
+          if data.count(b"file_handler.setLevel(logging.INFO)") != 1:
+              sys.exit("包内 agentlog.py 没有唯一的 INFO 文件日志行")
+          print("包内 agent 文件日志等级：INFO")
+          PY
 
       - name: Smoke test packaged agent
         if: matrix.platform.runtime_platform != ''

@@ -128,6 +128,11 @@ assets/resource/pipeline/*.json + image/ + model/
   组装独立发布包；六个平台/架构均构建两种 GUI，MFA 原有 ZIP 名不变，MXU 增加 `-MXU` 后缀。
   `changelog` 用 `.github/cliff.toml` 生成 CHANGES.md；
   `release` 先建 draft 再用 `gh release edit --draft=false` 发布。
+- 正式版（`is_prerelease == 'false'`）在打包前把 `agent/shared/agentlog.py` 的
+  `file_handler.setLevel(TRACE)` 字节替换成 `file_handler.setLevel(logging.INFO)`，
+  并在 `Install` 后断言 `install/agent/shared/agentlog.py` 是 INFO；匹配数不是 1 直接失败。
+  预发布 tag 与分支/PR 工件跳过该步骤、保持 TRACE，仓库源码不改，所以包内这一行与仓库有差异。
+  Android APK 走独立打包入口（`Android/package.py stage`），不在这个流程内。
 - MXU 固定 `v2.12.3`，包内保留 `MXU-LICENSE`（AGPL-3.0）和 `MXU-NOTICE`（上游 tag 与对应源码链接），
   项目资源的 MIT `LICENSE` 不变。原生库及插件位于包内 `maafw/`，`MaaAgentBinary` 位于
   `maafw/MaaAgentBinary/`；agent 同样复用这份库，不携带第二套。MFA 的
