@@ -1,5 +1,5 @@
 from re import search
-from typing import Optional, Literal
+from typing import Any, Optional, Literal
 from numpy import ndarray
 from datetime import datetime, timedelta
 
@@ -224,6 +224,19 @@ def _get_build_items(context: Context, image: ndarray) -> list[__BuildItem]:
 # ---------- reco ----------
 
 
+# 返回第一个红叉位置
+@AgentServer.custom_recognition("FactoryProbeRedCross")
+class FactoryProbeRedCross(CustomRecognition):
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> Rect | None:
+        result = _get_build_items(context, argv.image)
+        if result:
+            return result[0].box
+        else:
+            return None
+
+
 # 若时间归零，返回红叉位置
 @AgentServer.custom_recognition("FactoryGetRewardReco")
 class FactoryGetRewardReco(CustomRecognition):
@@ -355,7 +368,7 @@ class FactoryBaseMoveReco(CustomRecognition):
 # ---------- action ----------
 
 
-# 初始化 FactoryChooseNumber 的 index
+# 初始化 FactoryProbeNumber 的 index
 @AgentServer.custom_action("FactoryBranchHomeAct")
 class FactoryBranchHomeAct(CustomAction):
     def run(
@@ -365,7 +378,7 @@ class FactoryBranchHomeAct(CustomAction):
         try:
             d = parse_params(argv.custom_action_param, "once_build_number")
             r = context.override_pipeline(
-                {"FactoryChooseNumber": {"index": d["once_build_number"] - 1}}
+                {"FactoryProbeNumber": {"index": d["once_build_number"] - 1}}
             )
             if not r:
                 log.warn(f"{argv.node_name} 覆写失败 可能影响建造数")

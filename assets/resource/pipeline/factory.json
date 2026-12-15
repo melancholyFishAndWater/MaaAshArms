@@ -25,6 +25,12 @@
         },
         "action": "StopTask"
     },
+    /* -------------------- 通用探测-红叉 -------------------- */
+    "FactoryProbeRedCross": {
+        "desc": "[end] 有红叉",
+        "recognition": "Custom",
+        "custom_recognition": "FactoryProbeRedCrossReco"
+    },
     /* -------------------- 动作-进入主页 -------------------- */
     "FactoryEnterHome": {
         "desc": "[max] 从主页进入订单工厂",
@@ -41,7 +47,8 @@
             76
         ],
         "action": "Click",
-        "post_wait_freezes": 6000,
+        "timeout": 30000,
+        "rate_limit": 3000,
         "next": [
             "FactoryBranchHome",
             "[JumpBack]BaseBranchError",
@@ -143,7 +150,7 @@
             -31,
             -31
         ],
-        "post_wait_freezes": 3000,
+        "rate_limit": 3000,
         "next": [
             "FactoryClickRewardSuccess",
             "FactoryBranchRewardFailed",
@@ -230,7 +237,6 @@
         "order_by": "Vertical",
         "index": 0,
         "action": "Click",
-        "post_wait_freezes": 3000,
         "timeout": 60000,
         "rate_limit": 5000,
         "next": [
@@ -246,7 +252,6 @@
         "recognition": "Custom",
         "custom_recognition": "FactoryClickCharacterReco",
         "action": "Click",
-        "post_wait_freezes": 1000,
         "timeout": 60000,
         "rate_limit": 3000,
         "next": [
@@ -255,46 +260,66 @@
             "[JumpBack]BaseBranchError"
         ]
     },
-    // 点击建造数
+    /* -------------------- 动作-选择建造数 -------------------- */
     "FactoryChooseNumber": {
         "desc": "[max] 选择建造数",
         "max_hit": 10,
-        "recognition": "OCR",
-        "expected": "^建造$",
-        "roi": [
-            102,
-            162,
-            1114,
-            485
+        "recognition": "And",
+        "all_of": [
+            "FactoryProbeRedCross",
+            "FactoryProbeNumber"
         ],
-        "order_by": "Horizontal",
-        "index": 0, // 建造数 agent 侧覆写
+        "box_index": 1,
         "action": "Click",
         "next": [
             "FactoryClickStart",
             "[JumpBack]BaseBranchError",
             "FactoryChooseNumber"
-        ],
-        "post_wait_freezes": 1000
+        ]
     },
-    // 点击开始建造
+    // 有建造数按钮
+    "FactoryProbeNumber": {
+        "desc": "[end] 有建造数按钮",
+        "recognition": "TemplateMatch",
+        "template": "Factory/BuildNumberButton.png",
+        "roi": "FactoryProbeRedCross",
+        "roi_offset": [
+            -906,
+            176,
+            677,
+            -38
+        ],
+        "order_by": "Horizontal",
+        "index": 0 // 建造数 agent 侧覆写
+    },
+    /* -------------------- 动作-点击开始建造 -------------------- */
     "FactoryClickStart": {
         "desc": "[max] 选择开始建造",
         "max_hit": 10,
-        "recognition": "OCR",
-        "expected": "开始建造",
-        "roi": [
-            1030,
-            127,
-            182,
-            504
+        "recognition": "And",
+        "all_of": [
+            "FactoryProbeRedCross",
+            "FactoryProbeBuildButton"
         ],
+        "box_index": 1,
         "action": "Click",
-        "post_wait_freezes": 2000,
         "next": [
             "FactoryBranchNoMetal",
             "FactoryChooseStartSuccess",
             "FactoryClickStart"
+        ]
+    },
+    // 有建造按钮
+    "FactoryProbeBuildButton": {
+        "desc": "[end] 有建造按钮",
+        "recognition": "TemplateMatch",
+        "template": "Factory/BuildButton.png",
+        "roi": "FactoryProbeRedCross",
+        "roi_offset": [
+            -133,
+            155,
+            97,
+            15
         ]
     },
     // 开始建造成功
