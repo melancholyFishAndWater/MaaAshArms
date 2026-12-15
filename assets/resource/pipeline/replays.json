@@ -127,6 +127,7 @@
             "BattleStopNoProps",
             "ReplaysBranchBattle",
             "ReplaysEnterBattle",
+            // BUG 无法识别到单次战斗结束的问题 -65
             "[JumpBack]BaseBranchError"
         ],
         "focus": {

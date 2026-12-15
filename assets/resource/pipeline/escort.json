@@ -53,13 +53,13 @@
     // 有防卫局名字
     "EscortProbeHomeName": {
         "desc": "[end] 有防卫局名字 可能有获得一览页面",
-        "recognition": "OCR",
-        "expected": ".+防卫生产局",
+        "recognition": "TemplateMatch",
+        "template": "Escort/HomeName.png",
         "roi": [
-            990,
-            437,
-            282,
-            55
+            195,
+            23,
+            104,
+            27
         ]
     },
     /* -------------------- 动作-主页面 -------------------- */
@@ -99,7 +99,7 @@
             "EscortProbeHomeName"
         ],
         "next": [
-            "[JumpBack]EscortClickDeliveryButton",
+            "[JumpBack]EscortClickRewardButton",
             "[JumpBack]EscortEnterAccept",
             "[JumpBack]BaseBranchError",
             "BaseProbeFreezes",
@@ -110,75 +110,48 @@
         ]
     },
     /* -------------------- 动作-领取奖励 -------------------- */
-    "EscortClickDeliveryButton": {
+    "EscortClickRewardButton": {
         "desc": "[max] 点击一键交付按钮",
         "max_hit": 10,
         "recognition": "And",
         "all_of": [
-            "EscortProbeDeliverable",
-            "EscortProbeDeliveryButton"
+            "EscortProbeRewardable",
+            "EscortProbeRewardButton"
         ],
         "box_index": 1,
         "action": "Click",
-        "post_wait_freezes": 1000,
         "next": [
             "BaseClickRewardTap",
             "[JumpBack]BaseBranchError",
-            "EscortClickDeliveryButton"
+            "EscortClickRewardButton"
         ],
         "on_error": [
             "EscortClickCancel"
         ]
     },
     // 有可交付任务
-    "EscortProbeDeliverable": {
-        "desc": "[end] 有一键交付奖励",
-        "recognition": "OCR",
-        "expected": "00:00:00",
-        "replace": [
-            [
-                "O",
-                "0"
-            ],
-            [
-                "o",
-                "0"
-            ],
-            [
-                "D",
-                "0"
-            ],
-            [
-                "d",
-                "0"
-            ],
-            [
-                "c",
-                "0"
-            ],
-            [
-                "C",
-                "0"
-            ]
-        ],
+    "EscortProbeRewardable": {
+        "desc": "[end] 可领取奖励",
+        "recognition": "TemplateMatch",
+        "template": "Escort/Rewardable.png",
         "roi": [
-            48,
-            464,
-            836,
-            58
+            43,
+            534,
+            877,
+            38
         ]
     },
     // 有一键交付按钮
-    "EscortProbeDeliveryButton": {
+    "EscortProbeRewardButton": {
         "desc": "[end] 有一键交付按钮",
         "recognition": "TemplateMatch",
-        "template": "Escort/EscortDelivery.png",
+        "template": "Escort/RewardButton.png",
         "method": 10001,
         "roi": [
-            280,
-            599,
-            309,
-            121
+            326,
+            643,
+            218,
+            57
         ]
     },
     /* -------------------- 动作-接取任务 -------------------- */
@@ -196,7 +169,7 @@
         "order_by": "Horizontal",
         "index": -1,
         "action": "Click",
-        "post_wait_freezes": 1000,
+        "rate_limit": 2000,
         "next": [
             "EscortChooseRecommend",
             "[JumpBack]BaseBranchError",
@@ -211,6 +184,7 @@
         "desc": "[max] 点击一键推荐",
         "max_hit": 10,
         "recognition": "OCR",
+        "only_rec": true,
         "expected": "推荐",
         "roi": [
             643,
@@ -219,7 +193,7 @@
             35
         ],
         "action": "Click",
-        "pre_wait_freezes": 2500,
+        "rate_limit": 3000,
         "next": [
             "EscortBranchNoPlus",
             "[JumpBack]BaseBranchError",
@@ -230,9 +204,9 @@
             "EscortClickCancel"
         ]
     },
-    /* -------------------- 分支-需要补充 -------------------- */
+    /* -------------------- 分支-不需要补充 -------------------- */
     "EscortBranchNoPlus": {
-        "desc": "确认分支 没有加号(需要补充)", // PERF 人数不足
+        "desc": "确认分支 没有加号(不需要补充)", // PERF 人数不足
         "recognition": "TemplateMatch",
         "template": "Escort/Plus.png",
         "inverse": true,
@@ -260,7 +234,6 @@
             73
         ],
         "action": "Click",
-        "post_wait_freezes": 2000,
         "timeout": 30000, // 低配机适应
         "rate_limit": 3000,
         "next": [

@@ -31,6 +31,7 @@
     "BaseProbeReward": {
         "desc": "[end] 在获得一览",
         "recognition": "OCR",
+        "only_rec": true,
         "expected": "获得一览",
         "roi": [
             525,
@@ -90,12 +91,12 @@
         ],
         "count": 250000,
         "roi": [
-            248,
-            124,
-            837,
-            375
+            320,
+            180,
+            640,
+            360
         ],
-        "post_wait_freezes": 3000
+        "post_delay": 3000
     },
     "BaseProbeBackButton": {
         "desc": "[end] 有返回按钮",
@@ -471,6 +472,7 @@
     "BaseStopServerMaintenance": {
         "desc": "[end] 游戏维护中 任务结束",
         "recognition": "OCR",
+        "only_rec": true,
         "expected": "维护",
         "roi": [
             532,

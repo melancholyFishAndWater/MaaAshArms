@@ -24,9 +24,9 @@ from .model import (
 )
 
 
-
 def check_a33_confirm_template(ctx: Ctx) -> None:
     """确认按钮须使用抗遮挡模板匹配；And/Or 沿子识别检查，循环引用不算有效。"""
+
     def valid(data: dict, seen: frozenset[str]) -> bool:
         recognition = data.get("recognition")
         typ = recognition.get("type") if isinstance(recognition, dict) else recognition
@@ -37,11 +37,17 @@ def check_a33_confirm_template(ctx: Ctx) -> None:
             roi = params.get("roi")
             return (
                 params.get("template") in ("Base/Confirm.png", ["Base/Confirm.png"])
-                and type(params.get("method")) is int and params["method"] == 10001
-                and isinstance(roi, list) and len(roi) == 4
+                and type(params.get("method")) is int
+                and params["method"] == 10001
+                and isinstance(roi, list)
+                and len(roi) == 4
                 and all(type(value) is int for value in roi)
-                and roi[0] >= 0 and roi[1] >= 0 and roi[2] > 0 and roi[3] > 0
-                and not data.get("inverse", False) and not params.get("inverse", False)
+                and roi[0] >= 0
+                and roi[1] >= 0
+                and roi[2] > 0
+                and roi[3] > 0
+                and not data.get("inverse", False)
+                and not params.get("inverse", False)
             )
         if typ not in ("And", "Or") or data.get("inverse") or params.get("inverse"):
             return False
@@ -50,7 +56,11 @@ def check_a33_confirm_template(ctx: Ctx) -> None:
         for item in items:
             if isinstance(item, str):
                 node = ctx.nodes.get(item)
-                results.append(node is not None and item not in seen and valid(node.data, seen | {item}))
+                results.append(
+                    node is not None
+                    and item not in seen
+                    and valid(node.data, seen | {item})
+                )
             elif isinstance(item, dict):
                 results.append(valid(item, seen))
             else:
@@ -68,7 +78,10 @@ def check_a33_confirm_template(ctx: Ctx) -> None:
             continue
         if not valid(node.data, frozenset({name})):
             ctx.add(
-                "A33-confirm-template", "error", node.file, find_line(node.file, name),
+                "A33-confirm-template",
+                "error",
+                node.file,
+                find_line(node.file, name),
                 f"{name} 必须使用 recognition: TemplateMatch、template: Base/Confirm.png、"
                 "method: 10001 和显式 roi: [x, y, w, h]（w/h > 0）；"
                 "And/Or 的确认条件也必须满足，减少模态窗口遮挡导致的误识别/点击异常",
@@ -356,7 +369,7 @@ def is_probe_shape(data: dict) -> bool:
 def is_auxiliary(data: dict) -> bool:
     """纯辅助节点：没有 `next`（只做一下，不往下走）。
 
-    这类节点（`EscortClickDeliveryButton`、`BaseClickHomeButton`、`BaseMoveUp` 这种）是给主干节点当"补一刀"
+    这类节点（`EscortClickRewardButton`、`BaseClickHomeButton`、`BaseMoveUp` 这种）是给主干节点当"补一刀"
     或工具用的，读的时候是跟着引用它的节点一起看的，所以**节点前面不要求写注释**；
     主干节点（有 `next` 的：动作 / 分支 / 任务入口）才是分节注释要覆盖的对象。
     """
@@ -399,7 +412,7 @@ def check_a23_section_comment(ctx: Ctx) -> None:
       下面紧跟的是**非通用** `Probe`。分节开头应放动作 / 分支 / 任务入口；
       `/* ---- 通用探测 ---- */` 下面允许 `Probe`；非通用 `Probe` 放到用到它的节点后面。
     - `A24-node-comment-missing`（warn）：**主干节点**（有 `next`）前面没有注释。
-      辅助节点（没有 `next`，如 `EscortClickDeliveryButton` / `BaseClickHomeButton` / `BaseMoveUp`）不要求——
+      辅助节点（没有 `next`，如 `EscortClickRewardButton` / `BaseClickHomeButton` / `BaseMoveUp`）不要求——
       它们是跟着引用它的节点一起读的，逐个加注释只会把文件撑长。
 
     注释没紧挨着节点（中间隔了别的节点）时 `preceding_comment()` 返回 None，同样报 `A24`：

@@ -127,7 +127,7 @@ A21 不要求添加 `BaseErrorNext`，保留旧引用也不能豁免有限自环
 只查带横线的分节注释，文件头那种多行 INFO 注释（写版本注解的）不在此列。
 
 `A24-node-comment-missing` 管**主干节点注释缺失**（warn）：**主干节点**（有 `next` 的：动作、分支、任务入口）
-前面要写注释，说明这个节点做什么。纯辅助节点（没有 `next`，如 `EscortClickDeliveryButton` / `BaseClickHomeButton` /
+前面要写注释，说明这个节点做什么。纯辅助节点（没有 `next`，如 `EscortClickRewardButton` / `BaseClickHomeButton` /
 `BaseMoveUp`）不要求写注释——它们是跟着引用它们的节点一起读的，逐个加注释只会把文件撑长。
 实测 26 条主干节点缺注释（见 `validate-refs` 输出，集中在 `factory.json` 7 条、`reward_shop.json` 6 条）。
 

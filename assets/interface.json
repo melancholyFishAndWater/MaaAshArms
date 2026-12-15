@@ -99,10 +99,10 @@
             "pipeline_override": {
                 "BaseProbeFreezes": {
                     "roi": [
-                        0,
-                        0,
-                        1280,
-                        360
+                        10,
+                        322,
+                        933,
+                        145
                     ]
                 }
             }
