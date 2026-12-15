@@ -294,11 +294,13 @@
             "EntrustProbeEntrustDart",
             "EntrustProbeRewardButton"
         ],
+        "rate_limit": 3000,
         "next": [
             "EntrustEnterFormation",
             "EntrustClickDart",
             "[JumpBack]BaseBranchError",
-            "[JumpBack]EntrustEnterReward"
+            "[JumpBack]EntrustEnterReward",
+            "EntrustChooseLevel" // INFO 防止详情意外消失
         ]
     },
     /* -------------------- 动作-委派暗淡 -------------------- */
