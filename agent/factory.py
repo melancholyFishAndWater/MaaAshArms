@@ -225,8 +225,8 @@ def _get_build_items(context: Context, image: ndarray) -> list[__BuildItem]:
 
 
 # 返回第一个红叉位置
-@AgentServer.custom_recognition("FactoryProbeRedCross")
-class FactoryProbeRedCross(CustomRecognition):
+@AgentServer.custom_recognition("FactoryProbeRedCrossReco")
+class FactoryProbeRedCrossReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> Rect | None:
