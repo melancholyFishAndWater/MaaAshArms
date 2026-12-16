@@ -137,6 +137,7 @@
         "box_index": 2,
         "action": "Click",
         "timeout": 60000, // 低配机适配
+        "post_delay": 5000,
         "rate_limit": 5000,
         "next": [
             "GiftClickRules",
