@@ -134,6 +134,7 @@
         "desc": "[end] 可领取奖励",
         "recognition": "TemplateMatch",
         "template": "Escort/Rewardable.png",
+        "method": 10001,
         "roi": [
             43,
             534,
