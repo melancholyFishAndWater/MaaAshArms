@@ -149,6 +149,26 @@ jobs:
           print("agent 文件日志等级：TRACE -> INFO")
           PY
 
+      # 正式版把失败附件采样率降到 0.25，测试版保持 1.0。同样是直接改 interface.json 的原文，
+      # install.py 随后会按 JSON 解析并重写包内 interface.json，值会保留。
+      - name: Set release telemetry sample rate
+        if: needs.meta.outputs.is_prerelease == 'false'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          import sys
+
+          path = Path("assets/interface.json")
+          data = path.read_bytes()
+          pattern = re.compile(rb'"failure_attachments_sample_rate"\s*:\s*1(?=\s*[,}\r\n])')
+          if len(pattern.findall(data)) != 1:
+              sys.exit(f"{path} 的失败附件采样率行应恰好命中 1 次，实际 {len(pattern.findall(data))} 次")
+          path.write_bytes(pattern.sub(b'"failure_attachments_sample_rate": 0.25', data, count=1))
+          print("失败附件采样率：1 -> 0.25")
+          PY
+
       - name: Download MaaFramework
         uses: robinraju/release-downloader@v1
         with:
@@ -230,6 +250,23 @@ jobs:
           if data.count(b"file_handler.setLevel(logging.INFO)") != 1:
               sys.exit("包内 agentlog.py 没有唯一的 INFO 文件日志行")
           print("包内 agent 文件日志等级：INFO")
+          PY
+
+      - name: Assert release telemetry sample rate
+        if: needs.meta.outputs.is_prerelease == 'false'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+
+          value = json.loads(Path("install/interface.json").read_text(encoding="utf-8"))[
+              "telemetry"
+          ]["sentry"]["failure_attachments_sample_rate"]
+          if value != 0.25:
+              sys.exit(f"包内 interface.json 的失败附件采样率应为 0.25，实际 {value!r}")
+          print("包内失败附件采样率：0.25")
           PY
 
       - name: Smoke test packaged agent

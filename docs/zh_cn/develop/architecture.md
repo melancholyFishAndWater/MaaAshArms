@@ -132,6 +132,9 @@ assets/resource/pipeline/*.json + image/ + model/
   `file_handler.setLevel(TRACE)` 字节替换成 `file_handler.setLevel(logging.INFO)`，
   并在 `Install` 后断言 `install/agent/shared/agentlog.py` 是 INFO；匹配数不是 1 直接失败。
   预发布 tag 与分支/PR 工件跳过该步骤、保持 TRACE，仓库源码不改，所以包内这一行与仓库有差异。
+- 同一批步骤还在正式版打包前把 `assets/interface.json` 的
+  `telemetry.sentry.failure_attachments_sample_rate` 从 `1` 改成 `0.25`，`Install` 后按 JSON 值断言；
+  预发布 tag 与分支/PR 工件保持 `1`。仓库源码里该值固定为 `1`，只在发布包内被改写。
   Android APK 走独立打包入口（`Android/package.py stage`），不在这个流程内。
 - MXU 固定 `v2.12.3`，包内保留 `MXU-LICENSE`（AGPL-3.0）和 `MXU-NOTICE`（上游 tag 与对应源码链接），
   项目资源的 MIT `LICENSE` 不变。原生库及插件位于包内 `maafw/`，`MaaAgentBinary` 位于
