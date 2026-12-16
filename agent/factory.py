@@ -460,5 +460,5 @@ class FactoryClickRewardEndAct(CustomAction):
                 continue
             _global_build_items.remove(i)
         else:
-            log.warn(f"{argv.node_name} 未找到将要领取奖励的建造对象")
+            log.debug(f"{argv.node_name} 未找到将要领取奖励的建造对象")
             return True
