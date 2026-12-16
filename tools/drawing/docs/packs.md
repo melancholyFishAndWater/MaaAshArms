@@ -249,8 +249,8 @@ flowchart LR
 | 项 | 规则 |
 | --- | --- |
 | 触发 | 只对 `annotation.chosen` 为空的任务（有 issue 身份的仍走上面的 `_scene_for`，不重复导）；该任务按 `(px, task_id)` 解析后，日志窗口内要有失败事件（`event.kind == "event" and not event.completed`，与 `cases/cli.py:_failure_time` 同一判据）；没有失败事件不导 |
-| 来源 | **实际画成的那份 case** 的 `on_error/`（本地 release 辅助认出来时就是辅助 case 的 `on_error/`）：`scene_entries()` + `select_scene(..., when=失败时刻, node_name=失败节点名(有就给), max_gap=MATCH_SECONDS)`，同批 ±60 s、最多 4 张 |
-| 名字 | 与该任务流程图产物的 stem 一致（`out_filename()` 去扩展名，例如 `TaskFactory_task200000004_px26132_命中日志`）；多张时追加抓图时刻 `_20261109-173719`（`scene_clock`），同秒再冲突加 `-2`；**不带** `_日志包`（本地任务全部来自日志包） |
+| 来源 | 显式 `--on-error` 优先；否则用**实际画成的那份 case** 的 `on_error/`（本地 release 辅助认出来时就是辅助 case 的 `on_error/`）。目录、zip、父目录与渲染器同一套 `MediaResolver` 解读：`scene_entries()` + `select_scene(..., when=失败时刻, node_name=失败节点名(有就给), max_gap=MATCH_SECONDS)`，同批 ±60 s、最多 4 张 |
+| 名字 | 与该任务流程图产物的 stem 一致（`out_filename()` 去扩展名，例如 `TaskFactory_task200000004_px26132_命中日志`）；流程图命中「疑似过时」被 `stale_name()` 改成 `X_疑似过时.png` 时，现场图沿用改名前的 stem（`out_filename()` 的结果）。多张时追加抓图时刻 `_20261109-173719`（`scene_clock`），同秒再冲突加 `-2`；**不带** `_日志包`（本地任务全部来自日志包） |
 | 记录 | `manifest.json` 的 `images.<文件名>`：`issue` 空串、`label` 空、`source: "pack"`、`origin: "case"`，另补 `task_id` / `px` / `entry` 便于核对 |
 | 增量与清理 | 同名且 sha256 相同不重写；本地图 `issue` 为空，`prune_scene` 不会碰它（`--telemetry-bulk` 的清理规则不适用于它们）；`--clean-flow` 仍只配合 `--telemetry-bulk`，本需求不新增清理 |
 | 跳过绘制 | manifest 命中、`run_case` 返回跳过时也导：stem 用任务的 `out_filename()` 稳定得到，不依赖 `run_case` 的返回值 |
@@ -413,7 +413,7 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 
 **多次启动确认（`--all-tasks` 专属，`--telemetry-bulk` 不加）**：先 `scan_tasks()` 按不同的
 `px` 数"启动"。`1 <= 启动数 <= 3` 直接画，打一行 `整批：N 次启动、M 个任务 → M 张图`；
-`启动数 > 3` 先向 stderr 打警告（日志/证据包名、各进程的时间范围、任务数、`task_id` 在各进程内
+`启动数 > 3` 先向 stderr 打警告（日志/证据包名、列出前 5 个进程的时间范围、其余概括为「另 N 次」、任务数、`task_id` 在各进程内
 复用因此 `--pid`/`--task-id` 单选容易指错），然后读一行 stdin，只有 `y`（去空白、忽略大小写）
 才继续；其它输入（含 EOF、空行、`n`）打印"已取消"并以 **exit 2** 返回。取消发生在任何产物
 副作用之前：不联网刷新遥测库、不创建/清空 `--outdir`、不写 `manifest`、不导图；`temp/logs/`
@@ -421,6 +421,8 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 `echo y | python tools/drawing/cli.py cases ...`。阈值是模块级常量
 `BATCH_START_CONFIRM_THRESHOLD = 3`：常规 CI 版本一般只有 2~3 次启动（本机 `debug/maafw.log`
 实测 12 次启动 / 74 个 `(px, task_id)`），更多次通常说明不是常规 CI 包，先防止传参错误。
+`--pid` 会在数启动之前先把任务缩到该进程：`--all-tasks --pid Px…` / `--telemetry-bulk --pid Px…`
+只画该进程的任务，启动数通常降到 1，不再要求确认。
 
 **带 `--task-id` 时文件名只写 `_task<id>`、不写任务名**：一个 issue 里常有多个任务失败（实测
 `PYTHON-1Z` 有 6 个），而那个 task 的入口行不一定在导出的那一段里（实测 200000007 只留下

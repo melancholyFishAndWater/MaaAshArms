@@ -807,18 +807,22 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         if args.all_tasks or args.telemetry_bulk:
             for case in cases:
                 try:
-                    tasks_by_case[id(case)] = scan_tasks(
+                    tasks = scan_tasks(
                         case.log_source(), options.t_from, options.t_to
                     )
+                    if options.px:
+                        tasks = [task for task in tasks if task.px == options.px]
+                    tasks_by_case[id(case)] = tasks
                 except (OSError, TypeError) as exc:
                     scan_errors[id(case)] = exc
 
-    if args.list_cases:
-        for case in cases:
-            print(f"{case.label}\t{case.describe()}")
-        return 0
-
-    if args.all_tasks and not args.telemetry_bulk:
+    # `--telemetry-only` 是只读预览（只打印匹配结果后 return 0），不走整批确认。
+    if (
+        args.all_tasks
+        and not args.telemetry_bulk
+        and not args.telemetry_only
+        and not args.list_cases
+    ):
         groups_by_case = [
             (case.label, start_groups(tasks_by_case[id(case)]))
             for case in cases
@@ -919,6 +923,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 len(local.logs()),
             )
 
+    if args.list_cases:
+        for case in cases:
+            print(f"{case.label}\t{case.describe()}")
+        return 0
+
     # `--clean-flow`：整目录清空后重画（大改版面、想彻底重来一遍时用）。默认增量，不清空；
     # `--telemetry-bulk` 之外（单包 / --all-tasks）两种都不清。
     if args.telemetry_bulk and args.clean_flow:
@@ -1010,13 +1019,22 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                     tasks = scan_tasks(
                         case.log_source(), options.t_from, options.t_to
                     )
+                    if options.px:
+                        tasks = [task for task in tasks if task.px == options.px]
                 except (OSError, TypeError) as exc:
                     failed += 1
                     log.error("错误：%s: 列任务失败：%s", case.label, exc)
                     continue
                 tasks_by_case[id(case)] = tasks
             if not tasks:
-                log.info("提示：%s 里没有可画的任务，跳过", case.label)
+                if options.px:
+                    log.info(
+                        "提示：%s 里没有可画的任务（--pid %s 过滤后为空），跳过",
+                        case.label,
+                        options.px,
+                    )
+                else:
+                    log.info("提示：%s 里没有可画的任务，跳过", case.label)
                 continue
             for task in tasks:
                 jobs.append(
@@ -1462,8 +1480,13 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         if event is None or scene_options.task_id is None:
             continue
         try:
+            # 显式 `--on-error` 优先：与 `run_case` 渲染时传给 `render_flow` 的 override 同一个来源，
+            # 否则流程图上贴了图、输出目录却没有 `images/`。
+            scene_source = (
+                args.on_error if args.on_error is not None else scene_case.on_error()
+            )
             entries = select_scene(
-                scene_entries(scene_case.on_error()),
+                scene_entries(scene_source),
                 event.ts,
                 _failure_node(event),
                 max_gap=MATCH_SECONDS,

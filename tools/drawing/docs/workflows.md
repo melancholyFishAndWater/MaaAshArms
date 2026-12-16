@@ -76,7 +76,7 @@ python tools/drawing/cli.py cases --case D:/Downloads/debug/maafw.log --all-task
 
 `--all-tasks` 会先数日志里的"启动"（`scan_tasks()` 的不同 `px`）：1~3 次直接画并打一行汇总；
 超过 3 次先打警告，要求输入 `y` 才继续（其它输入、EOF、空行都取消并以 exit 2 返回，且取消发生在
-创建输出目录、刷新遥测库之前）。CI 版本一般只有 2~3 次启动；要把整份日志全部任务一次画完，
+创建输出目录、刷新遥测库之前；`--telemetry-bulk` 不弹确认）。CI 版本一般只有 2~3 次启动；要把整份日志全部任务一次画完，
 确认后可用 `echo y | python tools/drawing/cli.py cases ... --all-tasks ...`。详见
 [证据包与产物](packs.md) 的「`--all-tasks`」一节。
 

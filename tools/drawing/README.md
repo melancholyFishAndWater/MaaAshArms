@@ -126,7 +126,7 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 | `--case`（可多个） | 一个 `debug` 目录、一组归档（多卷一起给），或一份日志文件；`--telemetry-bulk` 时可选 |
 | `--vision` / `--on-error` | 同 `flow`，默认取 `<case>/vision`、`<case>/on_error`（单份日志时取日志所在目录） |
 | `--outdir` | 产出目录，默认 `temp/flow` |
-| `--from` / `--to` / `--task-id` / `--pid` | 同 `flow` |
+| `--from` / `--to` / `--task-id` / `--pid` | 同 `flow`；`--all-tasks` / `--telemetry-bulk` 时 `--pid` 只画该进程的任务 |
 | `--cut-on` / `--max-rounds` / `--collapse` | 同 `flow` |
 | `--no-thumbs` / `--no-parents` / `--no-overlay` / `--overlay-min` / `--mermaid` | 同 `flow` |
 | `--version` | 手动给「疑似过时」的基线版本 |
@@ -144,13 +144,14 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 | `--telemetry-bulk` | 批量出图：遍历本地遥测库所有未解决 issue，每个尽量出一张。**默认增量**：分步摘要（输入/参数/解析/注记/疑似过时 + 两段代码摘要）一致就跳过，见 [docs/packs.md](./docs/packs.md#增量绘制与旧产物清理) |
 | `--fetch-evidence` / `--no-fetch-evidence` | 本地缺证据包时是否自动 `evidence` 拉取（默认开，需联网） |
 | `--list-cases` | 只列出发现的证据包 |
-| `--all-tasks` | 按 `(进程, task_id)` 各出一张，文件名带 `_task<id>_px<进程>`；启动数超过 3 次时先警告并要求输入 `y` 确认（`echo y \|` 给交互式脚本用），见 [docs/packs.md](./docs/packs.md) |
+| `--all-tasks` | 按 `(进程, task_id)` 各出一张，文件名带 `_task<id>_px<进程>`；启动数超过 3 次时先警告并要求输入 `y` 确认（`echo y \|` 给交互式脚本用；`--telemetry-bulk` 不弹确认），见 [docs/packs.md](./docs/packs.md) |
 | `--log-level` / `--log-file` | 同 `flow`（默认 `temp/logs/flow_cases_…`） |
 
 产物：`temp/flow/<NAME>.png`（`--mermaid` 另出 `.mmd`），追加进 `temp/flow/manifest.json`；
 现场图另复制一份到 `temp/flow/images/`（`<问题号>_<问题名>[_日志包].png`：遥测证据包优先，
 遥测没图时用 `--case` 日志包里对得上的那张）。`--all-tasks` 画本地任务时，失败任务的现场图也导到
-同一目录，文件名与流程图 stem 一致、不带 `_日志包`；见 [docs/packs.md](./docs/packs.md#现场图images)。
+同一目录，文件名与流程图 stem 一致、不带 `_日志包`（流程图因「疑似过时」改名时，现场图沿用改名前 stem）；
+见 [docs/packs.md](./docs/packs.md#现场图images)。
 同一份输入重跑会跳过（`--force` 强制重画），批量模式还会删掉不属于本次 issue 集合的旧图。
 名字里可能带 `_已修复待发版`（提交已修、还没发版）或 `_疑似过时`（节点定义改过）；已修复待发版时不再叠加疑似过时标记，旧图正常增量重跑即可更新。命名规则、增量判据、批量模式的取舍、证据包布局见 [docs/packs.md](./docs/packs.md)。
 
