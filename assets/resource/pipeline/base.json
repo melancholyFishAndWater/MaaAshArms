@@ -53,6 +53,7 @@
         "recognition": "TemplateMatch",
         "template": "Base/Confirm.png",
         "method": 10001,
+        "threshold": 0.9,
         "roi": [
             320,
             148,
