@@ -49,6 +49,7 @@ for _path in (_HERE, _ROOT):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+from tools._issue_title import parse_task_title
 from tools._logging import configure_tool_logging
 
 log = logging.getLogger("tools.telemetry_index")
@@ -79,6 +80,9 @@ RETRY_DELAY = 0.2
 TIER_RANK = {"high": 0, "mid": 1, "low": 2}
 TIER_LABEL = {"high": "高", "mid": "中", "low": "低"}
 
+# 标题正则的两个历史名字。`IssueCard` 不再用它们解析——四种标题格式统一走
+# `tools._issue_title.parse_task_title`（与画图侧同一份实现）；名字留在原处是因为
+# `tools/sentry/lib/` 之外可能还有引用，删掉会断掉 import。
 # issue title：`Maa task failed: Entrust (EntrustBranchChapter/recognition)`
 TITLE_RE = re.compile(r"^Maa task failed:\s*(.*?)\s*\(([^/]+)/([^/)]+)\)\s*$")
 # 任务级失败没有 `(节点/阶段)` 后缀：`Maa task failed: Replays`——整段就是任务名，
@@ -124,24 +128,24 @@ class IssueCard:
     def label(self) -> str:
         """title 里的任务名（`Maa task failed: Entrust (…)` → `Entrust`）。
 
+        四种标题格式统一走 `tools._issue_title.parse_task_title`：画图侧也用同一个函数取任务名，
+        两边口径不一致时同一个事件会被判成两个 issue。新格式
+        `Maa task failed: Friend at TaskFriend (recognition)` 的任务名也要与节点、阶段分开，
+        旧正则只认 `<节点>/<阶段>`，会把后缀一起当成任务名。
         任务级失败没有 `(节点/阶段)` 后缀（`Maa task failed: Replays`），整段就是任务名：
         画图要靠它找 `TaskReplays` 那个 task，返回空就等于"不知道在画哪个任务"。
         """
-        match = TITLE_RE.match(self.title)
-        if match:
-            return match.group(1).strip()
-        plain = TITLE_PLAIN_RE.match(self.title)
-        return plain.group(1).strip() if plain else ""
+        return parse_task_title(self.title)[0]
 
     @property
     def node_name(self) -> str:
-        match = TITLE_RE.match(self.title)
-        return match.group(2) if match else ""
+        """失败节点名；只有阶段（`Maa task failed: Escort (recognition)`）时为空。"""
+        return parse_task_title(self.title)[1]
 
     @property
     def stage(self) -> str:
-        match = TITLE_RE.match(self.title)
-        return match.group(3) if match else ""
+        """失败阶段（`recognition` / `action` 等）。"""
+        return parse_task_title(self.title)[2]
 
     def to_json(self) -> dict:
         return {

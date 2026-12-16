@@ -35,6 +35,7 @@ from .evidence import (
     _evidence_task_id,
     _fetch_evidence,
     _has_evidence,
+    _in_default_evidence_root,
     _scene_images_missing,
     _terminal_dispatcher,
     _usable_evidence_case,
@@ -195,6 +196,34 @@ def _confirm_batch_starts(
     )
     answer = sys.stdin.readline()
     return answer.strip().lower() == "y"
+
+
+def _mismatch_refetch_allowed(
+    card: Any,
+    case: Case,
+    *,
+    fetch_evidence: bool,
+    telemetry_offline: bool,
+    sentry_down: bool,
+    fetched: set[str],
+) -> tuple[bool, str]:
+    """标题/事件错配的旧包能不能按最新事件重拉；返回 `(允许, 不允许的原因)`。
+
+    只在默认 `temp/evidence` 根下重拉：`evidence` 只往那里写，`--evidence-dir` 给的包重拉
+    也改不到它。离线、`--no-fetch-evidence`、Sentry 不可用或这一轮已经拉过一次时不重拉。
+    """
+    short_id = str(getattr(card, "short_id", "") or "")
+    if short_id in fetched:
+        return False, "这一轮已经拉过一次证据包，不重复拉"
+    if not fetch_evidence:
+        return False, "没开 --fetch-evidence，不重拉"
+    if telemetry_offline:
+        return False, "离线模式不重拉"
+    if sentry_down:
+        return False, "Sentry 不可用，不重拉"
+    if not _in_default_evidence_root(case):
+        return False, f"包不在 {EVIDENCE_ROOT} 下（--evidence-dir 给的），重拉改不到它"
+    return True, ""
 
 
 def _with_telemetry(options: FlowOptions, annotation) -> FlowOptions:
@@ -1252,12 +1281,50 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             # 包内 release 不符就重拉最新事件，重拉不到才退概览卡（见 `_usable_evidence_case`）
             stale_pack = False
             if ev_case is not None and _case_matches_card(ev_case, card) is False:
-                log.warning(
-                    "证据包标题或事件与 %s 不一致，不用于该 issue", card.short_id
+                allowed, reason = _mismatch_refetch_allowed(
+                    card,
+                    ev_case,
+                    fetch_evidence=args.fetch_evidence,
+                    telemetry_offline=args.telemetry_offline,
+                    sentry_down=sentry_down,
+                    fetched=fetched,
                 )
-                scene_invalidated.add(card.short_id)
-                ev_case = None
-                stale_pack = True
+                if allowed:
+                    # 包可能是 issue 早先那次运行的旧事件：`evidence` 的增量判据是 event.id，
+                    # 普通重拉（不带 --force）就会重下日志；重拉后仍不一致才弃用。
+                    _fetch_evidence(
+                        card.short_id,
+                        why="本地证据包与卡片标题/事件不一致，按最新事件重拉",
+                    )
+                    fetched.add(card.short_id)
+                    ev_case = _evidence_case(card.short_id)
+                    if (
+                        ev_case is not None
+                        and _case_matches_card(ev_case, card) is not False
+                    ):
+                        log.info(
+                            "证据包已按最新事件重拉：%s", card.short_id
+                        )
+                    else:
+                        log.warning(
+                            "证据包标题或事件与 %s 不一致，重拉后仍不一致，"
+                            "不用于该 issue",
+                            card.short_id,
+                        )
+                        scene_invalidated.add(card.short_id)
+                        ev_case = None
+                        stale_pack = True
+                else:
+                    log.info(
+                        "证据包标题或事件与 %s 不一致：%s", card.short_id, reason
+                    )
+                    log.warning(
+                        "证据包标题或事件与 %s 不一致，不用于该 issue",
+                        card.short_id,
+                    )
+                    scene_invalidated.add(card.short_id)
+                    ev_case = None
+                    stale_pack = True
             if ev_case is not None and version_filter is not None:
                 ev_case = _usable_evidence_case(
                     card,

@@ -52,6 +52,7 @@ python -m tools.sentry.cli flow --telemetry-bulk --telemetry-version "==v1.0.0-b
 - **写法**：`[运算符]版本`。运算符 `==`（缺省）/ `>=` / `<=` / `>` / `<` / `!=`；版本写
   `v1.0.0-beta.61`、`1.0.0-beta.61`、`v1.0.0`，也接受整串 release
   （`MFA@v2.16.1+MaaAshArms@v1.0.0-beta.61`，取其中的**资源版本**，不是 `MFA@` 那个客户端版本）。
+  CI 构建的 `-ci.N-gHASH` 后缀忽略，按 `beta.N` 比较（如 `v1.0.0-beta.105-ci.17-g2692b65`）。
 - **排序口径**：`alpha < beta < rc < 正式版`，同档位比序号，与 `task-trend` / `speed` 的版本排序同一套
   （`tools/sentry/lib/report_common.py` 的 `release_version_key()`）。所以 `>=v1.0.0-beta.61` 也会命中
   `v1.0.0-rc.1` 与 `v1.0.0`；要排除它们再加一条上界。

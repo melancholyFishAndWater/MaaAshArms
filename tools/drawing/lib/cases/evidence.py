@@ -9,8 +9,8 @@ import logging
 import os
 from datetime import datetime, timedelta
 from typing import Any
-import re
 
+from tools._issue_title import parse_task_title
 from tools.drawing.lib.flow_from_log import (
     MediaResolver,
     _is_zip,
@@ -40,12 +40,14 @@ _EVIDENCE_DIRS: list[str] = [EVIDENCE_ROOT]
 
 
 def _title_task_label(title: str) -> str:
-    """提取标题中的任务 label，不把 node/stage 后缀当成标题身份。"""
+    """提取标题中的任务 label，不把 node/stage 后缀当成标题身份。
+
+    解析统一走 `tools._issue_title.parse_task_title`（与 `IssueCard.label` 同一份实现）；
+    非 Maa 任务标题（`System.Net…` 等）保留"拿原文比较"的旧行为，返回原文 strip。
+    """
     text = str(title or "").strip()
-    match = re.match(r"^Maa\s+task\s+failed\s*:\s*(.+?)\s*(?:\([^)]*\))?$", text, re.I)
-    if match:
-        return match.group(1).strip()
-    return text
+    task, _node, _stage = parse_task_title(text)
+    return task or text
 
 
 def _case_matches_card(case: Case, card: Any) -> bool | None:

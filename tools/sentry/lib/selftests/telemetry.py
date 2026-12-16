@@ -75,6 +75,25 @@ def check_version_filter() -> list[str]:
     )
     _eq(parse_version("MFA@v2.16.1"), None, "只有客户端版本时解析失败")
     _eq(parse_version("beta.61"), None, "缺数字段的预发布不是版本号")
+    # 裸版本号带本地构建后缀（`cases/pack.py` 把 release 取成裸串时会出现
+    # `v1.0.0-beta.105-ci.17-g2692b65`）：取 `-ci.` 前的版本本体，不能整串判失败——
+    # 否则同一个事件的卡片命中 `>=beta.101`、证据包却不命中（ISSUES 2026-12-16 第 4 条）。
+    _eq(
+        parse_version("v1.0.0-beta.105-ci.17-g2692b65"),
+        ((1, 0, 0, 0, 105), "v1.0.0-beta.105"),
+        "带 -ci.N-g<hash> 后缀的 beta 按版本本体解析",
+    )
+    _eq(
+        parse_version("v1.0.0-beta.105"),
+        ((1, 0, 0, 0, 105), "v1.0.0-beta.105"),
+        "无构建后缀的 beta.105 不变",
+    )
+    _eq(parse_version("v1.0.0-junk"), None, "认不出的预发布后缀仍解析失败")
+    _eq(
+        parse_version("v1.0.0+abc"),
+        ((1, 0, 0, 2, 0), "v1.0.0"),
+        "带构建元数据的正式版按 v1.0.0 解析",
+    )
 
     # 2) 条件解析：运算符缺省 ==，`describe()` 归一成 vX.Y.Z[-pre.N]
     _eq(VersionFilter.parse(["v1.0.0-beta.61"]).describe(), "==v1.0.0-beta.61", "缺省运算符")
@@ -97,6 +116,13 @@ def check_version_filter() -> list[str]:
     _eq(VersionFilter.parse(["<=v1.0.0-beta.55"]).matches("v1.0.0-beta.54"), True, "<= 含更早的 beta")
     _eq(at_least.matches(""), False, "没有 release 不算命中")
     _eq(at_least.matches("MFA@v2.16.1"), False, "解析不出资源版本不算命中")
+    _eq(
+        VersionFilter.parse([">=v1.0.0-beta.101"]).matches(
+            "v1.0.0-beta.105-ci.17-g2692b65"
+        ),
+        True,
+        ">=beta.101 命中带构建后缀的 beta.105",
+    )
 
     # 4) 分堆：命中 / release 缺失 / 版本不在范围内，三种处置不同
     cards = [
@@ -584,6 +610,33 @@ def check_telemetry_index() -> list[str]:
     _eq(card.release, "MFA@v2.16.1+MaaAshArms@v1.0.0-beta.55", "release 对象取 version")
     _eq((card.failure_task_id, card.failure_node_id), (200000003, 300000054), "失败字段")
     _eq((card.label, card.node_name, card.stage), ("Entrust", "X", "recognition"), "title 拆开")
+
+    # 1b) 标题解析：与画图侧共用 `tools._issue_title.parse_task_title`，四种格式都要拆对。
+    #     特别是新格式 `Task at Node (stage)`：旧正则只认 `<节点>/<阶段>`，会把整段后缀塞进
+    #     `label`，画图侧按 `Task<label>` 找任务入口就永远找不到（ISSUES 2026-12-16 第 1 条）。
+    for title, expected in (
+        (
+            "Maa task failed: Friend at TaskFriend (recognition)",
+            ("Friend", "TaskFriend", "recognition"),
+        ),
+        (
+            "Maa task failed: Entrust at EntrustBranchChapter (action)",
+            ("Entrust", "EntrustBranchChapter", "action"),
+        ),
+        (
+            "Maa task failed: 消耗合金 at TaskConsumeAlloy (recognition)",
+            ("消耗合金", "TaskConsumeAlloy", "recognition"),
+        ),
+        ("Maa task failed: Escort (recognition)", ("Escort", "", "recognition")),
+        ("Maa task failed: Replays", ("Replays", "", "")),
+        ("System.Net.Http.HttpRequestException: 连接被拒绝", ("", "", "")),
+    ):
+        parsed = ti.IssueCard("PYTHON-T", title=title)
+        _eq(
+            (parsed.label, parsed.node_name, parsed.stage),
+            expected,
+            f"title 拆开：{title}",
+        )
 
     # 3) 分级：高（task+node 全等）> 中（同节点 + 时间近）> 低（只有节点名）
     local = _dt(2026, 11, 3, 8, 52, 54)

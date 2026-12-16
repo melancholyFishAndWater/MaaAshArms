@@ -52,6 +52,22 @@ def check_evidence() -> list[str]:
         200000062,
         "附件名里的 task_id",
     )
+    # MaaFwApp 0.2.3-alpha.112 起前缀是 `maafwapp-`、run 段是带连字符的 UUID；
+    # 旧正则（`^mfa-…([0-9a-f]+)-…`）两处都不符，现场图被静默丢弃（ISSUES 2026-12-16 第 2 条）。
+    _eq(
+        ev.parse_task_id(
+            "maafwapp-task-failure-dff0ef20-874b-4041-acfe-5a7b12671a09-200000003-screenshots.zip"
+        ),
+        200000003,
+        "maafwapp 前缀 + 带连字符 UUID 的附件名里的 task_id",
+    )
+    _eq(
+        ev.parse_task_id(
+            "maafwapp-task-failure-notauuid-200000003-screenshots.zip"
+        ),
+        None,
+        "run 段不是十六进制时不算附件名",
+    )
     _eq(ev.parse_task_id("log_20261014-part01.zip"), None, "非附件名不瞎猜")
 
     # 2b) 附件名 → run_id（现场图按 run 分目录的键），以及"已下过哪些 run / 事件索引"
@@ -61,6 +77,20 @@ def check_evidence() -> list[str]:
         ),
         "3204f818b4e04a3494b29d911ec47724",
         "附件名里的 run_id",
+    )
+    _eq(
+        ev.parse_run_id(
+            "maafwapp-task-failure-dff0ef20-874b-4041-acfe-5a7b12671a09-200000003-screenshots.zip"
+        ),
+        "dff0ef20-874b-4041-acfe-5a7b12671a09",
+        "maafwapp 前缀 + 带连字符 UUID 的 run_id",
+    )
+    _eq(
+        ev.parse_run_id(
+            "maafwapp-task-failure-notauuid-200000003-screenshots.zip"
+        ),
+        None,
+        "脏附件名没有 run_id",
     )
     _eq(ev.parse_run_id("log_20261014-part01.zip"), None, "非附件名没有 run_id")
     _eq(

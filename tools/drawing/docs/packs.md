@@ -303,6 +303,9 @@ python tools/drawing/cli.py cases --case temp/evidence/PYTHON-XX/debug --local-d
 遥测包缺失、标题或 event_id 错配时，批量绘图会先尝试**独立本地事件取证**，不直接退概览卡：
 当前卡片的 event_id 必须存在于本地面板日志，并且其前 10 秒内在本地框架日志找到同任务入口唯一的失败收尾
 （`task end ret=false` 或 `Tasker.Task.Failed`）；随后按 task_id、进程与失败时刻过滤，用本地完整日志及图片绘制。
+默认 `temp/evidence` 下的包、在线且未关 `--fetch-evidence` 时，会先按最新事件重拉一次
+（`evidence` 的增量判据是 `event.id`，普通重拉就会重下日志）；重拉后仍不一致才按下面路径弃用。
+离线、包不在默认根或 Sentry 不可用时不重拉，并在终端说明原因。
 这条路径不使用错配包的 task_id、release 或附件。没有当前事件号、只有同名成功任务或存在多个失败候选时仍拒绝，
 不能把另一趟运行画成当前事件。
 

@@ -2,7 +2,8 @@
 
 条件写法：`[运算符]版本`，运算符缺省是 `==`，也认 `>=` / `<=` / `>` / `<` / `!=`。
 版本写法：`v1.0.0-beta.61` / `1.0.0-beta.61` / `v1.0.0`，也接受整串 release
-（`MFA@v2.16.1+MaaAshArms@v1.0.0-beta.61`）。两边都归一到同一套排序键再比：
+（`MFA@v2.16.1+MaaAshArms@v1.0.0-beta.61`）。CI 构建的 `-ci.N-gHASH` 后缀忽略，按
+`beta.N` 比较（如 `v1.0.0-beta.105-ci.17-g2692b65`）。两边都归一到同一套排序键再比：
 `(major, minor, patch, 预发布档位, 预发布序号)`，档位是 alpha < beta < rc < 正式版。
 这套键沿用 `tools/sentry/lib/report_common.py` 的 `release_version_key()`，不另造一套排序。
 
@@ -39,8 +40,14 @@ _OPS: dict[str, Callable[[VersionKey, VersionKey], bool]] = {
     "<": operator.lt,
 }
 _SPEC_RE = re.compile(r"^(>=|<=|==|!=|>|<)?\s*(\S.*)$")
-# 裸版本号（`v` 可省）。release 串不在这里解析，交给报告侧的 release_pattern
-_BARE_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$", re.IGNORECASE)
+# 裸版本号（`v` 可省）。release 串不在这里解析，交给报告侧的 release_pattern。
+# 预发布号后可跟 CI/构建后缀（`-ci.17-g2692b65`，也接受 `.1` / `+abc` 形态）；正式版可跟
+# `+build` 元数据。未知后缀（如 `-junk`）仍不认，避免把别的发行标记当成本项目版本。
+_BARE_RE = re.compile(
+    r"^v?(\d+)\.(\d+)\.(\d+)"
+    r"(?:-(alpha|beta|rc)\.(\d+)(?:[-+.][0-9A-Za-z.-]+)?|\+[0-9A-Za-z.-]+)?$",
+    re.IGNORECASE,
+)
 _SPEC_HELP = "写成 >=v1.0.0-beta.61 / <=1.0.0 / ==v1.0.0-rc.1（运算符可省，默认 ==）"
 
 

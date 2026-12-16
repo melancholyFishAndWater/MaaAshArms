@@ -170,7 +170,7 @@ def collect(
         if not jobs:
             notes.append(
                 f"没有现场图（最近 {max_events} 个事件里都没有 "
-                "`mfa-task-failure-*.zip` 附件）"
+                "`*-task-failure-*.zip` 附件）"
             )
         elif not wanted:
             notes.append(
