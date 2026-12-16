@@ -28,8 +28,17 @@
     /* -------------------- 通用探测-红叉 -------------------- */
     "FactoryProbeRedCross": {
         "desc": "[end] 有红叉",
-        "recognition": "Custom",
-        "custom_recognition": "FactoryProbeRedCrossReco"
+        "recognition": "TemplateMatch",
+        "template": "Factory/CancelButtonGreen.png",
+        "green_mask": true,
+        "roi": [
+            1125,
+            90,
+            111,
+            370
+        ],
+        "order_by": "Vertical",
+        "index": 0
     },
     /* -------------------- 动作-进入主页 -------------------- */
     "FactoryEnterHome": {
@@ -271,6 +280,7 @@
         ],
         "box_index": 1,
         "action": "Click",
+        "post_wait_freezes": 1000, // XXX 有点到其他数量的风险
         "next": [
             "FactoryClickStart",
             "[JumpBack]BaseBranchError",

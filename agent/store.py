@@ -258,6 +258,28 @@ class Daily(Generic[JSON_VAR]):
             return self.__data.value[self.__now]
         return self.__default
 
+    def is_enable(
+        self,
+        argv: CustomRecognition.AnalyzeArg,
+    ) -> bool:
+        """
+        返回是否启用每日一次
+
+        Args:
+            argv (CustomRecognition.AnalyzeArg): 参数
+
+        Returns:
+            bool: 是否启用
+        """
+        # 提取变量
+        p = (
+            parse_params(argv.custom_recognition_param)
+            if argv.custom_recognition_param
+            else {}
+        )
+        # 是否启用每日一次
+        return bool(p.get("enable", True))
+
     def __set(self, value: JSON_VAR):
         """
         设置今日值
@@ -287,17 +309,8 @@ class Daily(Generic[JSON_VAR]):
             Optional[list[int]]: 今日执行过标志
         """
 
-        # 提取变量
-        p = (
-            parse_params(argv.custom_recognition_param)
-            if argv.custom_recognition_param
-            else {}
-        )
-        # 是否启用每日一次
-        bool_ = bool(p.get("enable", True))
-
         # 判断是否跳过此次任务
-        if bool_ and func(self.value):
+        if self.is_enable(argv) and func(self.value):
             log.info("今日已执行过")
             return DEFAULT_HIT_BOX
         else:
@@ -357,7 +370,10 @@ class FactoryStopDailyReco(CustomRecognition):
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
         r = _factory.reco(context, argv, func=lambda x: x >= 3)
-        factory.daily_built_times = _factory.value
+
+        # 若启用每日一次，则将今日建造次数写入
+        if _factory.is_enable(argv):
+            factory.built_times += _factory.value
         return r
 
 
@@ -366,7 +382,7 @@ class FactoryDailyUpdateAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        return _factory.act(argv, factory.daily_built_times)
+        return _factory.act(argv, factory.built_times)
 
 
 # ----- 训练所 -----

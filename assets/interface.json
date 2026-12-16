@@ -172,13 +172,9 @@
             ],
             "pipeline_override": {
                 "BaseMoveUp": {
-                    "recognition": "Custom",
-                    "custom_recognition": "FactoryBaseMoveReco",
                     "max_hit": 10
                 },
                 "BaseMoveDown": {
-                    "recognition": "Custom",
-                    "custom_recognition": "FactoryBaseMoveReco",
                     "max_hit": 10
                 }
             }
