@@ -409,11 +409,12 @@
         "desc": "[jp] 点击完成按钮",
         "recognition": "OCR",
         "expected": "完成",
+        "only_rec": true,
         "roi": [
-            754,
-            628,
-            222,
-            65
+            640,
+            625,
+            345,
+            70
         ],
         "action": "Click",
         "post_wait_freezes": 1000
