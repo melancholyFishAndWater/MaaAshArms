@@ -197,6 +197,7 @@
         ],
         "action": "Custom",
         "custom_action": "TrainGetRewardSuccessAct",
+        "rate_limit": 2000,
         "next": [
             "BaseClickRewardTap"
         ]
