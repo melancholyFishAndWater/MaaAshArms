@@ -8,7 +8,6 @@
     "TaskStartUp": {
         "desc": "启动游戏任务",
         "next": [
-            "[JumpBack]BaseProbeBlackPage",
             "StartUpStopInGame",
             "BaseClickNoticeDisable",
             "BaseClickNoticeClose",
