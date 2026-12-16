@@ -1599,11 +1599,14 @@ def check_scene_images() -> list[str]:
     # 多张追加抓图时刻、同秒加序号；manifest 记 issue/label 为空并补 task_id/px/entry。
     from tools.drawing.lib.cases.cli import (
         BATCH_START_CONFIRM_THRESHOLD,
+        _mismatch_refetch_allowed,
         batch_confirm_required,
         start_groups,
         task_window,
     )
     from tools.drawing.lib.flowlog.logparse import TaskRef
+    from tools.drawing.lib.cases.pack import Case as _Case
+    from types import SimpleNamespace as _SimpleNamespace
 
     _eq(
         local_scene_filename("TaskFactory_task200000004_px26132_命中日志"),
@@ -1721,10 +1724,67 @@ def check_scene_images() -> list[str]:
         (_datetime(2026, 1, 1, 0, 1), _datetime(2026, 1, 1, 0, 3)),
         "本地任务失败判定窗口到同进程下一个任务开始",
     )
+
+    # 错配重拉的门槛：只有默认 temp/evidence 根 + 在线 + 允许拉取 + 本轮没拉过才重拉；
+    # 其它组合都拒绝并给出原因。`_in_default_evidence_root` 只比较路径前缀，目录不必真实存在。
+    _eq(
+        _mismatch_refetch_allowed(
+            _SimpleNamespace(short_id="PYTHON-T"),
+            _Case(
+                label="T",
+                root=str(root / "temp" / "evidence" / "PYTHON-T" / "debug"),
+            ),
+            fetch_evidence=True,
+            telemetry_offline=False,
+            sentry_down=False,
+            fetched=set(),
+        ),
+        (True, ""),
+        "错配重拉：默认根允许",
+    )
+    allowed, reason = _mismatch_refetch_allowed(
+        _SimpleNamespace(short_id="PYTHON-T"),
+        _Case(
+            label="T",
+            root=str(root / "temp" / "elsewhere" / "PYTHON-T" / "debug"),
+        ),
+        fetch_evidence=True,
+        telemetry_offline=False,
+        sentry_down=False,
+        fetched=set(),
+    )
+    _eq(
+        (allowed, bool(reason), "--evidence-dir" in reason),
+        (False, True, True),
+        "错配重拉：非默认根拒绝并说明改不到它",
+    )
+    for overrides, label in (
+        ({"fetch_evidence": False}, "没开 --fetch-evidence"),
+        ({"telemetry_offline": True}, "离线"),
+        ({"sentry_down": True}, "Sentry 不可用"),
+        ({"fetched": {"PYTHON-T"}}, "本轮已拉过"),
+    ):
+        options = dict(
+            fetch_evidence=True,
+            telemetry_offline=False,
+            sentry_down=False,
+            fetched=set(),
+        )
+        options.update(overrides)
+        allowed, reason = _mismatch_refetch_allowed(
+            _SimpleNamespace(short_id="PYTHON-T"),
+            _Case(
+                label="T",
+                root=str(root / "temp" / "evidence" / "PYTHON-T" / "debug"),
+            ),
+            **options,
+        )
+        _eq((allowed, bool(reason)), (False, True), f"错配重拉：{label} 拒绝并给原因")
+
     _shutil.rmtree(tmp, ignore_errors=True)
 
     return [
         "名字带问题名 / 日志包来源加后缀 / 按失败时刻挑同批图 / 同秒加序号 / "
         "内容没变不重写 / 清理按归属且保住没导出的那几张 / "
-        "本地任务现场图命名与记录 / 多次启动确认阈值 各有断言"
+        "本地任务现场图命名与记录 / 多次启动确认阈值 / 错配重拉的门槛 各有断言"
     ]
