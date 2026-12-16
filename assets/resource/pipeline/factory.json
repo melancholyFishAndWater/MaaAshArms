@@ -12,7 +12,8 @@
             "FactoryBranchHome",
             "FactoryEnterHome",
             "[JumpBack]BaseBranchError",
-            "[JumpBack]BaseReturnHome"
+            "[JumpBack]BaseReturnHome",
+            "FactoryStopLocked"
         ]
     },
     // 终止动作-每日
@@ -24,6 +25,22 @@
             "enable": true
         },
         "action": "StopTask"
+    },
+    /* -------------------- 终止动作-功能锁定 -------------------- */
+    "FactoryStopLocked": {
+        "desc": "功能锁定 任务结束",
+        "recognition": "TemplateMatch",
+        "template": "Factory/Locked.png",
+        "roi": [
+            641,
+            623,
+            93,
+            67
+        ],
+        "action": "StopTask",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "功能锁定 任务结束"
+        }
     },
     /* -------------------- 通用探测-红叉 -------------------- */
     "FactoryProbeRedCross": {

@@ -11,8 +11,25 @@
             "FeiduBranchHome",
             "FeiduEnterHome",
             "[JumpBack]BaseBranchError",
-            "[JumpBack]BaseReturnHome"
+            "[JumpBack]BaseReturnHome",
+            "FeiduStopLocked"
         ]
+    },
+    /* -------------------- 终止动作-功能锁定 -------------------- */
+    "FeiduStopLocked": {
+        "desc": "功能锁定 任务结束",
+        "recognition": "TemplateMatch",
+        "template": "Feidu/Locked.png",
+        "roi": [
+            1129,
+            634,
+            137,
+            65
+        ],
+        "action": "StopTask",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "功能锁定 任务结束"
+        }
     },
     /* -------------------- 通用探测-在废都页面 -------------------- */
     "FeiduProbeHome": {

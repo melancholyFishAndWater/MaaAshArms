@@ -13,8 +13,25 @@
             "[JumpBack]EscortClickCancel",
             "[JumpBack]TrainCloseStatusArrow",
             "[JumpBack]BaseBranchError",
-            "[JumpBack]BaseReturnHome"
+            "[JumpBack]BaseReturnHome",
+            "TrainStopLocked"
         ]
+    },
+    /* -------------------- 终止动作-功能锁定 -------------------- */
+    "EscortStopLocked": {
+        "desc": "功能锁定 任务结束",
+        "recognition": "TemplateMatch",
+        "template": "Escort/Locked.png",
+        "roi": [
+            29,
+            238,
+            60,
+            62
+        ],
+        "action": "StopTask",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "功能锁定 任务结束"
+        }
     },
     /* -------------------- 动作-关闭一览 -------------------- */
     "TrainCloseStatusArrow": {

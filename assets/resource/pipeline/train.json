@@ -14,6 +14,22 @@
             "[JumpBack]BaseReturnHome"
         ]
     },
+    /* -------------------- 终止动作-功能锁定 -------------------- */
+    "TrainStopLocked": {
+        "desc": "功能锁定 任务结束",
+        "recognition": "TemplateMatch",
+        "template": "Train/Locked.png",
+        "roi": [
+            29,
+            159,
+            60,
+            61
+        ],
+        "action": "StopTask",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "功能锁定 任务结束"
+        }
+    },
     /* -------------------- 动作-进入一览 -------------------- */
     "TrainEnterOverview": {
         "desc": "[max] 进入武装押运一览",
@@ -154,7 +170,7 @@
     "TrainBranchRewardablePage": {
         "desc": "奖励详情页分支",
         "recognition": "TemplateMatch",
-        "template": "Train/Locked.png",
+        "template": "Train/TrainLocked.png",
         "roi": [
             886,
             128,
@@ -443,7 +459,7 @@
     "TrainClickGoButtonSuccess": {
         "desc": "[end] 发车成功",
         "recognition": "TemplateMatch",
-        "template": "Train/Locked.png",
+        "template": "Train/TrainLocked.png",
         "roi": [
             886,
             105,

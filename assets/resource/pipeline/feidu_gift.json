@@ -15,7 +15,8 @@
             "GiftEnterFeidu",
             // INFO 错误
             "[JumpBack]BaseBranchError",
-            "[JumpBack]BaseReturnHome"
+            "[JumpBack]BaseReturnHome",
+            "FeiduStopLocked"
         ]
     },
     // 终止动作-每日一次

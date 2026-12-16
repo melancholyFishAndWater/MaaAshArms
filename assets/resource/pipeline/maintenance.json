@@ -11,8 +11,25 @@
             "MaintenanceBranchHome",
             "MaintenanceEnterHome",
             "[JumpBack]BaseBranchError",
-            "[JumpBack]BaseReturnHome"
+            "[JumpBack]BaseReturnHome",
+            "MaintenanceStopLocked"
         ]
+    },
+    /* -------------------- 终止动作-功能锁定 -------------------- */
+    "MaintenanceStopLocked": {
+        "desc": "功能锁定 任务结束",
+        "recognition": "TemplateMatch",
+        "template": "Maintenance/Locked.png",
+        "roi": [
+            788,
+            406,
+            118,
+            52
+        ],
+        "action": "StopTask",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "功能锁定 任务结束"
+        }
     },
     /* -------------------- 通用探测 -------------------- */
     "MaintenanceProbeHome": {

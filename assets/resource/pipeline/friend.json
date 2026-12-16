@@ -10,8 +10,25 @@
         "next": [
             "FriendEnterHome",
             "[JumpBack]BaseBranchError",
-            "[JumpBack]BaseReturnHome"
+            "[JumpBack]BaseReturnHome",
+            "FriendStopLocked"
         ]
+    },
+    /* -------------------- 终止动作-功能锁定 -------------------- */
+    "FriendStopLocked": {
+        "desc": "功能锁定 任务结束",
+        "recognition": "TemplateMatch",
+        "template": "Friend/Locked.png",
+        "roi": [
+            1048,
+            620,
+            61,
+            63
+        ],
+        "action": "StopTask",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "功能锁定 任务结束"
+        }
     },
     /* -------------------- 动作-进入联络人 -------------------- */
     "FriendEnterHome": {
