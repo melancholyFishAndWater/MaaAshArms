@@ -9,7 +9,7 @@
         "desc": "领取废都资源任务",
         "next": [
             "FeiduBranchHome",
-            "FeiduEnterHome",
+            "[JumpBack]FeiduEnterHome",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseReturnHome",
             "FeiduStopLocked"
@@ -67,22 +67,16 @@
             115
         ]
     },
-    /* -------------------- 动作-进入废都 -------------------- */
+    /* -------------------- 通用jp动作-进入废都 -------------------- */
     "FeiduEnterHome": {
-        "desc": "从主页进入废都",
+        "desc": "[jp][max] 从主页进入废都",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "FeiduProbeHomeButtom"
         ],
         "action": "Click",
-        "post_wait_freezes": 2000,
-        "timeout": 60000,
-        "rate_limit": 5000,
-        "next": [
-            "[JumpBack]BaseProbeBlackPage",
-            "FeiduBranchHome",
-            "[JumpBack]BaseBranchError"
-        ]
+        "post_delay": 2500
     },
     /* -------------------- 分支-废都主页 -------------------- */
     "FeiduBranchHome": {
