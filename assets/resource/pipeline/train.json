@@ -11,7 +11,8 @@
             "TrainEnterOverview",
             "TrainEnterHome",
             "[JumpBack]BaseBranchError",
-            "[JumpBack]BaseReturnHome"
+            "[JumpBack]BaseReturnHome",
+            "TrainStopLocked"
         ]
     },
     /* -------------------- 终止动作-功能锁定 -------------------- */

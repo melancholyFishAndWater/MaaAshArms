@@ -14,7 +14,7 @@
             "[JumpBack]TrainCloseStatusArrow",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseReturnHome",
-            "TrainStopLocked"
+            "EscortStopLocked"
         ]
     },
     /* -------------------- 终止动作-功能锁定 -------------------- */
