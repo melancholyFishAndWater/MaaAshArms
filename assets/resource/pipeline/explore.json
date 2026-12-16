@@ -168,7 +168,7 @@
         ],
         "action": "StopTask",
         "focus": {
-            "Node.PipelineNode.Succeeded": "无法进行探索 请确认配置是否正确"
+            "Node.PipelineNode.Succeeded": "无法进行探索"
         }
     },
     /* -------------------- 动作-点击菜单 -------------------- */
