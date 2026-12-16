@@ -11,7 +11,7 @@ import logging
 import os
 import sys
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from tools._logging import configure_tool_logging
@@ -46,6 +46,7 @@ from .output import (
     MANIFEST_NAME,
     clear_artifacts,
     load_manifest,
+    out_filename,
     prune_artifacts,
     save_manifest,
 )
@@ -66,6 +67,7 @@ from .release_mark import set_enabled as set_release_mark_enabled
 from .scene import (
     MATCH_SECONDS,
     export_scene,
+    export_local_scene,
     prune_scene,
     scene_dir,
     scene_entries,
@@ -93,6 +95,108 @@ def _sentry_failure_hint(exc: Exception) -> str:
     return ""
 
 
+# `--all-tasks` 整批前的启动数阈值：常规 CI 版本一般只有 2~3 次启动；更多次通常说明不是
+# 常规 CI 包（本机 `debug/maafw.log` 实测 12 次启动 / 74 个 `(px, task_id)`），而 task_id 在
+# 各进程内从同一个基数重新分配，`--pid` / `--task-id` 单选容易指错运行——整批前先让调用方确认。
+BATCH_START_CONFIRM_THRESHOLD = 3
+
+
+def batch_confirm_required(start_count: int) -> bool:
+    """`--all-tasks` 整批前要不要读 stdin 确认：启动数超过阈值就要（CI 常见 2~3 次）。"""
+    return start_count > BATCH_START_CONFIRM_THRESHOLD
+
+
+def start_groups(
+    tasks: list[Any],
+) -> list[tuple[str, datetime | None, datetime | None, int]]:
+    """任务列表按进程（px）归并成 `(px, 最早开始, 最晚结束, 任务数)`，按开始时间排序。
+
+    "启动"就是 `scan_tasks()` 结果里出现过的不同 `px`。时间只用于警告里的范围展示；
+    没有时间戳的进程照样算一次启动。
+    """
+    groups: dict[str, list[Any]] = {}
+    for task in tasks:
+        groups.setdefault(task.px, []).append(task)
+    rows: list[tuple[str, datetime | None, datetime | None, int]] = []
+    for px, items in groups.items():
+        first = min((t.first_ts for t in items if t.first_ts is not None), default=None)
+        last = max((t.last_ts for t in items if t.last_ts is not None), default=None)
+        rows.append((px, first, last, len(items)))
+    rows.sort(key=lambda row: (row[1] or datetime.min, row[0]))
+    return rows
+
+
+def task_window(task: Any, tasks: list[Any]) -> tuple[datetime | None, datetime | None]:
+    """一个任务自己的日志窗口：首条 node done →「同进程下一个任务开始」或末步 + `MATCH_SECONDS`。
+
+    本地任务的失败事件可能晚于最后一个 node done（超时/任务收尾），所以右端不能直接取
+    `task.last_ts`；但又不能无边延伸到整份日志——单进程日志里没有后续任务时，`parse_log`
+    的判定窗口会落到 `datetime.max`，把别的运行的失败算到它头上（本机 `debug/maafw.log`
+    的 11-26 23:01:25 失败就会被多个单步任务误认）。同进程下一个任务的开始是硬边界，
+    没有下一个任务时只向外留 `MATCH_SECONDS`（15 分钟），与现场图挑选口径一致。
+    """
+    same_px = sorted(
+        (item for item in tasks if item.px == task.px and item.first_ts is not None),
+        key=lambda item: item.first_ts,
+    )
+    later = [
+        item.first_ts
+        for item in same_px
+        if task.first_ts is not None and item.first_ts > task.first_ts
+    ]
+    ends: list[datetime] = []
+    if later:
+        ends.append(min(later))
+    if task.last_ts is not None:
+        ends.append(task.last_ts + timedelta(seconds=MATCH_SECONDS))
+    return task.first_ts, min(ends) if ends else None
+
+
+def _fmt_dt(ts: datetime | None) -> str:
+    return ts.strftime("%Y-%m-%d %H:%M:%S") if ts else "?"
+
+
+def _confirm_batch_starts(
+    groups_by_case: list[
+        tuple[str, list[tuple[str, datetime | None, datetime | None, int]]]
+    ],
+) -> bool:
+    """多次启动警告 + 读一行 stdin：只有 `y`（去空白、忽略大小写）才继续。"""
+    total_starts = sum(len(rows) for _label, rows in groups_by_case)
+    total_tasks = sum(sum(row[3] for row in rows) for _label, rows in groups_by_case)
+    log.warning(
+        "警告：--all-tasks 要整批绘制 %d 次启动、%d 个任务；常规 CI 版本一般只有 2~3 次启动"
+        "（本工具阈值 %d），更多次通常不是常规 CI 包。task_id 在每个进程内从同一个基数"
+        "重新分配，--pid / --task-id 单选容易指错运行。",
+        total_starts,
+        total_tasks,
+        BATCH_START_CONFIRM_THRESHOLD,
+    )
+    for label, rows in groups_by_case:
+        shown = rows[:5]
+        ranges = "；".join(
+            f"{px} {_fmt_dt(first)} ~ {_fmt_dt(last)}（{count} 个任务）"
+            for px, first, last, count in shown
+        )
+        more = f"；…另 {len(rows) - len(shown)} 次" if len(rows) > len(shown) else ""
+        log.warning(
+            "  日志/证据包 %s：%d 次启动、%d 个任务：%s%s",
+            label,
+            len(rows),
+            sum(row[3] for row in rows),
+            ranges,
+            more,
+        )
+    print(
+        "继续整批绘制？输入 y 确认，其它任意输入取消：",
+        file=sys.stderr,
+        end="",
+        flush=True,
+    )
+    answer = sys.stdin.readline()
+    return answer.strip().lower() == "y"
+
+
 def _with_telemetry(options: FlowOptions, annotation) -> FlowOptions:
     """把遥测结论并进 options：产物名用问题号、注记带上、release 当版本基线。"""
     version = options.version or annotation.version or None
@@ -108,8 +212,14 @@ def _with_telemetry(options: FlowOptions, annotation) -> FlowOptions:
     )
 
 
-def _failure_time(case: Case | None, options: FlowOptions | None) -> datetime | None:
-    """这份**画出来的日志**里，失败发生在哪一刻（取最晚的一条失败事件）。
+def _failure_event(
+    case: Case | None,
+    options: FlowOptions | None,
+    *,
+    window_start: datetime | None = None,
+    window_end: datetime | None = None,
+) -> Any | None:
+    """这份**画出来的日志**里最晚的一条失败事件。
 
     现场图必须按"这次画的那次运行"挑，不能按证据包的最新事件挑：实测 `PYTHON-3J` 用
     `--telemetry-issue` 画的是 01:14 那次历史运行，而证据包是 13:51 那次——按包挑会把
@@ -119,11 +229,18 @@ def _failure_time(case: Case | None, options: FlowOptions | None) -> datetime | 
     """
     if case is None or options is None:
         return None
+    # 显式 `--from/--to` 优先，与本地任务自己的窗口取交集；两边都不给才读整份日志。
+    t_from = options.t_from
+    t_to = options.t_to
+    if window_start is not None:
+        t_from = max(t_from, window_start) if t_from else window_start
+    if window_end is not None:
+        t_to = min(t_to, window_end) if t_to else window_end
     try:
         parsed = parse_log(
             case.log_source(),
-            options.t_from,
-            options.t_to,
+            t_from,
+            t_to,
             options.task_id,
             options.keep_internal,
             px=options.px,
@@ -131,11 +248,37 @@ def _failure_time(case: Case | None, options: FlowOptions | None) -> datetime | 
     except (OSError, TypeError, ValueError):
         return None
     fails = [
-        event.ts
+        event
         for event in parsed.events
         if event.kind == "event" and not event.completed
     ]
-    return max(fails) if fails else None
+    return max(fails, key=lambda event: event.ts) if fails else None
+
+
+def _failure_time(case: Case | None, options: FlowOptions | None) -> datetime | None:
+    """失败时刻：`_failure_event` 的 `ts`；日志里没有失败事件时返回 None。"""
+    event = _failure_event(case, options)
+    return event.ts if event is not None else None
+
+
+def _failure_node(event: Any | None) -> str:
+    """失败事件对应的节点名；`Step` 没有单独存 node，按事件类型从 `action` / `name` 取。
+
+    取不到时返回空串（`select_scene` 仍按失败时刻挑图，只是不优先同名节点）。
+    """
+    if event is None:
+        return ""
+    name = str(getattr(event, "name", "") or "")
+    for prefix in ("识别超时 ", "疑似识别超时 ", "节点失败（原因未知） "):
+        if name.startswith(prefix):
+            return name[len(prefix):]
+    if (
+        name in ("invalid node id", "node not completed")
+        or name.startswith("动作失败 ")
+        or name == "动作未派发"
+    ):
+        return str(getattr(event, "action", "") or "")
+    return ""
 
 
 def _scene_anchor(
@@ -636,6 +779,68 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         version_source=VERSION_SOURCE_CLI if args.version else "",
     )
 
+    # 证据包加载与任务扫描提前到遥测初始化之前：`--all-tasks` 的多次启动确认必须在任何副作用
+    # 之前（不联网刷新遥测库、不创建/清空 --outdir、不写 manifest、不导图）；工具日志文件按约定
+    # 已经先建好，不算产物副作用。`--telemetry-bulk` 且没有 `--case` 时以遥测库为驱动，跳过这段。
+    cases: list[Case] = []
+    tasks_by_case: dict[int, list[Any]] = {}
+    scan_errors: dict[int, Exception] = {}
+    if args.case:
+        single = args.case[0] if len(args.case) == 1 else None
+        whole_dir = (
+            single is not None
+            and os.path.isdir(single)
+            and not _pick_log(single)
+        )
+        try:
+            cases = (
+                discover_cases(single)
+                if whole_dir and single is not None
+                else [load_case(args.case, task_id=options.task_id)]
+            )
+        except (FileNotFoundError, ValueError) as exc:
+            log.error("错误：%s", exc)
+            return 1
+        if not cases:
+            log.error("错误：%s 下没找到带日志的证据包。", single)
+            return 1
+        if args.all_tasks or args.telemetry_bulk:
+            for case in cases:
+                try:
+                    tasks_by_case[id(case)] = scan_tasks(
+                        case.log_source(), options.t_from, options.t_to
+                    )
+                except (OSError, TypeError) as exc:
+                    scan_errors[id(case)] = exc
+
+    if args.list_cases:
+        for case in cases:
+            print(f"{case.label}\t{case.describe()}")
+        return 0
+
+    if args.all_tasks and not args.telemetry_bulk:
+        groups_by_case = [
+            (case.label, start_groups(tasks_by_case[id(case)]))
+            for case in cases
+            if id(case) in tasks_by_case
+        ]
+        start_count = sum(len(rows) for _label, rows in groups_by_case)
+        task_count = sum(
+            sum(row[3] for row in rows) for _label, rows in groups_by_case
+        )
+        if batch_confirm_required(start_count):
+            if not _confirm_batch_starts(groups_by_case):
+                # 取消必须发生在任何产物副作用之前；这里也还没创建 --outdir。
+                print("已取消：输入的不是 y（本次未画图、未创建输出目录）。", file=sys.stderr)
+                return 2
+        elif start_count:
+            log.info(
+                "整批：%d 次启动、%d 个任务 → %d 张图",
+                start_count,
+                task_count,
+                task_count,
+            )
+
     # 遥测（默认开）：先刷新一次本地库，之后每个包都只在本地查。
     # 刷新失败直接停止；只有显式 offline 才读取旧库。
     telemetry = _telemetry_module()
@@ -714,33 +919,6 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 len(local.logs()),
             )
 
-    single = args.case[0] if args.case else None
-    whole_dir = (
-        bool(single)
-        and len(args.case) == 1
-        and os.path.isdir(single)
-        and not _pick_log(single)
-    )
-    cases: list[Case] = []
-    if args.case:
-        try:
-            cases = (
-                discover_cases(single)
-                if whole_dir and single is not None
-                else [load_case(args.case, task_id=options.task_id)]
-            )
-        except (FileNotFoundError, ValueError) as exc:
-            log.error("错误：%s", exc)
-            return 1
-        if not cases:
-            log.error("错误：%s 下没找到带日志的证据包。", single)
-            return 1
-
-    if args.list_cases:
-        for case in cases:
-            print(f"{case.label}\t{case.describe()}")
-        return 0
-
     # `--clean-flow`：整目录清空后重画（大改版面、想彻底重来一遍时用）。默认增量，不清空；
     # `--telemetry-bulk` 之外（单包 / --all-tasks）两种都不清。
     if args.telemetry_bulk and args.clean_flow:
@@ -812,26 +990,49 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     failed_issues: set[str] = set()
     # 本轮已经拉过证据包的 issue：缺日志、缺现场图各可能触发一次拉取，同一轮不重复拉
     fetched: set[str] = set()
-    jobs: list[tuple[Case, FlowOptions]] = []
+    # 本地任务（没有遥测身份）的失败现场图来源：画成之后的 `Case` / `FlowOptions` / 任务入口名。
+    # 只有 `--all-tasks` 的非批量模式收集；统一在整轮画完后导图。
+    local_scene_sources: list[
+        tuple[Case, FlowOptions, str, tuple[datetime | None, datetime | None]]
+    ] = []
+    jobs: list[
+        tuple[Case, FlowOptions, str, tuple[datetime | None, datetime | None]]
+    ] = []
     for case in cases:
         if args.all_tasks or args.telemetry_bulk:
-            try:
-                tasks = scan_tasks(case.log_source(), options.t_from, options.t_to)
-            except (OSError, TypeError) as exc:
+            if id(case) in scan_errors:
                 failed += 1
-                log.error("错误：%s: 列任务失败：%s", case.label, exc)
+                log.error("错误：%s: 列任务失败：%s", case.label, scan_errors[id(case)])
                 continue
+            tasks = tasks_by_case.get(id(case))
+            if tasks is None:
+                try:
+                    tasks = scan_tasks(
+                        case.log_source(), options.t_from, options.t_to
+                    )
+                except (OSError, TypeError) as exc:
+                    failed += 1
+                    log.error("错误：%s: 列任务失败：%s", case.label, exc)
+                    continue
+                tasks_by_case[id(case)] = tasks
             if not tasks:
                 log.info("提示：%s 里没有可画的任务，跳过", case.label)
                 continue
             for task in tasks:
-                jobs.append((case, replace(options, task_id=task.task_id, px=task.px)))
+                jobs.append(
+                    (
+                        case,
+                        replace(options, task_id=task.task_id, px=task.px),
+                        task.entry,
+                        task_window(task, tasks),
+                    )
+                )
         else:
-            jobs.append((case, options))
+            jobs.append((case, options, "", (None, None)))
 
     telemetry_shown = 0
     version_skipped = 0
-    for case, case_options in jobs:
+    for case, case_options, task_entry, task_scope in jobs:
         annotation = None
         if args.telemetry:
             annotation = telemetry.annotate(
@@ -962,6 +1163,12 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 annotation.card,
                 rendered_case,
                 rendered_options,
+            )
+        elif args.all_tasks and not args.telemetry_bulk:
+            # 没有遥测身份的本地任务：只有失败任务才导现场图（判据在 `_failure_event`），
+            # 用**实际画成的那份** case 的 `on_error/`（本地 release 认出来时就是辅助 case）。
+            local_scene_sources.append(
+                (rendered_case, rendered_options, task_entry, task_scope)
             )
         if result is not None and annotation is not None and annotation.chosen:
             # 这个任务对应的问题号已经被日志包出成完整流程了，概览卡就跳过它
@@ -1240,8 +1447,65 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             continue
         scene_kept.update(names)
         scene_total += len(names)
-    if scene_total:
-        log.info("现场图：%d 张 → %s", scene_total, scene_dir(args.outdir))
+
+    # 本地任务（没有遥测身份）的失败现场图：只给真有失败事件的任务导，文件名与该任务的流程图
+    # 产物 stem 一致（`out_filename()`，不依赖 `run_case` 的返回值；manifest 命中跳过时也导）。
+    # 有 issue 身份的任务已经走上面的 `_scene_for`，不再重复导。
+    local_scene_total = 0
+    for scene_case, scene_options, scene_entry, task_scope in local_scene_sources:
+        event = _failure_event(
+            scene_case,
+            scene_options,
+            window_start=task_scope[0],
+            window_end=task_scope[1],
+        )
+        if event is None or scene_options.task_id is None:
+            continue
+        try:
+            entries = select_scene(
+                scene_entries(scene_case.on_error()),
+                event.ts,
+                _failure_node(event),
+                max_gap=MATCH_SECONDS,
+            )
+        except (OSError, ValueError) as exc:
+            log.warning(
+                "提示：本地任务 %s/%s 的现场图导出失败（%s），这张不导",
+                scene_options.px,
+                scene_options.task_id,
+                exc,
+            )
+            continue
+        if not entries:
+            continue
+        stem = os.path.splitext(
+            out_filename(scene_case, scene_options, args.outdir, manifest)
+        )[0]
+        try:
+            names = export_local_scene(
+                args.outdir,
+                manifest,
+                stem=stem,
+                entries=entries,
+                task_id=scene_options.task_id,
+                px=scene_options.px or "",
+                entry=scene_entry,
+            )
+        except (OSError, ValueError) as exc:
+            log.warning(
+                "提示：本地任务 %s/%s 的现场图导出失败（%s），这张不导",
+                scene_options.px,
+                scene_options.task_id,
+                exc,
+            )
+            continue
+        local_scene_total += len(names)
+
+    if scene_total or local_scene_total:
+        detail = f"现场图：{scene_total + local_scene_total} 张"
+        if local_scene_total:
+            detail += f"（本地任务 {local_scene_total} 张）"
+        log.info("%s → %s", detail, scene_dir(args.outdir))
 
     pruned = 0
     pruned_scene = 0
@@ -1308,8 +1572,8 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         parts.append(f"清理 {pruned} 个旧产物")
     if pruned_scene:
         parts.append(f"清理 {pruned_scene} 张旧现场图")
-    if scene_total:
-        parts.append(f"现场图 {scene_total} 张")
+    if scene_total or local_scene_total:
+        parts.append(f"现场图 {scene_total + local_scene_total} 张")
     print(
         f"\n完成：{('，'.join(parts))}{tail}；"
         f"manifest → {os.path.join(args.outdir, MANIFEST_NAME)}"

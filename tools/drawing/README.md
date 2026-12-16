@@ -114,6 +114,9 @@ python tools/drawing/cli.py cases --telemetry-bulk --no-prune
 python tools/drawing/cli.py cases --telemetry-bulk \
     --telemetry-version ">=v1.0.0-beta.55" --telemetry-version "<=v1.0.0-beta.60"
 python tools/drawing/cli.py cases --telemetry-bulk --telemetry-version "==v1.0.0-beta.52"
+
+# 整份日志的全部任务各出一张；启动数 > 3 时先警告并要求输入 y 确认
+python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 ```
 
 ### cases 参数
@@ -141,12 +144,13 @@ python tools/drawing/cli.py cases --telemetry-bulk --telemetry-version "==v1.0.0
 | `--telemetry-bulk` | 批量出图：遍历本地遥测库所有未解决 issue，每个尽量出一张。**默认增量**：分步摘要（输入/参数/解析/注记/疑似过时 + 两段代码摘要）一致就跳过，见 [docs/packs.md](./docs/packs.md#增量绘制与旧产物清理) |
 | `--fetch-evidence` / `--no-fetch-evidence` | 本地缺证据包时是否自动 `evidence` 拉取（默认开，需联网） |
 | `--list-cases` | 只列出发现的证据包 |
-| `--all-tasks` | 按 `(进程, task_id)` 各出一张，文件名带 `_task<id>_px<进程>` |
+| `--all-tasks` | 按 `(进程, task_id)` 各出一张，文件名带 `_task<id>_px<进程>`；启动数超过 3 次时先警告并要求输入 `y` 确认（`echo y \|` 给交互式脚本用），见 [docs/packs.md](./docs/packs.md) |
 | `--log-level` / `--log-file` | 同 `flow`（默认 `temp/logs/flow_cases_…`） |
 
 产物：`temp/flow/<NAME>.png`（`--mermaid` 另出 `.mmd`），追加进 `temp/flow/manifest.json`；
 现场图另复制一份到 `temp/flow/images/`（`<问题号>_<问题名>[_日志包].png`：遥测证据包优先，
-遥测没图时用 `--case` 日志包里对得上的那张），见 [docs/packs.md](./docs/packs.md#现场图images)。
+遥测没图时用 `--case` 日志包里对得上的那张）。`--all-tasks` 画本地任务时，失败任务的现场图也导到
+同一目录，文件名与流程图 stem 一致、不带 `_日志包`；见 [docs/packs.md](./docs/packs.md#现场图images)。
 同一份输入重跑会跳过（`--force` 强制重画），批量模式还会删掉不属于本次 issue 集合的旧图。
 名字里可能带 `_已修复待发版`（提交已修、还没发版）或 `_疑似过时`（节点定义改过）；已修复待发版时不再叠加疑似过时标记，旧图正常增量重跑即可更新。命名规则、增量判据、批量模式的取舍、证据包布局见 [docs/packs.md](./docs/packs.md)。
 

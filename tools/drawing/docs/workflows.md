@@ -74,6 +74,12 @@ python tools/drawing/cli.py cases --case D:/Downloads/debug/maafw.log --task-id 
 python tools/drawing/cli.py cases --case D:/Downloads/debug/maafw.log --all-tasks --no-telemetry --outdir temp/flow-local-review
 ```
 
+`--all-tasks` 会先数日志里的"启动"（`scan_tasks()` 的不同 `px`）：1~3 次直接画并打一行汇总；
+超过 3 次先打警告，要求输入 `y` 才继续（其它输入、EOF、空行都取消并以 exit 2 返回，且取消发生在
+创建输出目录、刷新遥测库之前）。CI 版本一般只有 2~3 次启动；要把整份日志全部任务一次画完，
+确认后可用 `echo y | python tools/drawing/cli.py cases ... --all-tasks ...`。详见
+[证据包与产物](packs.md) 的「`--all-tasks`」一节。
+
 `--all-tasks` 按现有任务扫描能力列任务，不承诺发现没有节点记录的投递失败。仍须用面板任务清单补核。
 单个目录含多份轮转日志时，不要假设 `--case <目录>` 会自动把所有轮转日志分别画出；先列文件并逐份指定。
 
@@ -199,6 +205,8 @@ python -m tools.sentry.cli issue-resolve --status
 - `flow`：`--list`、`--list-tasks`、`--telemetry-only` 三种输出模式互斥；关闭疑似过时检查不能同时指定其版本。
 - `flow` / `cases`：关闭重复轮合并与显式配置 `--overlay-min` 互斥。
 - `cases`：`--clean-flow` 必须配合 `--telemetry-bulk`；保留、清空与过滤/预览的限制见工作流 C。
+- `cases --all-tasks`：启动数超过 3 次不是参数冲突，而是在任何副作用之前的交互确认；
+  非交互输入 EOF 视为不确认（exit 2）。
 - `evidence`：`--no-images` 与 `--no-log`、`--list` 与 `--force` 互斥；不取日志时不能显式给日志条数、排序或保留重复行参数。
 
 依赖型规则只检查显式传入的参数（支持 `--key=value`），不因程序默认值报冲突。

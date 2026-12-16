@@ -1420,6 +1420,8 @@ def check_scene_images() -> list[str]:
         sys.path.insert(0, str(root))
     from tools.drawing.lib.cases.scene import (
         export_scene,
+        export_local_scene,
+        local_scene_filename,
         prune_scene,
         scene_dir,
         scene_entries,
@@ -1592,9 +1594,137 @@ def check_scene_images() -> list[str]:
         "图删干净",
     )
     _eq(manifest["images"], {}, "记录一起清掉")
+
+    # 本地任务失败现场图：名字跟流程图产物的 stem 一致（不拼问题号、不带 _日志包），
+    # 多张追加抓图时刻、同秒加序号；manifest 记 issue/label 为空并补 task_id/px/entry。
+    from tools.drawing.lib.cases.cli import (
+        BATCH_START_CONFIRM_THRESHOLD,
+        batch_confirm_required,
+        start_groups,
+        task_window,
+    )
+    from tools.drawing.lib.flowlog.logparse import TaskRef
+
+    _eq(
+        local_scene_filename("TaskFactory_task200000004_px26132_命中日志"),
+        "TaskFactory_task200000004_px26132_命中日志.png",
+        "本地现场图名跟流程图 stem",
+    )
+    _eq(
+        local_scene_filename(
+            "TaskFactory_task200000004_px26132_命中日志", "20261109-173719"
+        ),
+        "TaskFactory_task200000004_px26132_命中日志_20261109-173719.png",
+        "本地多张时追加抓图时刻",
+    )
+    local_root = tmp / "local"
+    local_manifest: dict = {}
+    local_written = export_local_scene(
+        str(local_root),
+        local_manifest,
+        stem="TaskFactory_task200000004_px26132_命中日志",
+        entries=picked,
+        task_id=200000004,
+        px="Px26132",
+        entry="TaskFactory",
+    )
+    _eq(
+        local_written,
+        [
+            "TaskFactory_task200000004_px26132_命中日志_20261109-100005.png",
+            "TaskFactory_task200000004_px26132_命中日志_20261109-100005-2.png",
+        ],
+        "本地同秒两张按序号区分",
+    )
+    local_record = local_manifest["images"][local_written[0]]
+    _eq(
+        (
+            local_record["issue"],
+            local_record["label"],
+            local_record["source"],
+            local_record["origin"],
+            local_record["task_id"],
+            local_record["px"],
+            local_record["entry"],
+        ),
+        ("", "", "pack", "case", 200000004, "Px26132", "TaskFactory"),
+        "本地现场图记录带 task_id/px/entry，issue/label 为空",
+    )
+    local_first = _os.path.join(scene_dir(str(local_root)), local_written[0])
+    local_before = _os.path.getmtime(local_first)
+    _time.sleep(0.01)
+    local_again = export_local_scene(
+        str(local_root),
+        local_manifest,
+        stem="TaskFactory_task200000004_px26132_命中日志",
+        entries=picked,
+        task_id=200000004,
+        px="Px26132",
+        entry="TaskFactory",
+    )
+    _eq(local_again, local_written, "本地图重导得到同一组名字")
+    _eq(
+        _os.path.getmtime(local_first) == local_before,
+        True,
+        "本地图内容一样就不重写（mtime 不动）",
+    )
+
+    _eq(BATCH_START_CONFIRM_THRESHOLD, 3, "常规 CI 启动数阈值是 3")
+    _eq(batch_confirm_required(3), False, "3 次启动不打断")
+    _eq(batch_confirm_required(4), True, "超过 3 次启动要求确认")
+    groups = start_groups(
+        [
+            TaskRef(
+                "Px2",
+                2,
+                first_ts=_datetime(2026, 1, 1, 0, 10),
+                last_ts=_datetime(2026, 1, 1, 0, 20),
+            ),
+            TaskRef(
+                "Px1",
+                1,
+                first_ts=_datetime(2026, 1, 1, 0, 1),
+                last_ts=_datetime(2026, 1, 1, 0, 2),
+            ),
+            TaskRef(
+                "Px1",
+                3,
+                first_ts=_datetime(2026, 1, 1, 0, 3),
+                last_ts=_datetime(2026, 1, 1, 0, 4),
+            ),
+        ]
+    )
+    _eq(
+        groups,
+        [
+            ("Px1", _datetime(2026, 1, 1, 0, 1), _datetime(2026, 1, 1, 0, 4), 2),
+            ("Px2", _datetime(2026, 1, 1, 0, 10), _datetime(2026, 1, 1, 0, 20), 1),
+        ],
+        "按 px 归并启动数并算时间范围",
+    )
+    window_tasks = [
+        TaskRef(
+            "Px1",
+            1,
+            first_ts=_datetime(2026, 1, 1, 0, 1),
+            last_ts=_datetime(2026, 1, 1, 0, 2),
+        ),
+        TaskRef(
+            "Px1",
+            2,
+            first_ts=_datetime(2026, 1, 1, 0, 3),
+            last_ts=_datetime(2026, 1, 1, 0, 4),
+        ),
+    ]
+    _eq(
+        task_window(window_tasks[0], window_tasks),
+        (_datetime(2026, 1, 1, 0, 1), _datetime(2026, 1, 1, 0, 3)),
+        "本地任务失败判定窗口到同进程下一个任务开始",
+    )
     _shutil.rmtree(tmp, ignore_errors=True)
 
     return [
         "名字带问题名 / 日志包来源加后缀 / 按失败时刻挑同批图 / 同秒加序号 / "
-        "内容没变不重写 / 清理按归属且保住没导出的那几张 各有断言"
+        "内容没变不重写 / 清理按归属且保住没导出的那几张 / "
+        "本地任务现场图命名与记录 / 多次启动确认阈值 各有断言"
     ]

@@ -15,6 +15,11 @@
 增量与清理：文件名相同且 sha256 相同就不重写（mtime 不动）；`prune_scene()` 只删
 `manifest["images"]` 里记着的、且不属于本次 issue 集合（或已被本次取代）的那几张，
 磁盘上无记录的文件一律不碰。
+
+本地任务失败现场图（`export_local_scene`）走另一套名字：只由调用方给的 `<stem>` 决定
+（`local_scene_filename`），多张时追加抓图时刻，不拼问题号/问题名、不带 `_日志包`；
+manifest 里 `issue` / `label` 留空、`source="pack"`、`origin="case"`，并补
+`task_id` / `px` / `entry`。
 """
 
 from __future__ import annotations
@@ -143,6 +148,11 @@ def scene_filename(
     return "_".join(part for part in parts if part) + ".png"
 
 
+def local_scene_filename(stem: str, clock: str = "") -> str:
+    """本地任务失败现场图：`<stem>.png` / `<stem>_<clock>.png`（不拼问题名、不带 `_日志包`）。"""
+    return f"{stem}_{clock}.png" if clock else f"{stem}.png"
+
+
 def _bytes(entry: MediaEntry) -> bytes:
     """条目正文：目录来源读文件，zip 来源解压那一条。"""
     data = entry.data
@@ -236,6 +246,78 @@ def export_scene(
             "size": len(blob),
             "from": entry.member,
             "copied_at": datetime.now().isoformat(timespec="seconds"),
+        }
+    return written
+
+
+def export_local_scene(
+    outdir: str,
+    manifest: dict,
+    *,
+    stem: str,
+    entries: list[tuple[MediaEntry, bool]] | list[MediaEntry],
+    task_id: int,
+    px: str,
+    entry: str,
+) -> list[str]:
+    """把本地任务失败现场图复制进 `<outdir>/images/`，返回文件名。
+
+    名字只由 `stem` 决定（`local_scene_filename`）：多张时每张追加 `scene_clock(entry)`
+    的抓图时刻，同一秒再冲突时依次加 `-2` / `-3`。`entries` 收两种形状：`MediaEntry`
+    或 `(MediaEntry, bool)`（后者与 `export_scene` 的输入形状一致；本地图一律按日志包记，
+    布尔值不参与命名与来源判定）。
+
+    内容相同的同名文件不重写；manifest 记录的 `issue` / `label` 留空、`source="pack"`、
+    `origin="case"`，并补 `task_id` / `px` / `entry`，用于认出这是哪个本地任务导出的图。
+    """
+    if not stem or not entries:
+        return []
+    records = manifest.setdefault("images", {})
+    if not isinstance(records, dict):  # 坏 manifest 防御
+        records = {}
+        manifest["images"] = records
+    target = scene_dir(outdir)
+    os.makedirs(target, exist_ok=True)
+    multi = len(entries) > 1
+    used: set[str] = set()
+    written: list[str] = []
+    for item in entries:
+        media = item[0] if isinstance(item, tuple) else item
+        blob = _bytes(media)
+        digest = hashlib.sha256(blob).hexdigest()
+        clock = scene_clock(media) if multi else ""
+        base = local_scene_filename(stem, clock)
+        root, ext = os.path.splitext(base)
+        name = base
+        for index in range(2, 100):
+            record = records.get(name)
+            if name not in used and (
+                record is None or str(record.get("issue") or "") == ""
+            ):
+                break
+            name = f"{root}-{index}{ext}"
+        else:
+            name = f"{root}-{digest[:8]}{ext}"
+        path = os.path.join(target, name)
+        if not (os.path.isfile(path) and _sha256_file(path) == digest):
+            temp = path + ".part"
+            with open(temp, "wb") as handle:
+                handle.write(blob)
+            os.replace(temp, path)
+        used.add(name)
+        written.append(name)
+        records[name] = {
+            "issue": "",
+            "label": "",
+            "source": "pack",
+            "origin": "case",
+            "sha256": digest,
+            "size": len(blob),
+            "from": media.member,
+            "copied_at": datetime.now().isoformat(timespec="seconds"),
+            "task_id": task_id,
+            "px": px,
+            "entry": entry,
         }
     return written
 
