@@ -13,7 +13,6 @@
             "BaseClickNoticeClose",
             "BaseClickActivityClose",
             "StartUpEnterLogin",
-            "StartUpEnterSignIn",
             "[JumpBack]BaseBranchError",
             "StartUpEnterIcon",
             "StartUpEnterPackageBlibili"
@@ -53,7 +52,6 @@
             "[JumpBack]StartUpClickDisclaimer",
             "StartUpBranchLoading",
             "[JumpBack]BaseClickErrorConfirm",
-            "StartUpEnterSignIn",
             "StartUpEnterLogin",
             "StartUpEnterIcon" // 可能点击时间过长 变成长按图标
         ],
@@ -80,7 +78,6 @@
             "[JumpBack]StartUpClickDisclaimer",
             "StartUpBranchLoading",
             "[JumpBack]BaseClickErrorConfirm",
-            "StartUpEnterSignIn",
             "StartUpEnterLogin"
         ],
         "focus": {
@@ -128,7 +125,6 @@
         "next": [
             "StartUpBranchLoading",
             "StartUpEnterLogin",
-            "StartUpEnterSignIn",
             "BaseStopServerMaintenance",
             "[JumpBack]StartUpClickUpdate",
             "[JumpBack]BaseClickErrorConfirm"
@@ -161,55 +157,23 @@
         ]
     },
     /* -------------------- 动作-登录 -------------------- */
-    // 蓝色的登录按钮
-    "StartUpEnterLogin": {
-        "desc": "[max] 点击登录按钮",
-        "max_hit": 10,
-        "recognition": "OCR",
-        "expected": "登录",
-        "roi": [
-            512,
-            382,
-            250,
-            46
-        ],
-        "action": "Click",
-        "post_wait_freezes": 6000,
-        "timeout": 60000,
-        "next": [
-            "BaseProbeHome",
-            "[JumpBack]BaseClickRewardTap",
-            "[JumpBack]BaseClickNoticeDisable",
-            "[JumpBack]BaseClickBackButton",
-            "StartUpEnterLogin"
-        ]
-    },
     // 点击进入游戏
-    "StartUpEnterSignIn": {
+    "StartUpEnterLogin": {
         "desc": "[max] 点击进入游戏",
         "max_hit": 10,
-        "recognition": "TemplateMatch",
-        "template": "StartUp/ClickLogin.png",
-        "roi": [
-            318,
-            198,
-            626,
-            249
-        ],
-        "target": [
-            630,
-            540
-        ],
+        "recognition": "Custom",
+        "custom_recognition": "StartUpEnterLoginReco",
         "action": "Click",
-        "post_wait_freezes": 6000,
-        "timeout": 60000,
+        "timeout": 30000,
+        "post_delay": 3000,
+        "rate_limit": 3000,
         "next": [
             "BaseProbeHome",
             "BaseClickNoticeDisable",
             "BaseClickNoticeClose",
             "BaseClickActivityClose",
             "[JumpBack]BaseClickErrorConfirm",
-            "StartUpEnterSignIn"
+            "StartUpEnterLogin"
         ]
     }
 }

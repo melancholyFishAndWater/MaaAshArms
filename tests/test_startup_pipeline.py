@@ -10,7 +10,7 @@ from tools.validation.lib.refs.jsonc import load_jsonc
 
 ROOT = Path(__file__).resolve().parents[1]
 LAUNCHES = ("StartUpEnterIcon", "StartUpEnterPackageBlibili")
-LOGINS = ("StartUpEnterLogin", "StartUpEnterSignIn")
+LOGINS = ("StartUpEnterLogin", "StartUpEnterLogin")
 
 
 def _targets(node):
@@ -75,7 +75,9 @@ def _assert_update_notice_contract(pipeline):
     assert _reachable(pipeline, "BaseClickNoticeDisable", "BaseClickNoticeClose")
     assert _reachable(pipeline, "BaseClickNoticeClose", "BaseClickActivityClose")
     for name in (
-        "BaseClickNoticeDisable", "BaseClickNoticeClose", "BaseClickActivityClose"
+        "BaseClickNoticeDisable",
+        "BaseClickNoticeClose",
+        "BaseClickActivityClose",
     ):
         assert pipeline[name]["action"] == "Click"
 

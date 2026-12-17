@@ -226,12 +226,12 @@
             ],
             // PERF 简化
             "pipeline_override": {
-                "StartUpEnterSignIn": {
+                "StartUpEnterLogin": {
                     "next": [
                         "ReplaysStopConnect",
                         "[JumpBack]BaseClickRewardTap",
                         "[JumpBack]BaseClickNoticeDisable",
-                        "StartUpEnterSignIn"
+                        "StartUpEnterLogin"
                     ]
                 }
             }

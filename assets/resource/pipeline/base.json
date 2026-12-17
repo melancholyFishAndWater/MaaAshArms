@@ -112,19 +112,18 @@
             90
         ]
     },
-    /* -------------------- 分支 -------------------- */
-    // INFO 错误弹窗
+    /* -------------------- jp分支-错误弹窗 -------------------- */
     "BaseBranchError": {
         "desc": "[jp] 捕获错误并尝试回正",
         "recognition": "Or",
         "any_of": [
             "BaseClickErrorConfirm",
             "BaseClickRewardTap",
-            "StartUpEnterSignIn",
+            "StartUpEnterLogin",
             "BaseStopServerMaintenance"
         ],
         "action": "Custom",
-        "custom_action": "BaseBranchErrorAct"
+        "custom_action": "BaseBranchErrorAct" // 执行命中的节点的 action
     },
     // 点击确认弹窗
     "BaseClickErrorConfirm": {
@@ -429,11 +428,13 @@
         ],
         "inverse": true,
         "timeout": 30000,
+        "rate_limit": 3000,
         "next": [
             "BaseProbeHome",
             "[JumpBack]BaseClickHomeButton",
             "[JumpBack]BaseClickBackButton",
-            "[JumpBack]BaseClickNoticeDisable" // 防止没点今日不提示
+            "[JumpBack]BaseClickNoticeDisable", // 防止没点今日不提示
+            "[JumpBack]BaseBranchError"
         ],
         "focus": {
             "Node.PipelineNode.Failed": {
