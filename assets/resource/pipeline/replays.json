@@ -80,14 +80,31 @@
             "[JumpBack]ReplayBranchReplenish",
             "BattleStopReplayLocked",
             "ReplaysStopReplayOff",
+            "ReplaysStopOnce",
             "ReplaysEnterBattle",
             "[JumpBack]BaseBranchError",
             "BattleStopNoReplayAuto"
         ]
     },
+    /* -------------------- 终止动作-单次代理 -------------------- */
+    "ReplaysStopOnce": {
+        "desc": "[end] 单次代理 任务结束",
+        "recognition": "TemplateMatch",
+        "template": "Battle/Once.png",
+        "roi": [
+            1058,
+            532,
+            73,
+            47
+        ],
+        "action": "StopTask",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "单次代理指挥 请增加游戏中代理次数"
+        }
+    },
     /* -------------------- 终止动作-需要建造 -------------------- */
     "ReplaysStopBuild": {
-        "desc": "需要建造 任务结束",
+        "desc": "[end] 需要建造 任务结束",
         "recognition": "OCR",
         "expected": "建造",
         "roi": [
@@ -103,7 +120,7 @@
     },
     /* -------------------- 终止动作-未开启代理作战 -------------------- */
     "ReplaysStopReplayOff": {
-        "desc": "未开启代理作战",
+        "desc": "[end] 未开启代理作战",
         "recognition": "TemplateMatch",
         "template": "Battle/ReplayBattleDart.png",
         "action": "StopTask",
@@ -127,7 +144,6 @@
             "BattleStopNoProps",
             "ReplaysBranchBattle",
             "ReplaysEnterBattle",
-            // BUG 无法识别到单次战斗结束的问题 -65
             "[JumpBack]BaseBranchError"
         ],
         "focus": {
