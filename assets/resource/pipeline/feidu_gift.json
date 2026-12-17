@@ -13,6 +13,7 @@
             "GiftBranchHome",
             "GiftEnterTavern",
             "[JumpBack]FeiduEnterHome",
+            "[JumpBack]FeiduProbeEnterLoading",
             // INFO 错误
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseReturnHome",
