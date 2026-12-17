@@ -92,11 +92,6 @@
             198,
             51
         ],
-        "action": "Custom",
-        "custom_action": "FactoryBranchHomeAct", // 初始化
-        "custom_action_param": {
-            "once_build_number": 1 // 建造数
-        },
         "timeout": 45000,
         "next": [
             "FactoryBranchTaskEnd",
@@ -290,34 +285,18 @@
     "FactoryChooseNumber": {
         "desc": "[max] 选择建造数",
         "max_hit": 10,
-        "recognition": "And",
-        "all_of": [
-            "FactoryProbeRedCross",
-            "FactoryProbeNumber"
-        ],
-        "box_index": 1,
+        "recognition": "Custom",
+        "custom_recognition": "FactoryChooseNumberReco", // agent 侧根据偏移量计算点击位置
+        "custom_recognition_param": {
+            "once_build_number": 1 // 建造数
+        },
         "action": "Click",
-        "post_wait_freezes": 1000, // XXX 有点到其他数量的风险
+        "post_delay": 1000,
         "next": [
             "FactoryClickStart",
             "[JumpBack]BaseBranchError",
             "FactoryChooseNumber"
         ]
-    },
-    // 有建造数按钮
-    "FactoryProbeNumber": {
-        "desc": "[end] 有建造数按钮",
-        "recognition": "TemplateMatch",
-        "template": "Factory/BuildNumberButton.png",
-        "roi": "FactoryProbeRedCross",
-        "roi_offset": [
-            -906,
-            176,
-            677,
-            -38
-        ],
-        "order_by": "Horizontal",
-        "index": 0 // 建造数 agent 侧覆写
     },
     /* -------------------- 动作-点击开始建造 -------------------- */
     "FactoryClickStart": {
@@ -326,6 +305,8 @@
         "recognition": "And",
         "all_of": [
             "FactoryProbeRedCross",
+            "FactoryProbeNumberSuccess",
+            "FactoryProbeNextNumberFailed",
             "FactoryProbeBuildButton"
         ],
         "box_index": 1,
@@ -334,6 +315,32 @@
             "FactoryBranchNoMetal",
             "FactoryChooseStartSuccess",
             "FactoryClickStart"
+        ]
+    },
+    "FactoryProbeNumberSuccess": {
+        "desc": "[end] 选择建造位点成功",
+        "recognition": "TemplateMatch",
+        "template": "Factory/BuildNumberButton.png",
+        "inverse": true,
+        "roi": "FactoryChooseNumber",
+        "roi_offset": [
+            -10,
+            0,
+            20,
+            10
+        ]
+    },
+    "FactoryProbeNextNumberFailed": {
+        "desc": "[end] 下一个建造位点未被选中",
+        "recognition": "TemplateMatch",
+        "template": "Factory/BuildNumberButton.png",
+        "enabled": true,
+        "roi": "FactoryChooseNumber",
+        "roi_offset": [
+            62,
+            0,
+            20,
+            10
         ]
     },
     // 有建造按钮

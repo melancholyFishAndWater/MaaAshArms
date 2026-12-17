@@ -15,8 +15,8 @@
                 }
             ],
             "pipeline_override": {
-                "FactoryBranchHome": {
-                    "custom_action_param": {
+                "FactoryChooseNumber": {
+                    "custom_recognition_param": {
                         "once_build_number": "{number}"
                     }
                 }

@@ -15,7 +15,7 @@ from maa.context import (
     TemplateMatchResult,
     OCRResult,
 )
-from maa.pipeline import JTemplateMatch, JOCR
+from maa.pipeline import JTemplateMatch, JOCR, JColorMatch
 
 from agentlog import log
 from direct import ocr
@@ -132,29 +132,49 @@ class __BuildItem:
         )
         return same_d is not None and same_d.hit
 
-    def is_choose_build_or_building(self, context: Context) -> bool:
+    def is_choose_build(self, context: Context) -> bool:
         """
-        与现在相比，获取缓存的图片中，处于选择建造数量 或 建造中
+        获取缓存的图片中，是否在选择建造数量
 
         Args:
             context (Context): 上下文
 
         Returns:
-            bool: 是否是
+            bool: 是否在选择建造数量
         """
-        return (
-            ocr(
-                context,
-                JOCR(
-                    [r"建造"],
-                    roi=toTuple(self._box),
-                    roi_offset=(-105, 178, 42, -26),
-                    only_rec=True,
-                ),
-                self._image,
-            )
-            is not None
+        result = context.run_recognition_direct(
+            JRecognitionType.ColorMatch,
+            JColorMatch(
+                lower=[[151, 16, 19]],
+                upper=[[194, 55, 37]],
+                roi=toTuple(self._box),
+                roi_offset=(-105, 178, 42, -26),
+            ),
+            self._image,
         )
+        return result is not None and result.hit
+
+    def is_building(self, context: Context) -> bool:
+        """
+        获取缓存的图片中，是否建造中
+
+        Args:
+            context (Context): 上下文
+
+        Returns:
+            bool: 是否建造中
+        """
+        result = context.run_recognition_direct(
+            JRecognitionType.ColorMatch,
+            JColorMatch(
+                lower=[[177, 93, 0]],
+                upper=[[237, 155, 43]],
+                roi=toTuple(self._box),
+                roi_offset=(-105, 178, 42, -26),
+            ),
+            self._image,
+        )
+        return result is not None and result.hit
 
     def get_dolls_image(self) -> ndarray:
         """
@@ -177,7 +197,7 @@ class __BuildItem:
 
     def get_state(
         self, context: Context
-    ) -> Literal["busy", "rewardable", "unknown", "choose_build_or_building"]:
+    ) -> Literal["busy", "rewardable", "unknown", "choose_build", "building"]:
         """
         与现在相比，获取建造对象状态
 
@@ -185,11 +205,12 @@ class __BuildItem:
             context (Context): 上下文
 
         Returns:
-            Literal["busy", "rewardable", "unknown", "choose_build_or_building"]: 建造对象的状态
+            Literal["busy", "rewardable", "unknown", "choose_build", "building"]: 建造对象的状态
                 - busy: 正在建造中
                 - rewardable: 可领取
                 - unknown: 未知状态
-                - choose_build_or_building: 处于选择建造数量 或 建造中
+                - choose_build: 处于选择建造数量
+                - building: 正在建造中
         """
         time_ = self.get_time(context)
         if time_ is None:
@@ -198,8 +219,10 @@ class __BuildItem:
             minutes=time_[0], seconds=time_[1]
         ):
             return "busy"
-        elif self.is_choose_build_or_building(context):
-            return "choose_build_or_building"
+        elif self.is_building(context):
+            return "building"
+        elif self.is_choose_build(context):
+            return "choose_build"
         else:
             return "rewardable"
 
@@ -412,27 +435,66 @@ class FactoryCheckTaskEndReco(CustomRecognition):
                 return DEFAULT_HIT_BOX
 
 
-# ---------- action ----------
+# 返回选择建造数 应该点击的位置
+@AgentServer.custom_recognition("FactoryChooseNumberReco")
+class FactoryChooseNumberReco(CustomRecognition):
+    __next_enabled: bool = True
 
-
-# 初始化 FactoryProbeNumber 的 index
-@AgentServer.custom_action("FactoryBranchHomeAct")
-class FactoryBranchHomeAct(CustomAction):
-    def run(
-        self, context: Context, argv: CustomAction.RunArg
-    ) -> CustomAction.RunResult | bool:
-        log.debug(f"{argv.node_name} 执行初始化")
+    def get_build_number(self, argv: CustomRecognition.AnalyzeArg) -> int:
         try:
-            d = parse_params(argv.custom_action_param, "once_build_number")
-            r = context.override_pipeline(
-                {"FactoryProbeNumber": {"index": d["once_build_number"] - 1}}
-            )
-            if not r:
-                log.warn(f"{argv.node_name} 覆写失败 可能影响建造数")
+            d = parse_params(argv.custom_recognition_param, "once_build_number")
+            number = d["once_build_number"]
+            assert type(number) == int and number > 0
         except Exception as e:
-            log.warn(f"{argv.node_name} 初始化失败: {e!r}")
+            log.warn(f"{argv.node_name} 解析参数失败: {e!r}")
+            number = 1
+        return number
 
-        return True
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> list[int] | None:
+        # 获取变量
+        build_number = self.get_build_number(argv)
+
+        # 1) 根据建造数，动态启用或禁用 FactoryProbeNextNumberFailed
+        if self.__next_enabled and build_number >= 10:
+            self.__next_enabled = not context.override_pipeline(
+                {"FactoryProbeNextNumberFailed": {"enabled": False}}
+            )
+            log.debug(f"{argv.node_name} 禁用 FactoryProbeNextNumberFailed")
+        elif not self.__next_enabled and build_number < 10:
+            self.__next_enabled = context.override_pipeline(
+                {"FactoryProbeNextNumberFailed": {"enabled": True}}
+            )
+            log.debug(f"{argv.node_name} 启用 FactoryProbeNextNumberFailed")
+
+        # 2) 建造列表
+        build_items = _get_build_items_now(context, argv.image)
+        if not build_items:
+            log.debug(f"{argv.node_name} 建造对象为空")
+            return None
+
+        # 3) 建造对象
+        choose_build = next(
+            (i for i in build_items if i.get_state(context) == "choose_build"),
+            None,
+        )
+        if choose_build is None:
+            log.debug(f"{argv.node_name} 没有找到处于选择建造数量的建造对象")
+            return None
+
+        # 4) 计算点击位置并返回
+        OFFSET = (-900, 150, -13, -15)
+        BOX = choose_build.box
+        return [
+            BOX[0] + OFFSET[0] + 68 * (build_number - 1),
+            BOX[1] + OFFSET[1],
+            BOX[2] + OFFSET[2],
+            BOX[3] + OFFSET[3],
+        ]
+
+
+# ---------- action ----------
 
 
 # 建造成功 建造数自增
