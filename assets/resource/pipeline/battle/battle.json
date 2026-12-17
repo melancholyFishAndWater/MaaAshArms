@@ -167,13 +167,16 @@
     "BattleProbeReplayNow": {
         "desc": "[end] 正在代理作战",
         "recognition": "OCR",
-        "expected": "接管作战",
+        "expected": [
+            "作",
+            "战"
+        ],
         "only_rec": true,
         "roi": [
-            664,
-            638,
-            217,
-            65
+            690,
+            648,
+            176,
+            43
         ],
         "post_delay": 3000
     },
