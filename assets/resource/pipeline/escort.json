@@ -152,7 +152,7 @@
         "recognition": "TemplateMatch",
         "template": "Escort/Rewardable.png",
         "method": 10001,
-        "threshold": 0.9,
+        "threshold": 0.93,
         "roi": [
             43,
             534,
