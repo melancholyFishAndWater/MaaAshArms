@@ -431,6 +431,11 @@ def refresh(
         raise RuntimeError("遥测 limit 和 timeout 必须大于 0")
     previous = load_index(strict=True)
     notes: list[str] = []
+    scope = "全部" if keep_resolved else "未解决"
+    log.info(
+        "刷新遥测库：target=%s，period=%s，limit=%d，保留 %d 天%s",
+        target, period, limit, days, "（含已解决）" if keep_resolved else "",
+    )
     if not keep_resolved:
         try:
             rows = list_issues(sentry, target, period=period, limit=limit, verbose=verbose,
@@ -439,9 +444,11 @@ def refresh(
             if not _unsupported_query(error):
                 raise
             notes.append("sentry CLI 明确不支持 --query，兼容使用未过滤列表")
+            scope = "全部（CLI 不支持未解决过滤，处理时仍跳过已解决）"
             rows = list_issues(sentry, target, period=period, limit=limit, verbose=verbose, timeout=timeout)
     else:
         rows = list_issues(sentry, target, period=period, limit=limit, verbose=verbose, timeout=timeout)
+    log.info("issue 列表：%d 条（%s）", len(rows), scope)
     if len(rows) >= limit:
         raise RuntimeError(f"issue list 返回 {len(rows)} 条达到 --limit {limit}，可能截断；拒绝发布不完整快照")
     now = datetime.now(timezone.utc)
@@ -450,24 +457,34 @@ def refresh(
     index["issues"] = {}
     cards: dict[str, IssueCard] = {}
     fetched: list[str] = []
-    for row in rows:
+    skipped = 0
+    total = len(rows)
+    step = max(1, total // 10)
+    for position, row in enumerate(rows, 1):
         short = row["shortId"]
         status = str(row.get("status") or "").lower()
         last_seen_raw = str(row.get("lastSeen") or row.get("lastEvent") or "")
         last_seen = _parse_time(last_seen_raw)
         if (status in ISSUE_CLOSED_STATUSES and not keep_resolved) or (last_seen is not None and last_seen < cutoff):
-            continue
-        meta = {"status": status, "lastSeen": last_seen_raw}
-        cached = previous.get("issues", {}).get(short) or {}
-        card = None
-        if not full_details and previous.get("schema") == SCHEMA and all(cached.get(k) == v for k, v in meta.items()):
-            card = read_card(short, previous)
-        if card is None:
-            card = parse_issue_view(issue_view(sentry, short, verbose=verbose, timeout=timeout), short)
-            fetched.append(short)
-            cached = {"fetched_at": now.isoformat()}
-        cards[short] = card
-        index["issues"][short] = {**meta, "fetched_at": cached.get("fetched_at", now.isoformat())}
+            skipped += 1
+        else:
+            meta = {"status": status, "lastSeen": last_seen_raw}
+            cached = previous.get("issues", {}).get(short) or {}
+            card = None
+            if not full_details and previous.get("schema") == SCHEMA and all(cached.get(k) == v for k, v in meta.items()):
+                card = read_card(short, previous)
+            if card is None:
+                card = parse_issue_view(issue_view(sentry, short, verbose=verbose, timeout=timeout), short)
+                fetched.append(short)
+                cached = {"fetched_at": now.isoformat()}
+            cards[short] = card
+            index["issues"][short] = {**meta, "fetched_at": cached.get("fetched_at", now.isoformat())}
+        if position % step == 0 or position == total:
+            log.info("处理 issue %d/%d（已重取 %d）", position, total, len(fetched))
+    log.info(
+        "保留 %d 个 issue（跳过已解决/过期 %d 个），复用详情 %d 个、重取 %d 个",
+        len(cards), skipped, len(cards) - len(fetched), len(fetched),
+    )
     removed = set(previous.get("issues", {})) - set(index["issues"])
     if removed:
         notes.append("本地遥测库移出当前快照：" + "、".join(sorted(removed)))
@@ -903,6 +920,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     )
     if log_path:
         log.info("日志 → %s", log_path)
+    started = time.monotonic()
     try:
         sentry = report_common.resolve_sentry_command()
         index, notes = refresh(
@@ -927,6 +945,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         log.info("提示：%s", note)
 
     if args.refresh:
+        log.info("刷新完成：%d 个 issue，用时 %.1f 秒", len(index["issues"]), time.monotonic() - started)
         print(f"本地遥测库：{len(index['issues'])} 个 issue")
         return 0
 
