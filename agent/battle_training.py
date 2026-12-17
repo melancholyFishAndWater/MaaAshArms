@@ -270,7 +270,7 @@ class TrainingEnterFormationReco(CustomRecognition):
         # 识别难度
         result = context.run_recognition_direct(
             JRecognitionType.OCR,
-            JOCR([r".{0,}难度.+"], roi=(470, 125, 158, 434)),
+            JOCR([r"难度.+"], roi=(470, 125, 158, 434)),
             argv.image,
         )
         if not result or not result.hit:
