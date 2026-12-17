@@ -142,7 +142,7 @@
         "action": "Click",
         "post_wait_freezes": 1000
     },
-    // INFO 找可领取礼包
+    // 找可领取礼包
     "ShopFindBattle": {
         "desc": "找免费礼包",
         "recognition": "And",
@@ -155,7 +155,7 @@
             "[JumpBack]BaseBranchError"
         ]
     },
-    // INFO 点击免费礼包
+    // 点击免费礼包
     "ShopProbeBattleFreeText": {
         "desc": "[end] 有免费文字",
         "recognition": "OCR",
@@ -223,7 +223,7 @@
             "ShopProbeBuyText"
         ],
         "action": "Click",
-        "post_wait_freezes": 1000,
+        "post_delay": 2000,
         "next": [
             "ShopClickTap",
             "[JumpBack]ShopClickBuyBotton",

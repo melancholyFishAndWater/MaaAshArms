@@ -36,6 +36,7 @@
         "desc": "[end] 在维修会主页",
         "recognition": "OCR",
         "expected": "维修会回收行动",
+        "only_rec": true,
         "roi": [
             151,
             616,
