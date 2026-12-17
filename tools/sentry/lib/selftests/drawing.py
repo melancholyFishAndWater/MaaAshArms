@@ -1428,6 +1428,8 @@ def check_scene_images() -> list[str]:
         scene_filename,
         select_scene,
     )
+    from tools.drawing.lib.flow_from_log import FlowResult, MediaEntry
+    from tools.drawing.lib.flowlog.media import export_scene_images
 
     tmp = root / "temp" / "flow" / "_selftest_scene"
     _shutil.rmtree(tmp, ignore_errors=True)
@@ -1672,6 +1674,59 @@ def check_scene_images() -> list[str]:
         "本地图内容一样就不重写（mtime 不动）",
     )
 
+    # flow 的现场图复制：单张 `<stem>.png`；多张按抓图时刻加 `_YYYYMMDD-HHMMSS`，同秒 `-2`；
+    # 同名同 sha 不重写，内容不同直接覆盖（flow 没有 manifest，不为别的输入让路）。
+    flow_images = tmp / "flow-images"
+    flow_single = export_scene_images(str(flow_images), "FlowStem", [picked[0]])
+    _eq(flow_single, ["FlowStem.png"], "flow 单张现场图名")
+    flow_path = _os.path.join(scene_dir(str(flow_images)), flow_single[0])
+    flow_before = _os.path.getmtime(flow_path)
+    _time.sleep(0.01)
+    _eq(
+        export_scene_images(str(flow_images), "FlowStem", [picked[0]]),
+        flow_single,
+        "flow 重导同一组名字",
+    )
+    _eq(
+        _os.path.getmtime(flow_path) == flow_before,
+        True,
+        "flow 同名同 sha 不重写（mtime 不动）",
+    )
+    _eq(
+        export_scene_images(str(flow_images), "FlowMulti", picked),
+        [
+            "FlowMulti_20261109-100005.png",
+            "FlowMulti_20261109-100005-2.png",
+        ],
+        "flow 多张同秒加序号",
+    )
+    replacement = MediaEntry(
+        member="2026.11.09-11.00.00.000_NodeC.png", data=b"c" * 16
+    )
+    _eq(
+        export_scene_images(str(flow_images), "FlowStem", [replacement]),
+        ["FlowStem.png"],
+        "flow 内容不同沿用同名覆盖",
+    )
+    _eq(
+        open(flow_path, "rb").read() == b"c" * 16,
+        True,
+        "flow 内容不同确实覆盖",
+    )
+    _eq(
+        FlowResult(
+            path="x",
+            mermaid=None,
+            width=0,
+            height=0,
+            steps=0,
+            boxes=0,
+            rounds=0,
+        ).scene_images,
+        [],
+        "FlowResult.scene_images 默认空",
+    )
+
     _eq(BATCH_START_CONFIRM_THRESHOLD, 3, "常规 CI 启动数阈值是 3")
     _eq(batch_confirm_required(3), False, "3 次启动不打断")
     _eq(batch_confirm_required(4), True, "超过 3 次启动要求确认")
@@ -1787,4 +1842,5 @@ def check_scene_images() -> list[str]:
         "名字带问题名 / 日志包来源加后缀 / 按失败时刻挑同批图 / 同秒加序号 / "
         "内容没变不重写 / 清理按归属且保住没导出的那几张 / "
         "本地任务现场图命名与记录 / 多次启动确认阈值 / 错配重拉的门槛 各有断言"
+        " / flow 的现场图复制（单张/多张/同秒/幂等/覆盖） 各有断言"
     ]

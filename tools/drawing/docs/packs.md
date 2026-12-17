@@ -239,21 +239,22 @@ flowchart LR
 | 清理 | 与产物同一套归属判据（`cases/scene.py:prune_scene`）：issue 不在本次集合 → 删；issue 在集合、这一轮也导出了图，但**这张**没被确认、且它是批量导的（`origin == "bulk"`）→ 删（被新的失败取代）；**单包导的（`origin == "case"`）不动**；这一轮一张图都没拿到 → 留着；`--clean-flow` 时整个 `images/` 一起清 |
 | 记录 | `manifest.json` 的 `images.<文件名>`：`issue` / `label` / `source`（`telemetry` / `pack`）/ `origin` / `sha256` / `from`（来源成员名）/ `copied_at` |
 
-单包、没有遥测身份时默认不导（没有"问题名"可写）；`--all-tasks` 画本地任务时例外，
-失败任务的现场图按流程图 stem 命名，见下面的「本地任务现场图（`--all-tasks`）」。
+没有遥测身份时（单包 `--case`、`--all-tasks`、批量里没命中 issue 的任务）按流程图
+产物 stem 命名，见下面的「本地任务现场图（无遥测身份）」；`flow` 同样按 PNG stem 复制
+本次实际贴上的现场图（`<PNG stem>[_<时刻>].png`），`--no-thumbs` 不贴图所以不导。
 
-### 本地任务现场图（`--all-tasks`）
+### 本地任务现场图（无遥测身份）
 
-批量画本地任务（`--all-tasks`、没有遥测身份）时，只给**失败任务**导现场图：
+没有遥测身份的绘制（单包 `--case`、`--all-tasks`、批量里没命中 issue 的任务）：
 
 | 项 | 规则 |
 | --- | --- |
-| 触发 | 只对 `annotation.chosen` 为空的任务（有 issue 身份的仍走上面的 `_scene_for`，不重复导）；该任务按 `(px, task_id)` 解析后，日志窗口内要有失败事件（`event.kind == "event" and not event.completed`，与 `cases/cli.py:_failure_time` 同一判据）；没有失败事件不导 |
-| 来源 | 显式 `--on-error` 优先；否则用**实际画成的那份 case** 的 `on_error/`（本地 release 辅助认出来时就是辅助 case 的 `on_error/`）。目录、zip、父目录与渲染器同一套 `MediaResolver` 解读：`scene_entries()` + `select_scene(..., when=失败时刻, node_name=失败节点名(有就给), max_gap=MATCH_SECONDS)`，同批 ±60 s、最多 4 张 |
+| 触发 | 只对 `annotation.chosen` 为空的任务（有 issue 身份的仍走上面的 `_scene_for`，不重复导）。优先用本次绘制实际贴上的现场图（`flowlog` 的 `scene_images`）；manifest 命中跳过或 `--no-thumbs` 时回落到失败事件：该任务按 `(px, task_id)` 解析后，日志窗口内要有失败事件（`event.kind == "event" and not event.completed`，与 `cases/cli.py:_failure_time` 同一判据）；没有失败事件不导 |
+| 来源 | 实际贴图那一支来自 `draw.py` 的 `thumb_of`（角标 `失败现场` 的条目）；回落那一支显式 `--on-error` 优先，否则用**实际画成的那份 case** 的 `on_error/`（本地 release 辅助认出来时就是辅助 case 的 `on_error/`）。目录、zip、父目录与渲染器同一套 `MediaResolver` 解读：`scene_entries()` + `select_scene(..., when=失败时刻, node_name=失败节点名(有就给), max_gap=MATCH_SECONDS)`，同批 ±60 s、最多 4 张 |
 | 名字 | 与该任务流程图产物的 stem 一致（`out_filename()` 去扩展名，例如 `TaskFactory_task200000004_px26132_命中日志`）；流程图命中「疑似过时」被 `stale_name()` 改成 `X_疑似过时.png` 时，现场图沿用改名前的 stem（`out_filename()` 的结果）。多张时追加抓图时刻 `_20261109-173719`（`scene_clock`），同秒再冲突加 `-2`；**不带** `_日志包`（本地任务全部来自日志包） |
 | 记录 | `manifest.json` 的 `images.<文件名>`：`issue` 空串、`label` 空、`source: "pack"`、`origin: "case"`，另补 `task_id` / `px` / `entry` 便于核对 |
 | 增量与清理 | 同名且 sha256 相同不重写；本地图 `issue` 为空，`prune_scene` 不会碰它（`--telemetry-bulk` 的清理规则不适用于它们）；`--clean-flow` 仍只配合 `--telemetry-bulk`，本需求不新增清理 |
-| 跳过绘制 | manifest 命中、`run_case` 返回跳过时也导：stem 用任务的 `out_filename()` 稳定得到，不依赖 `run_case` 的返回值 |
+| 跳过绘制 / `--no-thumbs` | manifest 命中、`run_case` 返回跳过，或没有实际贴图（`--no-thumbs`）时，按上面的失败事件回落导图；stem 用任务的 `out_filename()` 稳定得到，不依赖 `run_case` 的返回值 |
 
 ## 本地 release 辅助（默认开）
 

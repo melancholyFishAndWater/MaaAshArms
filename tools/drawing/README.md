@@ -84,7 +84,9 @@ python tools/drawing/cli.py flow <安装根>/debug/maafw.log --no-overlay
 | `--telemetry` `--no-telemetry` `--telemetry-offline` `--telemetry-issue` `--telemetry-days` `--telemetry-gap` `--telemetry-only` `--telemetry-max-age` `--telemetry-refresh` | 遥测关联开关（默认 5 分钟内刷新过的库直接复用，不再起 sentry 子进程），见 [docs/telemetry.md](./docs/telemetry.md) |
 | `--log-level` / `--log-file` | 工具日志（默认 `temp/logs/flow_from_log_<时间戳>_<pid>.log`；`none` = 只走控制台） |
 
-产物：`temp/flow/<日志名>_<时间戳>.png`；`--out` / `--outdir` 改路径。版面与端口规则见
+产物：`temp/flow/<日志名>_<时间戳>.png`；`--out` / `--outdir` 改路径。本次绘制实际贴上的
+失败现场图会复制到 PNG 同目录的 `images/`（`<PNG stem>[_<时刻>].png`）；`--no-thumbs` 不贴图，
+`flow` 不导。版面与端口规则见
 [docs/layout.md](./docs/layout.md)；读图前该知道的口径见 [docs/parsing.md](./docs/parsing.md)；完整入口→解析→绘制→落盘流程见 [docs/flow.md](./docs/flow.md)。
 
 ## `cases`：证据包 → 图（带 manifest 幂等）
@@ -149,9 +151,10 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 
 产物：`temp/flow/<NAME>.png`（`--mermaid` 另出 `.mmd`），追加进 `temp/flow/manifest.json`；
 现场图另复制一份到 `temp/flow/images/`（`<问题号>_<问题名>[_日志包].png`：遥测证据包优先，
-遥测没图时用 `--case` 日志包里对得上的那张）。`--all-tasks` 画本地任务时，失败任务的现场图也导到
-同一目录，文件名与流程图 stem 一致、不带 `_日志包`（流程图因「疑似过时」改名时，现场图沿用改名前 stem）；
-见 [docs/packs.md](./docs/packs.md#现场图images)。
+遥测没图时用 `--case` 日志包里对得上的那张）。任何没有遥测身份的本地任务（含单包 `--case`）
+也会把本次绘制实际贴上的现场图复制到同一目录，文件名与流程图 stem 一致、不带 `_日志包`
+（流程图因「疑似过时」改名时，现场图沿用改名前 stem）；manifest 跳过或 `--no-thumbs` 时
+退回按失败事件挑图（旧行为）。见 [docs/packs.md](./docs/packs.md#现场图images)。
 同一份输入重跑会跳过（`--force` 强制重画），批量模式还会删掉不属于本次 issue 集合的旧图。
 名字里可能带 `_已修复待发版`（提交已修、还没发版）或 `_疑似过时`（节点定义改过）；已修复待发版时不再叠加疑似过时标记，旧图正常增量重跑即可更新。命名规则、增量判据、批量模式的取舍、证据包布局见 [docs/packs.md](./docs/packs.md)。
 

@@ -15,6 +15,8 @@ from datetime import datetime
 
 from .logparse import scan_tasks
 
+from .media import export_scene_images
+
 from .model import _fmt_ts
 
 from .notes import stale_summary
@@ -498,6 +500,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     assert isinstance(result, FlowResult)
+    image_dir = os.path.dirname(os.path.abspath(result.path))
+    image_stem = os.path.splitext(os.path.basename(result.path))[0]
+    try:
+        names = export_scene_images(image_dir, image_stem, result.scene_images)
+    except (OSError, ValueError) as exc:
+        log.warning("提示：现场图复制失败（%s），本次只出流程图：%s", exc, image_dir)
+    else:
+        if names:
+            log.info(
+                "现场图：%d 张 → %s", len(names), os.path.join(image_dir, "images")
+            )
     merged = (
         f"（{result.overlay_groups} 段重复已合并 → {result.columns} 列）"
         if result.overlay_groups

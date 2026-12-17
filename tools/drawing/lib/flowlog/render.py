@@ -23,7 +23,15 @@ from .layout import anchor_of, build_rounds, choose_cut_set, compose_columns, ro
 
 from .logparse import _open_log_lines, parse_log
 
-from .media import MediaResolver, OnErrorIndex, _is_zip, _pad_hi, member_clock, window_failure_images
+from .media import (
+    MediaEntry,
+    MediaResolver,
+    OnErrorIndex,
+    _is_zip,
+    _pad_hi,
+    member_clock,
+    window_failure_images,
+)
 
 from .model import Note, parse_ts
 
@@ -144,6 +152,8 @@ class FlowResult:
     overlay_groups: int = 0  # 合并了多少段（0 = 没有重复可合）
     truncated_start: bool = False  # 日志只剩尾巴：第一行晚于请求的 --from
     notes: list[Note] = field(default_factory=list)  # 与图上第二行相同的诊断注记（带 kind）
+    # 这次实际贴进 PNG 的失败现场图；`--no-thumbs` 时为空。`flow` CLI 据此复制到 images/。
+    scene_images: list[MediaEntry] = field(default_factory=list)
     derived_from: str = ""  # 非空 = 步骤由识别记录合成（仅事件模式）
     out_of_order: int = 0  # 时间戳回跳的行数（>0 表示已按时间重排）
     stale: StaleCheck | None = None  # 疑似过时的节点（None = 没做这项检查）
@@ -568,6 +578,7 @@ def render_flow(
         overlay_groups=drawn.overlay_groups,
         truncated_start=truncated_start,
         notes=list(notes),
+        scene_images=list(drawn.scene_images),
         derived_from=parsed.derived_from,
         out_of_order=parsed.stats.out_of_order,
         stale=opts.stale,

@@ -1028,10 +1028,16 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     failed_issues: set[str] = set()
     # 本轮已经拉过证据包的 issue：缺日志、缺现场图各可能触发一次拉取，同一轮不重复拉
     fetched: set[str] = set()
-    # 本地任务（没有遥测身份）的失败现场图来源：画成之后的 `Case` / `FlowOptions` / 任务入口名。
-    # 只有 `--all-tasks` 的非批量模式收集；统一在整轮画完后导图。
+    # 没有遥测身份的任务的失败现场图来源：画成之后的 `Case` / `FlowOptions` / 任务入口名 /
+    # 任务窗口 / 这次实际贴上的现场图（manifest 跳过时为 None）。统一在整轮画完后导图。
     local_scene_sources: list[
-        tuple[Case, FlowOptions, str, tuple[datetime | None, datetime | None]]
+        tuple[
+            Case,
+            FlowOptions,
+            str,
+            tuple[datetime | None, datetime | None],
+            list[MediaEntry] | None,
+        ]
     ] = []
     jobs: list[
         tuple[Case, FlowOptions, str, tuple[datetime | None, datetime | None]]
@@ -1211,11 +1217,17 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 rendered_case,
                 rendered_options,
             )
-        elif args.all_tasks and not args.telemetry_bulk:
-            # 没有遥测身份的本地任务：只有失败任务才导现场图（判据在 `_failure_event`），
-            # 用**实际画成的那份** case 的 `on_error/`（本地 release 认出来时就是辅助 case）。
+        else:
+            # 没有遥测身份的任务（单包 `--case`、`--all-tasks`、批量里没命中 issue 的任务）：
+            # 优先用这次实际贴上的现场图；manifest 跳过 / `--no-thumbs` 时回落到失败事件挑图。
             local_scene_sources.append(
-                (rendered_case, rendered_options, task_entry, task_scope)
+                (
+                    rendered_case,
+                    rendered_options,
+                    task_entry,
+                    task_scope,
+                    list(result.scene_images) if result is not None else None,
+                )
             )
         if result is not None and annotation is not None and annotation.chosen:
             # 这个任务对应的问题号已经被日志包出成完整流程了，概览卡就跳过它
@@ -1533,41 +1545,43 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         scene_kept.update(names)
         scene_total += len(names)
 
-    # 本地任务（没有遥测身份）的失败现场图：只给真有失败事件的任务导，文件名与该任务的流程图
-    # 产物 stem 一致（`out_filename()`，不依赖 `run_case` 的返回值；manifest 命中跳过时也导）。
-    # 有 issue 身份的任务已经走上面的 `_scene_for`，不再重复导。
+    # 没有遥测身份的任务：优先复制这次实际贴上的现场图；manifest 命中跳过 / `--no-thumbs`
+    # 时回落到旧的「失败事件 + select_scene」挑图（避免跳过时一张都没有）。有 issue 身份的
+    # 任务已经走上面的 `_scene_for`，不再重复导。
     local_scene_total = 0
-    for scene_case, scene_options, scene_entry, task_scope in local_scene_sources:
-        event = _failure_event(
-            scene_case,
-            scene_options,
-            window_start=task_scope[0],
-            window_end=task_scope[1],
-        )
-        if event is None or scene_options.task_id is None:
-            continue
-        try:
-            # 显式 `--on-error` 优先：与 `run_case` 渲染时传给 `render_flow` 的 override 同一个来源，
-            # 否则流程图上贴了图、输出目录却没有 `images/`。
-            scene_source = (
-                args.on_error if args.on_error is not None else scene_case.on_error()
-            )
-            entries = select_scene(
-                scene_entries(scene_source),
-                event.ts,
-                _failure_node(event),
-                max_gap=MATCH_SECONDS,
-            )
-        except (OSError, ValueError) as exc:
-            log.warning(
-                "提示：本地任务 %s/%s 的现场图导出失败（%s），这张不导",
-                scene_options.px,
-                scene_options.task_id,
-                exc,
-            )
-            continue
+    for scene_case, scene_options, scene_entry, task_scope, drawn_scene in local_scene_sources:
+        entries: list[MediaEntry] = list(drawn_scene or [])
         if not entries:
-            continue
+            event = _failure_event(
+                scene_case,
+                scene_options,
+                window_start=task_scope[0],
+                window_end=task_scope[1],
+            )
+            if event is None:
+                continue
+            try:
+                # 显式 `--on-error` 优先：与 `run_case` 渲染时传给 `render_flow` 的 override
+                # 同一个来源，否则流程图上贴了图、输出目录却没有 `images/`。
+                scene_source = (
+                    args.on_error if args.on_error is not None else scene_case.on_error()
+                )
+                entries = select_scene(
+                    scene_entries(scene_source),
+                    event.ts,
+                    _failure_node(event),
+                    max_gap=MATCH_SECONDS,
+                )
+            except (OSError, ValueError) as exc:
+                log.warning(
+                    "提示：本地任务 %s/%s 的现场图导出失败（%s），这张不导",
+                    scene_options.px,
+                    scene_options.task_id,
+                    exc,
+                )
+                continue
+            if not entries:
+                continue
         stem = os.path.splitext(
             out_filename(scene_case, scene_options, args.outdir, manifest)
         )[0]

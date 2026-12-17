@@ -10,7 +10,7 @@ import logging
 import os
 import zipfile
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .layout import (
     ColumnSpan,
@@ -71,6 +71,8 @@ class DrawResult:
     columns: list[list[Step]]  # 折叠后的列（含未命中/异常框）
     spans: list[ColumnSpan]
     rounds_shown: list[list[Step]]  # 折叠后的"命中步骤"轮（mermaid 用）
+    # 这次实际贴进 PNG 的失败现场图（`thumb_of` 里角标为"失败现场"的条目，按 member 去重）
+    scene_images: list[MediaEntry] = field(default_factory=list)
 
     @property
     def overlay_groups(self) -> int:
@@ -786,6 +788,13 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
     # 框数按折叠后的列算；轮数与列数分开报（调用方要能说出"合了几列"）
     shown = sum(1 for c in columns for s in c if s.kind == "hit")
     boxes = sum(len(c) for c in columns)
+    scene_images: list[MediaEntry] = []
+    scene_seen: set[str] = set()
+    for entry, _exact, note in thumb_of.values():
+        if note != "失败现场" or entry.member in scene_seen:
+            continue
+        scene_seen.add(entry.member)
+        scene_images.append(entry)
     return DrawResult(
         width=img.width,
         height=img.height,
@@ -796,4 +805,5 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
         columns=columns,
         spans=spans,
         rounds_shown=rounds,
+        scene_images=scene_images,
     )

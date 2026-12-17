@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 
+import hashlib
 import io
 import logging
 import os
@@ -280,6 +281,83 @@ def member_clock(entry: MediaEntry) -> str:
     if not match:
         return ""
     return f"{match.group(1)}:{match.group(2)}:{match.group(3)}.{match.group(4)[:3]}"
+
+
+_SCENE_STAMP_RE = re.compile(
+    r"^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})\.(\d{2})\.(\d{2})"
+)
+
+
+def _scene_stamp(entry: MediaEntry) -> str:
+    """现场图文件名里的完整抓图时刻：`2026.11.09-17.37.19.721_Node.png` → `20261109-173719`。"""
+    match = _SCENE_STAMP_RE.match(os.path.basename(entry.member))
+    if not match:
+        return ""
+    year, month, day, hour, minute, second = match.groups()
+    return f"{year}{month}{day}-{hour}{minute}{second}"
+
+
+def _entry_bytes(entry: MediaEntry) -> bytes:
+    """条目正文：目录来源读文件，zip / 延迟成员调用 `.read()`，bytes 直接用。"""
+    data = entry.data
+    if data is None:
+        if entry.path is None:
+            raise ValueError(f"现场图 {entry.member} 既没有文件路径也没有字节内容")
+        with open(entry.path, "rb") as handle:
+            return handle.read()
+    if isinstance(data, (bytes, bytearray)):
+        return bytes(data)
+    if hasattr(data, "read"):
+        return bytes(data.read())
+    raise ValueError(f"现场图 {entry.member} 的数据既不是 bytes 也不能读取")
+
+
+def export_scene_images(
+    outdir: str, stem: str, entries: Sequence[MediaEntry]
+) -> list[str]:
+    """把这次实际贴上的现场图复制到 `<outdir>/images/`，返回文件名。
+
+    `flow` 没有 manifest，命名只由流程图 stem 决定：单张 `<stem>.png`；多张时按条目文件名里
+    的抓图时刻追加 `_YYYYMMDD-HHMMSS`，同一秒再冲突加 `-2` / `-3`。同名且 sha256 相同不重写
+    （mtime 不动），内容不同直接覆盖——同一次多张撞名才加序号。
+    """
+    if not stem or not entries:
+        return []
+    target = os.path.join(outdir, "images")
+    os.makedirs(target, exist_ok=True)
+    multi = len(entries) > 1
+    used: set[str] = set()
+    written: list[str] = []
+    for entry in entries:
+        blob = _entry_bytes(entry)
+        digest = hashlib.sha256(blob).hexdigest()
+        clock = _scene_stamp(entry) if multi else ""
+        base = f"{stem}_{clock}.png" if clock else f"{stem}.png"
+        root, ext = os.path.splitext(base)
+        name = base
+        for index in range(2, 100):
+            if name not in used:
+                break
+            name = f"{root}-{index}{ext}"
+        else:
+            name = f"{root}-{digest[:8]}{ext}"
+        path = os.path.join(target, name)
+        if not (os.path.isfile(path) and _file_sha256(path) == digest):
+            temp = path + ".part"
+            with open(temp, "wb") as handle:
+                handle.write(blob)
+            os.replace(temp, path)
+        used.add(name)
+        written.append(name)
+    return written
+
+
+def _file_sha256(path: str) -> str:
+    hasher = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            hasher.update(block)
+    return hasher.hexdigest()
 
 
 def _pad_hi(hi: datetime, seconds: float) -> datetime:

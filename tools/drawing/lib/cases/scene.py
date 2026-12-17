@@ -256,9 +256,9 @@ def export_local_scene(
     *,
     stem: str,
     entries: list[tuple[MediaEntry, bool]] | list[MediaEntry],
-    task_id: int,
+    task_id: int | None,
     px: str,
-    entry: str,
+    entry: str = "",
 ) -> list[str]:
     """把本地任务失败现场图复制进 `<outdir>/images/`，返回文件名。
 
