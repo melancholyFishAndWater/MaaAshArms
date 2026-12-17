@@ -897,6 +897,10 @@ class TaskRef:
 
     `task_id` 在每个进程里从同一个基数重新分配（本机实测 200000001 在 Px15316 与 Px6448
     各出现一次），所以单靠编号指不明确切是哪一个——`--pid` + `--task-id` 成对才是键。
+
+    `ret` / `failure_ts` / `failure` 只供“挑最近一次失败”这类选择用，不参与画图：
+    `ret=false` 来自 `task end:`，`Tasker.Task.Failed` 是部分任务没有 task end 时的补充；
+    两者都没有的任务（日志被截断、进程被杀）保持 `ret=None`，由调用方按现场图兜底。
     """
 
     px: str
@@ -905,6 +909,10 @@ class TaskRef:
     first_ts: datetime | None = None
     last_ts: datetime | None = None
     steps: int = 0
+    end_ts: datetime | None = None
+    ret: bool | None = None
+    failure_ts: datetime | None = None
+    failure: str = ""
 
     def label(self) -> str:
         return f"{self.px}/{self.task_id}"
@@ -959,6 +967,40 @@ def scan_tasks(
                 ref = refs[(px, tid)] = TaskRef(px=px, task_id=tid)
             ref.entry = d.get("entry", "") or ref.entry
             ref.first_ts = ts if ref.first_ts is None else min(ref.first_ts, ts)
+            continue
+        me = TASK_END_RE.search(msg)
+        if me:
+            try:
+                d = json.loads(me.group(1))
+            except json.JSONDecodeError:
+                continue
+            tid = int(d.get("task_id", 0))
+            ref = refs.get((px, tid))
+            if ref is None:
+                ref = refs[(px, tid)] = TaskRef(px=px, task_id=tid)
+            ref.entry = d.get("entry", "") or ref.entry
+            ref.end_ts = ts
+            ref.ret = me.group(2) == "true"
+            if not ref.ret:
+                ref.failure_ts = ts
+                ref.failure = "任务结束失败"
+            continue
+        mtf = TASKER_TASK_RE.search(msg)
+        if mtf and mtf.group(1) == "Failed":
+            try:
+                d = json.loads(mtf.group(2))
+            except json.JSONDecodeError:
+                continue
+            tid = d.get("task_id")
+            if not isinstance(tid, int):
+                continue
+            ref = refs.get((px, tid))
+            if ref is None:
+                ref = refs[(px, tid)] = TaskRef(px=px, task_id=tid)
+            ref.entry = d.get("entry", "") or ref.entry
+            ref.failure_ts = ts if ref.failure_ts is None else max(ref.failure_ts, ts)
+            ref.failure = ref.failure or "Tasker 报告失败"
+            continue
     # 只留真有节点执行的：`MaaTaskerPostStop` 那种停止指令只有 task start、0 步，
     # 画不出图，列在表里只是噪音（本机实测 6 条）。
     return sorted(

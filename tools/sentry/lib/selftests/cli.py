@@ -13,6 +13,7 @@ from .core import check_flow_parser
 from .drawing import (
     check_evidence_pack_gate,
     check_flow_diagnostics,
+    check_latest_selection,
     check_incremental_trace,
     check_local_release_assist,
     check_overview_render,
@@ -71,6 +72,7 @@ CHECKS: tuple[tuple[str, Callable[[], list[str]]], ...] = (
     ("增量绘制的分步摘要（代码摘要/数据步/理由）", check_incremental_trace),
     ("证据包版本门控与失败 task 定位", check_evidence_pack_gate),
     ("本地 release 辅助（按内容认运行）", check_local_release_assist),
+    ("latest 本地最近一次选择", check_latest_selection),
     ("现场图导出（命名/挑图/增量/清理）", check_scene_images),
     ("Tasker 投递失败观察（事件闸门/同进程关联）", check_tasker_observations),
     ("跨版本耗时报告", check_speed_report),

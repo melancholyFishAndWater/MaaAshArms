@@ -8,16 +8,17 @@ PNG；也能把白板目录里的图片统一成 png 并改写引用。
 入口只有一个：
 
 ```bash
-python tools/drawing/cli.py <flow|cases|whiteboard> [参数...]
+python tools/drawing/cli.py <flow|cases|latest|whiteboard> [参数...]
 ```
 
 | 子命令 | 干什么 | 典型输入 |
 | --- | --- | --- |
 | `flow` | 一段日志 → 一张图（每次运行单独画） | `maafw.log`、MFA 导出 zip 里的那份 |
 | `cases` | 一个证据包 → 图，带 `manifest.json` 幂等；也能按遥测库批量出图 | `debug/` 目录、导出包（可多卷）、单份日志 |
+| `latest` | 本地最近一次方案：最新失败 / 指定任务最近一次 / 最近一次任务链 | `debug/` 目录、安装根、`maafw*.log` |
 | `whiteboard` | 白板图片统一成 png 并改写 `.canvas` / `.md` 里的引用 | `docs/白板/` |
 
-本地日志检索见 [logs 用法](../logs/README.md)。drawing 消费日志规则并绘图，现有 `flow` / `cases` / `whiteboard` 行为不变；本次职责拆分未将历史 cases 遥测编排全部迁移。
+本地日志检索见 [logs 用法](../logs/README.md)。drawing 消费日志规则并绘图，现有 `flow` / `cases` / `latest` / `whiteboard` 行为不变；本次职责拆分未将历史 cases 遥测编排全部迁移。
 
 ## `flow`：一段日志 → 一张图
 
@@ -159,6 +160,66 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 名字里可能带 `_已修复待发版`（提交已修、还没发版）或 `_疑似过时`（节点定义改过）；已修复待发版时不再叠加疑似过时标记，旧图正常增量重跑即可更新。命名规则、增量判据、批量模式的取舍、证据包布局见 [docs/packs.md](./docs/packs.md)。
 
 遥测侧的入口是 `python -m tools.sentry.cli flow`，它转发到 `cases`，产出目录一致。
+
+## `latest`：常用本地绘制方案（最近一次）
+
+把历史会话里反复出现的“本地最近一次”选择做成命令：先扫本地 `debug/` 的当前与轮转日志，
+按任务名和失败状态选出任务，再复用 `cases` 的渲染与 `images/` 现场图导出。默认**纯离线**
+（不刷新遥测库），适合用户只给了安装根或 `debug/`、不想先找 `task_id` 的场景。
+
+```bash
+# 最新一次失败（task end ret=false；日志没有收尾时看任务窗口内的 on_error 现场图）
+python tools/drawing/cli.py latest D:/MaaAshArms/debug --failed
+
+# 某个任务最近一次：界面 label / 接口 name / entry 都认
+python tools/drawing/cli.py latest D:/MaaAshArms --task 每日赠礼
+python tools/drawing/cli.py latest D:/Downloads/debug --task Gift
+python tools/drawing/cli.py latest D:/Downloads/debug --task TaskGift
+
+# 最近一次失败所在的那次启动（同一 Px）整条任务链
+python tools/drawing/cli.py latest D:/Downloads/debug --failed --run
+
+# 某任务在窗口内每次运行各画一张（默认 --days 14，0=不限）
+python tools/drawing/cli.py latest D:/Downloads/debug --task 启动游戏 --all --days 1
+
+# 只预览选中任务，不画
+python tools/drawing/cli.py latest D:/Downloads/debug --failed --list
+```
+
+不给路径时依次检查工作区 `debug/`、`D:/MaaAshArms*/debug`、`D:/AUTO-MAS/data/mfw/*/debug`、
+`D:/Downloads/debug` 和 `MAA_DRAWING_LOCAL_ROOT/debug`；`PATH` 可以是安装根（含 `debug/`）、
+`debug/` 目录本身或单份 `maafw*.log`。`--run` 只取**同一份日志、同一 Px** 的任务：一次启动
+跨轮转日志时不会把 `.bak` 里的前半段拼进来。
+
+### `latest` 参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `paths`（位置，可多个） | 安装根、`debug/` 目录或单份 `maafw*.log`；不给时用默认本地根 |
+| `--task NAME` | 任务过滤：界面 `label`（每日赠礼）、`name`（Gift）、`entry`（TaskGift）都认，大小写不敏感 |
+| `--failed` | 只选失败任务；失败 = `task end` 的 `ret=false`，没有任务收尾时用任务窗口内的 `on_error/` 现场图兜底 |
+| `--run` | 画基准任务所在那次启动（同一 `Px`）的全部任务；与 `--failed` 一起用时以最近一次失败为基准，仍画整条链 |
+| `--all` | 把匹配到的每次运行各画一张（默认只画最近一次）；与 `--run` 互斥 |
+| `--days N` | 只看最近 N 天内开始的任务（默认 14；`0` = 不限） |
+| `--list` | 只列出选中任务（时间 / 进程 / task_id / 入口 / 状态 / 日志），不画图 |
+| `--outdir` / `--no-thumbs` / `--force` / `--mermaid` | 同 `cases` |
+| `--no-telemetry` | 兼容旧命令写法；`latest` 默认纯离线，没有遥测可关 |
+| `--log-level` / `--log-file` | 同 `flow`（默认 `temp/logs/drawing_latest_…`） |
+
+产物与 `cases` 一致：`<outdir>/<任务名>_task<id>_px<进程>_命中日志[_疑似过时].png`；本次实际贴上的
+现场图复制到同目录 `images/`。
+
+### 常用绘制方案速查
+
+| 我要画 | 命令 |
+| --- | --- |
+| 本地最新一次失败 | `latest --failed` |
+| 本地某个任务的最近一次 | `latest --task 每日赠礼` |
+| 本地最近一次任务链 | `latest --failed --run` |
+| 本地某个任务的所有运行 | `latest --task 启动游戏 --all --days 1` |
+| 本地整份日志的全部任务 | `cases --case <debug/> --all-tasks` |
+| 按版本批量重绘遥测图 | `cases --telemetry-bulk --telemetry-version ">=v1.0.0-beta.100"` |
+| 单个遥测问题 | `python -m tools.sentry.cli evidence --issue PYTHON-XX` 后接 `cases --case temp/evidence/PYTHON-XX/debug` |
 
 ## `whiteboard`：白板图片统一成 png
 

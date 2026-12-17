@@ -39,7 +39,7 @@ flowchart TD
     I8 --> Z
     B -->|telemetry| L1[刷新 issue 索引] --> L2[离线匹配] --> Z
     B -->|flow| D1[转发 drawing] --> Z
-    B -->|selftest| Q1[29 项纯逻辑检查] --> Z
+    B -->|selftest| Q1[30 项纯逻辑检查] --> Z
     F6 --> Z
     R6 --> Z
     T6 --> Z
@@ -105,7 +105,7 @@ Fixes/Closes/Resolves → 合并显式 issue → 读取本地状态。
 ### telemetry / flow / selftest
 
 `telemetry` 刷新本地 issue 索引并支持离线匹配；`flow` 转发到 drawing；
-`selftest` 按固定 CHECKS 顺序运行 29 项纯逻辑检查。
+`selftest` 按固定 CHECKS 顺序运行 30 项纯逻辑检查。
 
 ## 不可改变的契约
 

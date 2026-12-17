@@ -39,4 +39,4 @@ python tools/logs/cli.py inspect D:/Downloads/debug --view search --level ERR --
 
 `search` 保留源文件和 1 起算行号、原文截断标志；`tasks` 的 `framework_ret` 仅表示框架返回，不保证业务完成。同一任务跨轮转文件的记录分别保留，不自动合并身份。
 
-筛选及证据边界详见 [inspect 用法](docs/inspect.md)。需要绘图时，选中实际日志文件后使用 [drawing](../drawing/README.md)；drawing 消费日志规则并绘图，现有 `flow` / `cases` / `whiteboard` 行为不变。本次职责拆分未将历史 cases 遥测编排全部迁移。
+筛选及证据边界详见 [inspect 用法](docs/inspect.md)。需要绘图时，选中实际日志文件后使用 [drawing](../drawing/README.md)；drawing 消费日志规则并绘图，现有 `flow` / `cases` / `latest` / `whiteboard` 行为不变。本次职责拆分未将历史 cases 遥测编排全部迁移。

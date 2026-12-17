@@ -1844,3 +1844,153 @@ def check_scene_images() -> list[str]:
         "本地任务现场图命名与记录 / 多次启动确认阈值 / 错配重拉的门槛 各有断言"
         " / flow 的现场图复制（单张/多张/同秒/幂等/覆盖） 各有断言"
     ]
+
+
+def check_latest_selection() -> list[str]:
+    """`latest` 的本地任务选择：任务收尾、失败判定、任务名匹配、最近一次/整条任务链。
+
+    只测纯选择逻辑，不渲染图片。合成日志里不放真实 `temp/` 数据；现场图只建文件名，
+    用来覆盖“日志没有 task end 时按任务窗口内的 on_error 判断失败”这条兜底。
+    """
+    import shutil as _shutil
+    from pathlib import Path as _Path
+
+    root = _Path(__file__).resolve().parents[4]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from tools.drawing.lib.flowlog.logparse import scan_tasks
+    from tools.drawing.lib.latest import (
+        collect_candidates,
+        discover_logs,
+        pick_candidates,
+        task_matches,
+    )
+
+    tmp = root / "temp" / "flow" / "_selftest_latest"
+    _shutil.rmtree(tmp, ignore_errors=True)
+    debug = tmp / "debug"
+    (debug / "on_error").mkdir(parents=True)
+
+    def raw(ts: str, msg: str, px: str = "Px1") -> str:
+        return f"[2026-01-01 {ts}][INF][{px}][Tx1][PipelineTask.cpp][L1][MaaNS::T] {msg}"
+
+    def start(ts: str, entry_name: str, tid: int, px: str = "Px1") -> str:
+        return raw(
+            ts,
+            f'task start: [cb_detail={{"entry":"{entry_name}","hash":"h",'
+            f'"task_id":{tid},"uuid":"u"}}]',
+            px,
+        )
+
+    def done(ts: str, name: str, tid: int, px: str = "Px1") -> str:
+        return raw(
+            ts,
+            f'PipelineTask node done [result={{"name":"{name}","node_id":1,'
+            f'"reco_id":1,"completed":true}}] [task_id_={tid}]',
+            px,
+        )
+
+    def end(ts: str, entry_name: str, tid: int, ret: bool, px: str = "Px1") -> str:
+        return raw(
+            ts,
+            f'task end: [cb_detail={{"entry":"{entry_name}","hash":"h",'
+            f'"task_id":{tid},"uuid":"u"}}] [ret={str(ret).lower()}]',
+            px,
+        )
+
+    main_log = debug / "maafw.log"
+    main_log.write_text(
+        "\n".join(
+            [
+                start("09:00:00.000", "TaskGift", 1),
+                done("09:00:01.000", "GiftClick", 1),
+                end("09:00:02.000", "TaskGift", 1, True),
+                start("09:30:00.000", "TaskTrain", 2),
+                done("09:30:01.000", "TrainClick", 2),
+                end("09:30:02.000", "TaskTrain", 2, False),
+                start("10:00:00.000", "TaskEscort", 3, "Px2"),
+                done("10:00:01.000", "EscortClick", 3, "Px2"),
+                end("10:00:02.000", "TaskEscort", 3, True, "Px2"),
+                start("10:40:00.000", "TaskGift", 4),
+                done("10:40:30.000", "GiftClick", 4),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (debug / "on_error" / "2026.01.01-10.41.00.000_Node.png").write_bytes(b"x")
+
+    older_log = debug / "maafw.bak.2026.01.01-08.00.00.000.log"
+    older_log.write_text(
+        "\n".join(
+            [
+                start("07:50:00.000", "TaskFactory", 5),
+                done("07:50:01.000", "FactoryClick", 5),
+                raw(
+                    "07:50:02.000",
+                    '[msg=Tasker.Task.Failed] [details={"entry":"TaskFactory","task_id":5}]',
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    refs = {task.task_id: task for task in scan_tasks(str(main_log))}
+    _eq(refs[1].ret, True, "task end ret=true")
+    _eq(
+        (refs[2].ret, refs[2].failure),
+        (False, "任务结束失败"),
+        "task end ret=false 是失败",
+    )
+    older_refs = {task.task_id: task for task in scan_tasks(str(older_log))}
+    _eq(
+        (older_refs[5].ret, older_refs[5].failure),
+        (None, "Tasker 报告失败"),
+        "没有 task end 时 Tasker.Task.Failed 也记为失败",
+    )
+
+    _eq(task_matches(refs[1], "每日赠礼"), True, "面板 label 匹配")
+    _eq(task_matches(refs[1], "Gift"), True, "接口 name 匹配")
+    _eq(task_matches(refs[1], "TaskGift"), True, "entry 匹配")
+    _eq(task_matches(refs[1], "防卫局"), False, "不相关任务不匹配")
+
+    logs = discover_logs([str(debug)], days=0)
+    _eq(len(logs), 2, "debug 目录的两份日志都发现")
+    candidates = collect_candidates([str(main_log)], days=0)
+    _eq(
+        [candidate.task.task_id for candidate in candidates],
+        [1, 2, 3, 4],
+        "候选按任务开始时间排序",
+    )
+    _eq(
+        pick_candidates(candidates)[0].task.task_id,
+        4,
+        "默认选最近一次任务",
+    )
+    _eq(
+        pick_candidates(candidates, failed=True)[0].task.task_id,
+        4,
+        "最近一次失败（按任务窗口内的现场图兜底）",
+    )
+    _eq(
+        [candidate.task.task_id for candidate in pick_candidates(candidates, run=True)],
+        [1, 2, 4],
+        "最近一次任务所在 Px 的整条任务链",
+    )
+    _eq(
+        [
+            candidate.task.task_id
+            for candidate in pick_candidates(candidates, failed=True, run=True)
+        ],
+        [1, 2, 4],
+        "以最近一次失败为基准时仍画整条链",
+    )
+    gift = collect_candidates([str(main_log)], "每日赠礼", days=0)
+    _eq([candidate.task.task_id for candidate in gift], [1, 4], "按任务名筛出每次运行")
+
+    _shutil.rmtree(tmp, ignore_errors=True)
+    return [
+        "task end ret / Tasker 失败兜底 / label-name-entry 匹配 / "
+        "最近一次任务 / 最近一次失败 / 整条任务链 / 按任务名筛全部运行 各有断言"
+    ]

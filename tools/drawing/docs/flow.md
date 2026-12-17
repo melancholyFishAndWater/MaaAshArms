@@ -24,12 +24,13 @@ flowchart TD
     C6 --> C8[现场图按失败时刻导出]
     C7 --> C8
     C8 --> C9[按 issue/origin 清理并保存 manifest]
+    B -->|latest| L1[扫本地当前与轮转日志] --> L2[按任务名/失败状态选最近一次] --> L3[run_case 渲染] --> L4[复制现场图并保存 manifest]
     B -->|whiteboard| W1[扫描图片和引用] --> W2[转换并校验] --> W3[原子替换引用] --> W4[check/dry-run/错误码]
 ```
 
 ## 入口与分发
 
-`tools/drawing/cli.py` 只负责 `flow`、`cases`、`whiteboard` 的命令派发和延迟
+`tools/drawing/cli.py` 只负责 `flow`、`cases`、`latest`、`whiteboard` 的命令派发和延迟
 导入。`flow_from_log.py` 与 `flow_cases.py` 是兼容入口包装；核心实现分别在
 `lib/flowlog/` 与 `lib/cases/`。
 
@@ -61,6 +62,17 @@ flowchart TD
 5. 批量结束按 issue、`origin`、failed_issues 和本轮集合清理 PNG/Mermaid/现场图；
    单包 `origin=case` 在 issue 仍存在时不删除。
 6. 保存 schema 2 manifest 和统计；只有失败且没有任何成功绘制时返回 1。
+
+## latest
+
+1. `discover_logs()` 展开安装根 / `debug/` / 单份日志；没给路径时检查已知本地根，
+   并按日志 mtime 与任务开始时间过滤 `--days`。
+2. `collect_candidates()` 用 `scan_tasks()` 取任务，读 `task end ret=false` /
+   `Tasker.Task.Failed`；没有任务收尾时用任务窗口内的 `on_error/` 抓图时刻兜底。
+3. `task_matches()` 按 `interface.json` 的 label / name / entry 匹配 `--task`；
+   `pick_candidates()` 选最近一次、最近一次失败，或同一 `Px` 的整条任务链。
+4. 每个任务走 `cases.runner.run_case()`（与 `cases` 同一渲染与 manifest），
+   本次实际贴上的现场图复制到 `<outdir>/images/`。
 
 ## whiteboard
 

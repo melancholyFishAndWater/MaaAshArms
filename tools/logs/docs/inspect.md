@@ -2,7 +2,7 @@
 
 入口是 `python tools/logs/cli.py inspect PATH [PATH ...]`，必须写 `inspect` 子命令，不支持在 CLI 后直接传裸路径。只读已解压目录或单份 `.log`；不解压归档、不联网、不驱动设备、不产生缓存。
 
-`logs` 只读本地数据，不依赖 drawing 或 sentry。需要绘图时，由 drawing 消费日志规则并绘图；现有 `flow` / `cases` / `whiteboard` 行为不变。本次职责拆分未将历史 cases 遥测编排全部迁移。
+`logs` 只读本地数据，不依赖 drawing 或 sentry。需要绘图时，由 drawing 消费日志规则并绘图；现有 `flow` / `cases` / `latest` / `whiteboard` 行为不变。本次职责拆分未将历史 cases 遥测编排全部迁移。
 
 ## 推荐调用顺序
 

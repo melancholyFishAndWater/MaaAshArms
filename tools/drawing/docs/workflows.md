@@ -3,7 +3,7 @@
 面向维护者、日志分析人员与 AI 助手。所有命令从仓库根执行；示例中的问题号、任务号和目录须换成实际值。
 本页描述已有能力，不自动下载数据、不执行设备任务、不修改任务配置。
 
-本地数据检索使用 logs，logs 不依赖 drawing / sentry；drawing 消费日志规则并绘图。现有 `flow` / `cases` / `whiteboard` 行为不变，本次职责拆分未将历史 cases 遥测编排全部迁移。
+本地数据检索使用 logs，logs 不依赖 drawing / sentry；drawing 消费日志规则并绘图。现有 `flow` / `cases` / `latest` / `whiteboard` 行为不变，本次职责拆分未将历史 cases 遥测编排全部迁移。
 
 - 绘图参数：[drawing README](../README.md)
 - 遥测命令：[sentry README](../../sentry/README.md)
@@ -61,8 +61,20 @@ python tools/drawing/cli.py flow D:/Downloads/debug/maafw.log --task-id 20000009
 ```
 
 日志已轮转时，对实际包含该运行的文件执行上述命令。`task_id` 可跨进程复用，必要时同时限制 `--pid`、`--from` 和 `--to`。
+如果只想看“最近一次失败”或某个任务最近一次，直接让 `latest` 选：
+
+```powershell
+python tools/drawing/cli.py latest D:/Downloads/debug --failed --list
+python tools/drawing/cli.py latest D:/Downloads/debug --task 每日赠礼 --list
+```
 
 ### 3. 先保证本地任务出图，不以 issue 是否存在为门槛
+
+```powershell
+python tools/drawing/cli.py latest D:/Downloads/debug --failed --outdir temp/flow-local-review
+```
+
+要指定任务号或时间窗时仍用 `cases`：
 
 ```powershell
 python tools/drawing/cli.py cases --case D:/Downloads/debug/maafw.log --task-id 200000096 --pid Px7192 --no-telemetry --outdir temp/flow-local-review
@@ -217,6 +229,7 @@ python -m tools.sentry.cli issue-resolve --status
 | --- | --- |
 | Sentry flow 转发 | `tools/sentry/cli.py` 的 REPORTS |
 | 联动编排与完整度选择 | `tools/drawing/lib/cases/cli.py` |
+| 本地最近一次选择（latest） | `tools/drawing/lib/latest.py` |
 | 包身份与失败任务定位 | `tools/drawing/lib/cases/evidence.py` |
 | 本地内容对账/独立事件核验 | `tools/drawing/lib/cases/local_release.py` |
 | 渲染与增量 | `tools/drawing/lib/cases/runner.py`、`tools/drawing/lib/flowlog/render.py` |

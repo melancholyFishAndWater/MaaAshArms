@@ -1,11 +1,12 @@
 #!/usr/bin/env python
-"""tools/drawing 的统一入口：日志 → 流程图、证据包批量出图、白板图片。
+"""tools/drawing 的统一入口：日志 → 流程图、证据包批量出图、本地最近一次方案、白板图片。
 
     python tools/drawing/cli.py flow <日志> [--vision ...] …
     python tools/drawing/cli.py cases --case <证据包> …
+    python tools/drawing/cli.py latest <debug目录|安装根> [--failed|--task ...]
     python tools/drawing/cli.py whiteboard …
 
-三个子命令分别对应 `flow_from_log.py` / `flow_cases.py` / `whiteboard_images.py`，
+四个子命令分别对应 `flow_from_log.py` / `flow_cases.py` / `latest.py` / `whiteboard_images.py`，
 参数、帮助文本与退出码原样转发（实现都在 `lib/` 下）。不带子命令或 `-h` 时只打印这份总览。
 """
 
@@ -32,6 +33,10 @@ COMMANDS: dict[str, tuple[str, str]] = {
         "把证据包渲染成流程图 / 遥测批量出图（原 flow_cases.py）",
         "tools.drawing.lib.flow_cases:main",
     ),
+    "latest": (
+        "本地最近一次绘制方案：最新失败 / 指定任务最近一次 / 最近一次任务链",
+        "tools.drawing.lib.latest:main",
+    ),
     "whiteboard": (
         "白板图片整理（原 whiteboard_images.py）",
         "tools.drawing.lib.whiteboard_images:main",
@@ -42,7 +47,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
 def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=prog or "python tools/drawing/cli.py",
-        description="日志 → 流程图、证据包批量出图、白板图片。",
+        description="日志 → 流程图、证据包批量出图、本地最近一次方案、白板图片。",
     )
     subparsers = parser.add_subparsers(dest="command", metavar="COMMAND")
     for name, (description, _target) in COMMANDS.items():
