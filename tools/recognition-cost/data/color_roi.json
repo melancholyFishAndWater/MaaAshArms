@@ -1,0 +1,2197 @@
+{
+  "meta": {
+    "maafw": "v5.15.0",
+    "binary_path": "E:\\SharedFile\\project\\Github\\MaaAshArms\\deps\\bin",
+    "created": "2026-12-17T21:32:03+08:00",
+    "repeat": 15,
+    "warmup_rounds": 1,
+    "burn_seconds": 20.0,
+    "frame": "noise 0-249 + 100x100 green(0,255,0) at (8,8)",
+    "green_patch": [
+      8,
+      8,
+      100,
+      100
+    ],
+    "groups": {
+      "A": {
+        "method": 4,
+        "connected": false,
+        "lower": [
+          0,
+          255,
+          0
+        ],
+        "upper": [
+          0,
+          255,
+          0
+        ]
+      },
+      "B": {
+        "method": 4,
+        "connected": true,
+        "lower": [
+          0,
+          255,
+          0
+        ],
+        "upper": [
+          0,
+          255,
+          0
+        ]
+      },
+      "C": {
+        "method": 40,
+        "connected": false,
+        "lower": [
+          60,
+          255,
+          255
+        ],
+        "upper": [
+          60,
+          255,
+          255
+        ]
+      }
+    }
+  },
+  "A": {
+    "color-A-64x64": {
+      "spec": {
+        "case": "color-A-64x64",
+        "group": "A",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          64,
+          64
+        ],
+        "area": 4096,
+        "method": 4,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 0.0,
+      "cost_min": 0.0,
+      "cost_max": 0.0,
+      "cost_raw": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wall_median": 11.05920000554761,
+      "wall_min": 9.189100004732609,
+      "wall_max": 12.192200003482867,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          56,
+          56
+        ]
+      ],
+      "texts": []
+    },
+    "color-A-128x128": {
+      "spec": {
+        "case": "color-A-128x128",
+        "group": "A",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          128,
+          128
+        ],
+        "area": 16384,
+        "method": 4,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 0.0,
+      "cost_min": 0.0,
+      "cost_max": 0.0,
+      "cost_raw": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wall_median": 11.40550000127405,
+      "wall_min": 9.48900000366848,
+      "wall_max": 16.461599996546283,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-A-256x256": {
+      "spec": {
+        "case": "color-A-256x256",
+        "group": "A",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          256,
+          256
+        ],
+        "area": 65536,
+        "method": 4,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 0.0,
+      "cost_min": 0.0,
+      "cost_max": 1.0,
+      "cost_raw": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wall_median": 12.059499997121748,
+      "wall_min": 10.339000000385568,
+      "wall_max": 14.001299998199102,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-A-512x512": {
+      "spec": {
+        "case": "color-A-512x512",
+        "group": "A",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "area": 262144,
+        "method": 4,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 3.0,
+      "cost_min": 2.0,
+      "cost_max": 4.0,
+      "cost_raw": [
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        2.0,
+        3.0,
+        2.0,
+        2.0,
+        3.0,
+        2.0,
+        2.0,
+        2.0,
+        4.0,
+        3.0
+      ],
+      "wall_median": 14.34289999451721,
+      "wall_min": 12.463800005207304,
+      "wall_max": 18.483899999409914,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-A-640x360": {
+      "spec": {
+        "case": "color-A-640x360",
+        "group": "A",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          640,
+          360
+        ],
+        "area": 230400,
+        "method": 4,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 2.0,
+      "cost_min": 2.0,
+      "cost_max": 2.0,
+      "cost_raw": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "wall_median": 13.749199999438133,
+      "wall_min": 12.248800005181693,
+      "wall_max": 15.791500001796521,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-A-640x640": {
+      "spec": {
+        "case": "color-A-640x640",
+        "group": "A",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          640,
+          640
+        ],
+        "area": 409600,
+        "method": 4,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 5.0,
+      "cost_min": 4.0,
+      "cost_max": 11.0,
+      "cost_raw": [
+        6.0,
+        5.0,
+        11.0,
+        5.0,
+        5.0,
+        5.0,
+        5.0,
+        4.0,
+        5.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        5.0,
+        5.0
+      ],
+      "wall_median": 16.304199998558033,
+      "wall_min": 13.243499997770414,
+      "wall_max": 25.139299999864306,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-A-960x540": {
+      "spec": {
+        "case": "color-A-960x540",
+        "group": "A",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          960,
+          540
+        ],
+        "area": 518400,
+        "method": 4,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 6.0,
+      "cost_min": 5.0,
+      "cost_max": 7.0,
+      "cost_raw": [
+        7.0,
+        7.0,
+        6.0,
+        7.0,
+        7.0,
+        6.0,
+        6.0,
+        6.0,
+        6.0,
+        5.0,
+        5.0,
+        6.0,
+        5.0,
+        6.0,
+        7.0
+      ],
+      "wall_median": 18.53389999450883,
+      "wall_min": 14.93760000448674,
+      "wall_max": 21.3036999994074,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-A-1280x64": {
+      "spec": {
+        "case": "color-A-1280x64",
+        "group": "A",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          1280,
+          64
+        ],
+        "area": 81920,
+        "method": 4,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 1.0,
+      "cost_min": 0.0,
+      "cost_max": 1.0,
+      "cost_raw": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wall_median": 12.004299998807255,
+      "wall_min": 10.23929999792017,
+      "wall_max": 21.41509999637492,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          56
+        ]
+      ],
+      "texts": []
+    },
+    "color-A-114x720": {
+      "spec": {
+        "case": "color-A-114x720",
+        "group": "A",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          114,
+          720
+        ],
+        "area": 82080,
+        "method": 4,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 1.0,
+      "cost_min": 1.0,
+      "cost_max": 1.0,
+      "cost_raw": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wall_median": 12.359600004856475,
+      "wall_min": 9.902099998726044,
+      "wall_max": 19.091399997705594,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-A-1280x720": {
+      "spec": {
+        "case": "color-A-1280x720",
+        "group": "A",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "area": 921600,
+        "method": 4,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 12.0,
+      "cost_min": 10.0,
+      "cost_max": 18.0,
+      "cost_raw": [
+        18.0,
+        13.0,
+        12.0,
+        14.0,
+        13.0,
+        12.0,
+        13.0,
+        11.0,
+        11.0,
+        11.0,
+        10.0,
+        10.0,
+        10.0,
+        12.0,
+        14.0
+      ],
+      "wall_median": 23.033900004520547,
+      "wall_min": 20.251699999789707,
+      "wall_max": 31.16980000049807,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    }
+  },
+  "B": {
+    "color-B-64x64": {
+      "spec": {
+        "case": "color-B-64x64",
+        "group": "B",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          64,
+          64
+        ],
+        "area": 4096,
+        "method": 4,
+        "connected": true
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 0.0,
+      "cost_min": 0.0,
+      "cost_max": 0.0,
+      "cost_raw": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wall_median": 10.859299996809568,
+      "wall_min": 9.449400000448804,
+      "wall_max": 12.845299999753479,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          56,
+          56
+        ]
+      ],
+      "texts": []
+    },
+    "color-B-128x128": {
+      "spec": {
+        "case": "color-B-128x128",
+        "group": "B",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          128,
+          128
+        ],
+        "area": 16384,
+        "method": 4,
+        "connected": true
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 0.0,
+      "cost_min": 0.0,
+      "cost_max": 0.0,
+      "cost_raw": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wall_median": 11.16540000657551,
+      "wall_min": 9.732099999382626,
+      "wall_max": 13.16450000012992,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-B-256x256": {
+      "spec": {
+        "case": "color-B-256x256",
+        "group": "B",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          256,
+          256
+        ],
+        "area": 65536,
+        "method": 4,
+        "connected": true
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 1.0,
+      "cost_min": 1.0,
+      "cost_max": 1.0,
+      "cost_raw": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wall_median": 12.142700004915241,
+      "wall_min": 10.728799999924377,
+      "wall_max": 19.90749999822583,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-B-512x512": {
+      "spec": {
+        "case": "color-B-512x512",
+        "group": "B",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "area": 262144,
+        "method": 4,
+        "connected": true
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 6.0,
+      "cost_min": 4.0,
+      "cost_max": 7.0,
+      "cost_raw": [
+        7.0,
+        6.0,
+        6.0,
+        6.0,
+        6.0,
+        5.0,
+        5.0,
+        4.0,
+        6.0,
+        6.0,
+        5.0,
+        5.0,
+        5.0,
+        5.0,
+        6.0
+      ],
+      "wall_median": 16.97190000413684,
+      "wall_min": 15.143499993428122,
+      "wall_max": 19.856900005834177,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-B-640x360": {
+      "spec": {
+        "case": "color-B-640x360",
+        "group": "B",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          640,
+          360
+        ],
+        "area": 230400,
+        "method": 4,
+        "connected": true
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 5.0,
+      "cost_min": 4.0,
+      "cost_max": 6.0,
+      "cost_raw": [
+        6.0,
+        6.0,
+        5.0,
+        5.0,
+        5.0,
+        4.0,
+        5.0,
+        5.0,
+        5.0,
+        5.0,
+        4.0,
+        4.0,
+        4.0,
+        5.0,
+        5.0
+      ],
+      "wall_median": 16.683499998180196,
+      "wall_min": 14.62090000131866,
+      "wall_max": 19.776100001763552,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-B-640x640": {
+      "spec": {
+        "case": "color-B-640x640",
+        "group": "B",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          640,
+          640
+        ],
+        "area": 409600,
+        "method": 4,
+        "connected": true
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 9.0,
+      "cost_min": 7.0,
+      "cost_max": 11.0,
+      "cost_raw": [
+        10.0,
+        9.0,
+        10.0,
+        10.0,
+        11.0,
+        8.0,
+        9.0,
+        7.0,
+        8.0,
+        9.0,
+        8.0,
+        9.0,
+        7.0,
+        10.0,
+        9.0
+      ],
+      "wall_median": 20.443100002012216,
+      "wall_min": 16.737499994633254,
+      "wall_max": 23.356999998213723,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-B-960x540": {
+      "spec": {
+        "case": "color-B-960x540",
+        "group": "B",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          960,
+          540
+        ],
+        "area": 518400,
+        "method": 4,
+        "connected": true
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 11.0,
+      "cost_min": 9.0,
+      "cost_max": 17.0,
+      "cost_raw": [
+        14.0,
+        14.0,
+        13.0,
+        17.0,
+        11.0,
+        11.0,
+        15.0,
+        11.0,
+        11.0,
+        11.0,
+        10.0,
+        11.0,
+        9.0,
+        12.0,
+        11.0
+      ],
+      "wall_median": 23.210500003187917,
+      "wall_min": 19.39190000121016,
+      "wall_max": 32.44450000056531,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-B-1280x64": {
+      "spec": {
+        "case": "color-B-1280x64",
+        "group": "B",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          1280,
+          64
+        ],
+        "area": 81920,
+        "method": 4,
+        "connected": true
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 1.0,
+      "cost_min": 1.0,
+      "cost_max": 2.0,
+      "cost_raw": [
+        2.0,
+        2.0,
+        1.0,
+        2.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        2.0
+      ],
+      "wall_median": 12.939299995196052,
+      "wall_min": 11.339500000758562,
+      "wall_max": 17.130300002463628,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          56
+        ]
+      ],
+      "texts": []
+    },
+    "color-B-114x720": {
+      "spec": {
+        "case": "color-B-114x720",
+        "group": "B",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          114,
+          720
+        ],
+        "area": 82080,
+        "method": 4,
+        "connected": true
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 1.0,
+      "cost_min": 1.0,
+      "cost_max": 2.0,
+      "cost_raw": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wall_median": 12.672199998633005,
+      "wall_min": 10.771700006444007,
+      "wall_max": 15.697800001362339,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-B-1280x720": {
+      "spec": {
+        "case": "color-B-1280x720",
+        "group": "B",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "area": 921600,
+        "method": 4,
+        "connected": true
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 21.0,
+      "cost_min": 18.0,
+      "cost_max": 26.0,
+      "cost_raw": [
+        23.0,
+        23.0,
+        23.0,
+        26.0,
+        22.0,
+        21.0,
+        21.0,
+        18.0,
+        21.0,
+        18.0,
+        19.0,
+        19.0,
+        18.0,
+        19.0,
+        19.0
+      ],
+      "wall_median": 31.299500005843583,
+      "wall_min": 27.774399997724686,
+      "wall_max": 38.74799999903189,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    }
+  },
+  "C": {
+    "color-C-64x64": {
+      "spec": {
+        "case": "color-C-64x64",
+        "group": "C",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          64,
+          64
+        ],
+        "area": 4096,
+        "method": 40,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 0.0,
+      "cost_min": 0.0,
+      "cost_max": 0.0,
+      "cost_raw": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wall_median": 10.392799995315727,
+      "wall_min": 9.014099996420555,
+      "wall_max": 12.938699997903313,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          56,
+          56
+        ]
+      ],
+      "texts": []
+    },
+    "color-C-128x128": {
+      "spec": {
+        "case": "color-C-128x128",
+        "group": "C",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          128,
+          128
+        ],
+        "area": 16384,
+        "method": 40,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 0.0,
+      "cost_min": 0.0,
+      "cost_max": 0.0,
+      "cost_raw": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wall_median": 10.920699998678174,
+      "wall_min": 9.421299997484311,
+      "wall_max": 14.852499996777624,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-C-256x256": {
+      "spec": {
+        "case": "color-C-256x256",
+        "group": "C",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          256,
+          256
+        ],
+        "area": 65536,
+        "method": 40,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 2.0,
+      "cost_min": 1.0,
+      "cost_max": 2.0,
+      "cost_raw": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        1.0,
+        1.0,
+        2.0,
+        1.0,
+        2.0,
+        2.0
+      ],
+      "wall_median": 12.729699999908917,
+      "wall_min": 11.817799997515976,
+      "wall_max": 21.169100000406615,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-C-512x512": {
+      "spec": {
+        "case": "color-C-512x512",
+        "group": "C",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "area": 262144,
+        "method": 40,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 5.0,
+      "cost_min": 4.0,
+      "cost_max": 6.0,
+      "cost_raw": [
+        5.0,
+        5.0,
+        5.0,
+        6.0,
+        5.0,
+        5.0,
+        5.0,
+        6.0,
+        5.0,
+        5.0,
+        4.0,
+        5.0,
+        4.0,
+        5.0,
+        5.0
+      ],
+      "wall_median": 16.685499998857267,
+      "wall_min": 14.704399996844586,
+      "wall_max": 18.80389999860199,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-C-640x360": {
+      "spec": {
+        "case": "color-C-640x360",
+        "group": "C",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          640,
+          360
+        ],
+        "area": 230400,
+        "method": 40,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 4.0,
+      "cost_min": 4.0,
+      "cost_max": 7.0,
+      "cost_raw": [
+        5.0,
+        7.0,
+        5.0,
+        5.0,
+        5.0,
+        5.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        5.0,
+        4.0
+      ],
+      "wall_median": 15.926799998851493,
+      "wall_min": 13.978299997688737,
+      "wall_max": 20.99300000554649,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-C-640x640": {
+      "spec": {
+        "case": "color-C-640x640",
+        "group": "C",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          640,
+          640
+        ],
+        "area": 409600,
+        "method": 40,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 8.0,
+      "cost_min": 7.0,
+      "cost_max": 17.0,
+      "cost_raw": [
+        17.0,
+        9.0,
+        10.0,
+        9.0,
+        8.0,
+        10.0,
+        7.0,
+        8.0,
+        7.0,
+        7.0,
+        7.0,
+        7.0,
+        7.0,
+        15.0,
+        8.0
+      ],
+      "wall_median": 18.791099995723926,
+      "wall_min": 16.758400000981055,
+      "wall_max": 33.206399995833635,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-C-960x540": {
+      "spec": {
+        "case": "color-C-960x540",
+        "group": "C",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          960,
+          540
+        ],
+        "area": 518400,
+        "method": 40,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 10.0,
+      "cost_min": 8.0,
+      "cost_max": 14.0,
+      "cost_raw": [
+        14.0,
+        12.0,
+        11.0,
+        12.0,
+        13.0,
+        10.0,
+        10.0,
+        9.0,
+        10.0,
+        8.0,
+        9.0,
+        9.0,
+        11.0,
+        10.0,
+        11.0
+      ],
+      "wall_median": 21.70019999903161,
+      "wall_min": 18.91299999988405,
+      "wall_max": 26.673899999877904,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-C-1280x64": {
+      "spec": {
+        "case": "color-C-1280x64",
+        "group": "C",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          1280,
+          64
+        ],
+        "area": 81920,
+        "method": 40,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 2.0,
+      "cost_min": 2.0,
+      "cost_max": 3.0,
+      "cost_raw": [
+        3.0,
+        3.0,
+        3.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "wall_median": 13.28510000166716,
+      "wall_min": 11.573700001463294,
+      "wall_max": 16.550699998333585,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          56
+        ]
+      ],
+      "texts": []
+    },
+    "color-C-114x720": {
+      "spec": {
+        "case": "color-C-114x720",
+        "group": "C",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          114,
+          720
+        ],
+        "area": 82080,
+        "method": 40,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 2.0,
+      "cost_min": 2.0,
+      "cost_max": 3.0,
+      "cost_raw": [
+        3.0,
+        3.0,
+        2.0,
+        3.0,
+        2.0,
+        3.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "wall_median": 13.868000001821201,
+      "wall_min": 11.991599996690638,
+      "wall_max": 16.788099994300865,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    },
+    "color-C-1280x720": {
+      "spec": {
+        "case": "color-C-1280x720",
+        "group": "C",
+        "frame": "noise+green100",
+        "entry": "ColorBench",
+        "roi": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "area": 921600,
+        "method": 40,
+        "connected": false
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 19.0,
+      "cost_min": 16.0,
+      "cost_max": 26.0,
+      "cost_raw": [
+        24.0,
+        24.0,
+        25.0,
+        22.0,
+        19.0,
+        19.0,
+        17.0,
+        26.0,
+        20.0,
+        17.0,
+        16.0,
+        16.0,
+        17.0,
+        18.0,
+        18.0
+      ],
+      "wall_median": 30.98189999582246,
+      "wall_min": 25.942899999790825,
+      "wall_max": 42.681099999754224,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "ColorBench"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          100,
+          100
+        ]
+      ],
+      "texts": []
+    }
+  },
+  "TM": {
+    "tm-ctl-128x128": {
+      "spec": {
+        "case": "tm-ctl-128x128",
+        "group": "TM",
+        "frame": "noise+green100+tm40",
+        "entry": "TMControl",
+        "roi": [
+          0,
+          0,
+          128,
+          128
+        ],
+        "area": 16384
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 3.0,
+      "cost_min": 2.0,
+      "cost_max": 3.0,
+      "cost_raw": [
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        2.0,
+        3.0,
+        3.0,
+        3.0
+      ],
+      "wall_median": 14.36929999908898,
+      "wall_min": 12.926600000355393,
+      "wall_max": 28.483299996878486,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "TMControl"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          40,
+          40
+        ]
+      ],
+      "texts": []
+    },
+    "tm-ctl-256x256": {
+      "spec": {
+        "case": "tm-ctl-256x256",
+        "group": "TM",
+        "frame": "noise+green100+tm40",
+        "entry": "TMControl",
+        "roi": [
+          0,
+          0,
+          256,
+          256
+        ],
+        "area": 65536
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 17.0,
+      "cost_min": 15.0,
+      "cost_max": 22.0,
+      "cost_raw": [
+        18.0,
+        18.0,
+        20.0,
+        17.0,
+        17.0,
+        20.0,
+        17.0,
+        15.0,
+        15.0,
+        16.0,
+        22.0,
+        15.0,
+        16.0,
+        17.0,
+        15.0
+      ],
+      "wall_median": 28.699199996481184,
+      "wall_min": 25.396499993803445,
+      "wall_max": 35.93269999691984,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "TMControl"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          40,
+          40
+        ]
+      ],
+      "texts": []
+    },
+    "tm-ctl-512x512": {
+      "spec": {
+        "case": "tm-ctl-512x512",
+        "group": "TM",
+        "frame": "noise+green100+tm40",
+        "entry": "TMControl",
+        "roi": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "area": 262144
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 99.0,
+      "cost_min": 83.0,
+      "cost_max": 126.0,
+      "cost_raw": [
+        115.0,
+        108.0,
+        126.0,
+        106.0,
+        99.0,
+        108.0,
+        90.0,
+        100.0,
+        85.0,
+        86.0,
+        87.0,
+        83.0,
+        89.0,
+        105.0,
+        95.0
+      ],
+      "wall_median": 110.34189999918453,
+      "wall_min": 95.4215000019758,
+      "wall_max": 139.1306999939843,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "TMControl"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          40,
+          40
+        ]
+      ],
+      "texts": []
+    },
+    "tm-ctl-1280x720": {
+      "spec": {
+        "case": "tm-ctl-1280x720",
+        "group": "TM",
+        "frame": "noise+green100+tm40",
+        "entry": "TMControl",
+        "roi": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "area": 921600
+      },
+      "n": 15,
+      "n_cost": 15,
+      "n_ok": 15,
+      "cost_median": 287.0,
+      "cost_min": 237.0,
+      "cost_max": 376.0,
+      "cost_raw": [
+        376.0,
+        349.0,
+        367.0,
+        327.0,
+        287.0,
+        322.0,
+        254.0,
+        281.0,
+        258.0,
+        267.0,
+        268.0,
+        237.0,
+        300.0,
+        302.0,
+        271.0
+      ],
+      "wall_median": 298.0204000050435,
+      "wall_min": 246.76130000443663,
+      "wall_max": 389.1594000015175,
+      "attempts": [
+        1
+      ],
+      "names": [
+        "TMControl"
+      ],
+      "boxes": [
+        1
+      ],
+      "first_box": [
+        [
+          8,
+          8,
+          40,
+          40
+        ]
+      ],
+      "texts": []
+    }
+  },
+  "fits": {
+    "A": {
+      "linear": {
+        "a": -0.38819793996053026,
+        "b": 1.3070944463152473e-05,
+        "r2": 0.9906118909494556,
+        "resid_std": 0.3905851662203092
+      },
+      "slope_ms_per_10kpx": 0.13070944463152473,
+      "quadratic": {
+        "a": -0.17396791121878802,
+        "b": 1.0806689384721644e-05,
+        "c": 2.614182243750431e-12,
+        "r2": 0.9938014898918459
+      }
+    },
+    "B": {
+      "linear": {
+        "a": -0.4975426189681872,
+        "b": 2.3137239286804014e-05,
+        "r2": 0.9975564948892932,
+        "resid_std": 0.35149641130473785
+      },
+      "slope_ms_per_10kpx": 0.23137239286804012,
+      "quadratic": {
+        "a": -0.4285509173168125,
+        "b": 2.2408047337426323e-05,
+        "c": 8.418842303793608e-13,
+        "r2": 0.9976628097409636
+      }
+    },
+    "C": {
+      "linear": {
+        "a": -0.021517569985230255,
+        "b": 2.014350028541923e-05,
+        "r2": 0.994297842957162,
+        "resid_std": 0.4682391891940733
+      },
+      "slope_ms_per_10kpx": 0.20143500285419227,
+      "quadratic": {
+        "a": 0.2405406363999795,
+        "b": 1.737373626842657e-05,
+        "c": 3.197814581900769e-12,
+        "r2": 0.9963149453140039
+      }
+    },
+    "TM": {
+      "linear": {
+        "a": 2.6339494421283325,
+        "b": 0.0003124559142327558,
+        "r2": 0.9945010127944985,
+        "resid_std": 11.871659217792583
+      },
+      "slope_ms_per_10kpx": 3.124559142327558,
+      "quadratic": {
+        "a": -6.976445787934037,
+        "b": 0.0004328031799866442,
+        "c": -1.2342725685910924e-10,
+        "r2": 0.9995238669518064
+      }
+    }
+  }
+}

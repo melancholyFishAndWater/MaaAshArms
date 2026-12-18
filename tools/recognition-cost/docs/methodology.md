@@ -1,0 +1,38 @@
+# 识别成本图表的测量口径
+
+本工具只负责渲染；数据来自 2026-12-17 的离线基准（MaaFW **v5.15.0**，`deps/bin`，Python 3.14，CPU 推理，DirectML 无可用 GPU 时回落 CPU）。所有实验都用 `CustomController` 返回内存帧、`Resource` 注入模板/模型、`Tasker.post_task → job.wait()`，单次识别的 `[cost=..ms]` 取自 `maafw.log`（不含派发/截图/动作）。
+
+## 数据文件与实验
+
+| JSON | 实验 | 样本 |
+| --- | --- | --- |
+| `tm_roi.json` | TemplateMatch：ROI 64²→1280×720；40 px 模板；另测 green_mask、模板尺寸 | n=15，轮转，1 轮预热 + 20 s 满载 |
+| `ocr_roi.json` | OCR det+rec / only_rec：紧贴文字→整帧、只改宽/高、行数 1 vs 3、960 饱和、aspect 扫描、真机截图 | n=15，同上 |
+| `counts_roi.json` | Template 候选图片数 1–16；OCR 候选词数 1–6（4 字/词、36 px） | n=15，同上 |
+| `color_roi.json` | ColorMatch：RGB/connected/HSV 三组 ROI 扫描 + 同 run 的 TemplateMatch 4 点 | n=15，同上 |
+| `feature_roi.json` | FeatureMatch（默认 SIFT）：7 个 ROI；真机帧 + icon 模板 | n=11，1 轮预热 + 10 s 满载 |
+| `nn_roi.json` | NeuralNetworkClassify/Detect：8 个 ROI；最小 ONNX 模型 | n=11，1 轮预热 + 10 s 满载 |
+
+## 主要结论（图里对应的量）
+
+- **TemplateMatch**：线性于 ROI 像素面积（本工具数据：约 1.2–1.3 ms/万 px²；整帧约 107 ms），无饱和；同面积形状无差别；`green_mask` ×3.5–4.6。
+- **OCR det+rec**：`cost = 15 ms + 2.1×10⁻³ ms × det 输入 px + ≈20 ms × 检出文本行数`；det 输入把 ROI 缩到最大边 ≤960（16:9 全屏恒 960×544），超过后饱和。
+- **OCR only_rec**：输入恒 `3×48×max(319, 48·aspect)`；aspect ≤6.65 时 18–19 ms 恒定，之后按 0.068 ms/输入宽 px 涨。
+- **ColorMatch**：线性于 ROI 面积，0.13 ms/万 px²（RGB 不连域；整帧 12 ms）；connected=true ×1.77、HSV ×1.54；比同 run 的 TemplateMatch 便宜约 24×。
+- **FeatureMatch**：检测在整帧上做、ROI 只做 mask（`FeatureMatcher.cpp:60`），ROI 面积不影响耗时；SIFT 整帧约 860 ms。
+- **NN classify/detect**：模型输入固定（64×64 / 640×640），ROI 只 resize/pad；classify 0–5 ms、detect 13–17 ms（最小模型下限，真实模型成本另计）。
+- **候选数**：Template 每多一张 40×40 模板 ≈38 ms；OCR 每多一个候选词 ≈19.4–20.1 ms rec，det 底价固定。
+
+## 图轴约定
+
+- 面积轴统一封顶 **1280×720 = 92.16 万 px²**（画面默认值，也是 ROI 上限）；`det 输入轴` 封顶 **960×544 = 52.2 万 px²**。
+- `compare-recognizers.png` 用 log-log（量级 1–1100 ms）；其余面积图用线性坐标。
+
+## 已知偏差与边界
+
+- **机器状态**：同一代码跨轮次 TemplateMatch 512² 26/36/69 ms（2.5×），OCR 整帧 ≤5%；图表只用于同 run 的比例与拐点，绝对 ms 报区间。
+- **版本**：仓库钉 v5.15.0；`import maa` 默认可能加载 wheel 自带 v5.12.2，实验通过 `MAAFW_BINARY_PATH=<repo>/deps/bin` 固定。两版在这些路径上无系统差异（OCR ≤5%）。
+- **FeatureMatch**：ORB/AKAZE 在小图标上 ratio 检验过不去（本次无可用数据）；只用 SIFT 的结果。
+- **NN**：classify/detect 的模型是本地生成的最小 ONNX（detect 输出为常量），绝对 ms 只代表 ORT 调用 + resize/pad 的下限，不代表真实 YOLO 的推理成本。
+- **OCR 内容**：合成帧 1–3 行文字；真机整帧 35 行做过行数项核对。
+- **并行**：单节点串行测量；并行派发时绝对值会抬升，比例预期不变。

@@ -1,0 +1,376 @@
+{
+  "meta": {
+    "maafw": "v5.15.0",
+    "binary_path": "E:\\SharedFile\\project\\Github\\MaaAshArms\\deps\\bin",
+    "created": "2026-12-17T22:11:52+08:00",
+    "repeat": 11,
+    "warmup_rounds": 1,
+    "burn_seconds": 10.0,
+    "patch": "LevelArrowGreen.png",
+    "patch_pos": [
+      8,
+      8
+    ],
+    "rois": [
+      "128x128",
+      "256x256",
+      "512x512",
+      "640x360",
+      "640x640",
+      "960x540",
+      "1280x720"
+    ]
+  },
+  "cases": {
+    "feature-default-128x128": {
+      "spec": {
+        "case": "feature-default-128x128",
+        "detector": "(default)",
+        "roi": [
+          0,
+          0,
+          128,
+          128
+        ],
+        "area": 16384,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 11,
+      "n_cost": 11,
+      "n_ok": 11,
+      "cost_median": 707.0,
+      "cost_min": 407.0,
+      "cost_max": 1228.0,
+      "cost_raw": [
+        544.0,
+        791.0,
+        615.0,
+        707.0,
+        1223.0,
+        1228.0,
+        850.0,
+        841.0,
+        539.0,
+        444.0,
+        407.0
+      ],
+      "wall_median": 716.7591999968863,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-default-256x256": {
+      "spec": {
+        "case": "feature-default-256x256",
+        "detector": "(default)",
+        "roi": [
+          0,
+          0,
+          256,
+          256
+        ],
+        "area": 65536,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 11,
+      "n_cost": 11,
+      "n_ok": 11,
+      "cost_median": 765.0,
+      "cost_min": 436.0,
+      "cost_max": 1082.0,
+      "cost_raw": [
+        990.0,
+        765.0,
+        726.0,
+        559.0,
+        1082.0,
+        1014.0,
+        838.0,
+        916.0,
+        531.0,
+        436.0,
+        465.0
+      ],
+      "wall_median": 775.8095000026515,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-default-512x512": {
+      "spec": {
+        "case": "feature-default-512x512",
+        "detector": "(default)",
+        "roi": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "area": 262144,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 11,
+      "n_cost": 11,
+      "n_ok": 11,
+      "cost_median": 724.0,
+      "cost_min": 445.0,
+      "cost_max": 2069.0,
+      "cost_raw": [
+        2069.0,
+        1249.0,
+        749.0,
+        644.0,
+        1553.0,
+        994.0,
+        641.0,
+        724.0,
+        445.0,
+        482.0,
+        487.0
+      ],
+      "wall_median": 735.4134999986854,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-default-640x360": {
+      "spec": {
+        "case": "feature-default-640x360",
+        "detector": "(default)",
+        "roi": [
+          0,
+          0,
+          640,
+          360
+        ],
+        "area": 230400,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 11,
+      "n_cost": 11,
+      "n_ok": 11,
+      "cost_median": 694.0,
+      "cost_min": 464.0,
+      "cost_max": 1857.0,
+      "cost_raw": [
+        1449.0,
+        1137.0,
+        733.0,
+        686.0,
+        1857.0,
+        1118.0,
+        574.0,
+        694.0,
+        464.0,
+        483.0,
+        500.0
+      ],
+      "wall_median": 704.52259999729,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-default-640x640": {
+      "spec": {
+        "case": "feature-default-640x640",
+        "detector": "(default)",
+        "roi": [
+          0,
+          0,
+          640,
+          640
+        ],
+        "area": 409600,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 11,
+      "n_cost": 11,
+      "n_ok": 11,
+      "cost_median": 747.0,
+      "cost_min": 513.0,
+      "cost_max": 1293.0,
+      "cost_raw": [
+        1230.0,
+        747.0,
+        776.0,
+        784.0,
+        1002.0,
+        1293.0,
+        645.0,
+        733.0,
+        642.0,
+        513.0,
+        517.0
+      ],
+      "wall_median": 758.0002000031527,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-default-960x540": {
+      "spec": {
+        "case": "feature-default-960x540",
+        "detector": "(default)",
+        "roi": [
+          0,
+          0,
+          960,
+          540
+        ],
+        "area": 518400,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 11,
+      "n_cost": 11,
+      "n_ok": 11,
+      "cost_median": 722.0,
+      "cost_min": 497.0,
+      "cost_max": 1083.0,
+      "cost_raw": [
+        1028.0,
+        692.0,
+        719.0,
+        1083.0,
+        1008.0,
+        722.0,
+        810.0,
+        747.0,
+        610.0,
+        497.0,
+        564.0
+      ],
+      "wall_median": 733.015500001784,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-default-1280x720": {
+      "spec": {
+        "case": "feature-default-1280x720",
+        "detector": "(default)",
+        "roi": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "area": 921600,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 11,
+      "n_cost": 11,
+      "n_ok": 11,
+      "cost_median": 860.0,
+      "cost_min": 583.0,
+      "cost_max": 2225.0,
+      "cost_raw": [
+        1017.0,
+        748.0,
+        782.0,
+        2225.0,
+        1190.0,
+        1074.0,
+        1001.0,
+        860.0,
+        592.0,
+        615.0,
+        583.0
+      ],
+      "wall_median": 869.6867999969982,
+      "boxes": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ]
+    }
+  }
+}
