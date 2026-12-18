@@ -9,16 +9,44 @@
 """
 
 from maa.context import RecognitionDetail
+from maa.define import Rect
 
 # 默认hit box 仅用于不需要坐标的节点
 DEFAULT_HIT_BOX = [0] * 4
 
 
-def addListToTuple(arr1, arr2: list) -> tuple[int, int, int, int]:
-    return tuple(a + b for a, b in zip(arr1, arr2))
+def offset(
+    arr1: tuple[int, int, int, int] | Rect, arr2: tuple[int, int, int, int] | Rect
+) -> tuple[int, int, int, int]:
+    """
+    快速计算坐标的偏移量
+
+    Args:
+        arr1 (tuple[int, int, int, int] | Rect): 基准区域
+        arr2 (tuple[int, int, int, int] | Rect): 偏移
+
+    Returns:
+        tuple[int, int, int, int]: 目标区域
+    """
+
+    return (
+        arr1[0] + arr2[0],
+        arr1[1] + arr2[1],
+        arr1[2] + arr2[2],
+        arr1[3] + arr2[3],
+    )
 
 
-def toTuple(arr) -> tuple[int, int, int, int]:
+def toTuple(arr: Rect | list[int]) -> tuple[int, int, int, int]:
+    """
+    将 Rect 或一段长度至少为 4 的列表转换为长度为 4 的元组。
+
+    Args:
+        arr (Rect | list[int]): 长度至少为 4 的列表或 Rect。
+
+    Returns:
+        tuple[int, int, int, int]: 长度为 4 的元组。
+    """
     return (arr[0], arr[1], arr[2], arr[3])
 
 
