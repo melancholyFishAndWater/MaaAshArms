@@ -29,6 +29,7 @@ REPO_ROOT = HERE.parents[2]
 
 ONLYREC_ASPECT_LIMIT = 319 / 48
 OCR_LINE_MS = 20.0
+TM_TEMPLATE_REF_AREA_WAN = 512 * 512 / 1e4
 
 TYPE_LABELS: dict[str, str] = {
     "tm": "TemplateMatch",
@@ -209,6 +210,16 @@ def _tm_fit(green: bool) -> Fit:
     return linear_fit(points)
 
 
+def _tm_template_rate() -> float:
+    """512×512 ROI 下每多一张模板的实测斜率（ms/张）。"""
+    counts = _load("counts_roi.json")
+    points = [
+        (float(case["spec"]["template_count"]), float(case["cost_median"]))
+        for case in counts["A"].values()
+    ]
+    return linear_fit(points).slope
+
+
 def _ocr_det_fit() -> Fit:
     ocr = _load("ocr_roi.json")
     points = []
@@ -268,13 +279,28 @@ def _clamp(ms: float) -> float:
     return max(0.0, ms)
 
 
-def _tm_estimate(kind: str, width: int, height: int) -> Estimate:
+def _tm_estimate(kind: str, width: int, height: int, templates: int = 1) -> Estimate:
     fit = _tm_fit(kind == "tm-green")
-    ms = _clamp(fit.slope * width * height / 1e4 + fit.intercept)
+    area_wan = width * height / 1e4
+    raw = fit.slope * area_wan + fit.intercept
+    ms = _clamp(raw)
+    detail = ""
+    if templates > 1:
+        rate = _tm_template_rate() * area_wan / TM_TEMPLATE_REF_AREA_WAN
+        extra = max(0.0, rate) * (templates - 1)
+        ms += extra
+        detail = (f"模板数：{templates}（每多 1 张按 512×512 实测 "
+                  f"{rate:.1f} ms、按面积同比例：+{extra:.1f} ms）")
     point = f"green_mask=true 的 {fit.n} 个点" if kind == "tm-green" else f"{fit.n} 个 ROI 点"
     model = (f"tm_roi.json 的 {point}线性拟合：{fit.slope:.2f} ms/万 px^2，"
              f"截距 {fit.intercept:+.1f} ms，R^2={fit.r2:.3f}")
-    return Estimate(kind, TYPE_LABELS[kind], width, height, ms, model)
+    note = ""
+    if raw < 0:
+        note = "线性拟合为负，按 0 计；1 ms 计时分辨率"
+    elif ms < 1:
+        note = "低于 1 ms 计时分辨率"
+    return Estimate(kind, TYPE_LABELS[kind], width, height, ms, model,
+                    detail=detail, note=note)
 
 
 def _ocr_estimate(width: int, height: int, lines: int) -> Estimate:
@@ -282,11 +308,12 @@ def _ocr_estimate(width: int, height: int, lines: int) -> Estimate:
     det_w, det_h = _det_size(width, height)
     det_px = det_w * det_h
     ms = _clamp(fit.slope * det_px / 1e4 + fit.intercept + OCR_LINE_MS * (lines - 1))
-    detail = f"det 输入：{det_w}×{det_h} = {det_px:,} px^2（{det_px / 1e4:.2f} 万 px^2）"
+    detail = (f"det 输入：{det_w}×{det_h} = {det_px:,} px^2（{det_px / 1e4:.2f} 万 px^2）\n"
+              f"文字/候选词：{lines}（额外 {OCR_LINE_MS * (lines - 1):.0f} ms）")
     model = (f"ocr_roi.json 的 {fit.n} 个 det 点线性拟合：{fit.slope:.2f} ms/万 det px^2，"
-             f"截距 {fit.intercept:.1f} ms，R^2={fit.r2:.4f}；每多 1 行 +{OCR_LINE_MS:.0f} ms")
+             f"截距 {fit.intercept:.1f} ms，R^2={fit.r2:.4f}；每多 1 行/词 +{OCR_LINE_MS:.0f} ms")
     return Estimate("ocr", TYPE_LABELS["ocr"], width, height, ms, model,
-                    detail=detail, note=f"{lines} 行文字")
+                    detail=detail, note=f"{lines} 行文字/候选词")
 
 
 def _onlyrec_estimate(width: int, height: int) -> Estimate:
@@ -313,7 +340,7 @@ def _color_estimate(kind: str, width: int, height: int) -> Estimate:
     ms = _clamp(raw)
     model = (f"color_roi.json fits.{group}：{fit.slope:.3f} ms/万 px^2，"
              f"截距 {fit.intercept:+.2f} ms，R^2={fit.r2:.3f}")
-    note = "拟合值为负，按 0 计" if raw < 0 else ""
+    note = "拟合值为负，按 0 计；1 ms 计时分辨率" if raw < 0 else ""
     return Estimate(kind, TYPE_LABELS[kind], width, height, ms, model, note=note)
 
 
@@ -339,10 +366,11 @@ def _nn_estimate(group: str, width: int, height: int) -> Estimate:
     return Estimate(key, TYPE_LABELS[key], width, height, median, model)
 
 
-def estimate(kind: str, width: int, height: int, lines: int = 1) -> list[Estimate]:
+def estimate(kind: str, width: int, height: int, lines: int = 1,
+             templates: int = 1) -> list[Estimate]:
     """按规范类型键估算；`nn` 同时返回 classify 与 detect 两行。"""
     if kind == "tm" or kind == "tm-green":
-        return [_tm_estimate(kind, width, height)]
+        return [_tm_estimate(kind, width, height, templates)]
     if kind == "ocr":
         return [_ocr_estimate(width, height, lines)]
     if kind == "onlyrec":
@@ -369,6 +397,7 @@ def format_estimate(result: Estimate, source: str = "") -> str:
     if result.detail:
         lines.append(result.detail)
     suffix = f"（{result.note}）" if result.note else ""
-    lines.append(f"估算：{result.ms:.1f} ms{suffix}")
+    estimate_text = "<1 ms" if "1 ms 计时分辨率" in result.note else f"{result.ms:.1f} ms"
+    lines.append(f"估算：{estimate_text}{suffix}")
     lines.append(f"模型：{result.model}")
     return "\n".join(lines)

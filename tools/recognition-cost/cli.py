@@ -5,6 +5,8 @@
     python tools/recognition-cost/cli.py charts --only lines,counts
     python tools/recognition-cost/cli.py cost tm 1280x720
     python tools/recognition-cost/cli.py cost ocr 1280*720 --lines 1
+    python tools/recognition-cost/cli.py cost tm 512x512 --templates 8
+    python tools/recognition-cost/cli.py cost ocr 1280x720 --words 4
     python tools/recognition-cost/cli.py cost tm path/to/screenshot.png
     python tools/recognition-cost/cli.py cost tm path/to/screenshots/
     python tools/recognition-cost/cli.py selftest
@@ -65,7 +67,8 @@ def render(data_dir: Path, out_dir: Path, only: Sequence[str]) -> int:
     return 0
 
 
-def estimate_cost(recognition: str, roi: str, lines: int | None, data_dir: Path) -> int:
+def estimate_cost(recognition: str, roi: str, lines: int | None, templates: int | None,
+                  data_dir: Path) -> int:
     os.environ["RECOGNITION_COST_DATA"] = str(data_dir.resolve())
     from lib.cost import estimate, format_estimate, resolve_roi, resolve_type
 
@@ -73,12 +76,14 @@ def estimate_cost(recognition: str, roi: str, lines: int | None, data_dir: Path)
         raise ValueError(f"数据目录不存在：{data_dir}")
     kind = resolve_type(recognition)
     if lines is not None and kind != "ocr":
-        raise ValueError("--lines 只用于 OCR det+rec（ocr）")
+        raise ValueError("--lines / --words / --texts 只用于 OCR det+rec（ocr）")
+    if templates is not None and kind not in {"tm", "tm-green"}:
+        raise ValueError("--templates 只用于 TemplateMatch（tm / tm-green）")
     roi_inputs = resolve_roi(roi)
     for roi_index, roi_input in enumerate(roi_inputs):
         if roi_index:
             print()
-        results = estimate(kind, roi_input.width, roi_input.height, lines or 1)
+        results = estimate(kind, roi_input.width, roi_input.height, lines or 1, templates or 1)
         for result_index, result in enumerate(results):
             if result_index:
                 print()
@@ -116,8 +121,11 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     )
     cost.add_argument("roi", metavar="ROI面积",
                       help="宽×高（1280x720 / 1280*720 / 1280×720），或图片文件、图片文件夹")
-    cost.add_argument("--lines", type=_positive_int, default=None,
-                      help="OCR det+rec 的文本行数（默认 1；每多 1 行 +20 ms）")
+    cost.add_argument("--lines", "--words", "--texts", dest="lines",
+                      type=_positive_int, default=None,
+                      help="OCR det+rec 的文本行/候选词数（默认 1；每多 1 行/词 +20 ms）")
+    cost.add_argument("--templates", type=_positive_int, default=None,
+                      help="TemplateMatch 的模板图片数（默认 1；多模板按 512×512 实测约 38 ms/张、按面积同比例）")
     cost.add_argument("--data-dir", type=Path, default=TOOL_DIR / "data",
                       help="JSON 快照目录（默认 tools/recognition-cost/data）")
 
@@ -136,7 +144,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return render(args.data_dir.resolve(), args.out_dir.resolve(), names)
     if args.command in {"cost", "estimate"}:
         try:
-            return estimate_cost(args.recognition, args.roi, args.lines, args.data_dir)
+            return estimate_cost(args.recognition, args.roi, args.lines, args.templates,
+                                 args.data_dir)
         except ValueError as exc:
             parser.error(str(exc))
     if args.command == "selftest":

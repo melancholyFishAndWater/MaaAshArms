@@ -50,8 +50,20 @@ def run() -> int:
     assert 100 <= tm.ms <= 120
     checks += 1
 
+    tm_small = cost.estimate("tm", 146, 44)[0]
+    assert tm_small.ms == 0.0 and "1 ms" in tm_small.note
+    checks += 1
+
+    tm_many = cost.estimate("tm", 512, 512, templates=4)[0]
+    assert 130 <= tm_many.ms <= 170
+    checks += 1
+
     ocr = cost.estimate("ocr", 1280, 720, 1)[0]
     assert 1050 <= ocr.ms <= 1200
+    checks += 1
+
+    ocr_many = cost.estimate("ocr", 1280, 720, lines=3)[0]
+    assert ocr_many.ms > ocr.ms + 35
     checks += 1
 
     onlyrec = cost.estimate("onlyrec", 1280, 96)[0]

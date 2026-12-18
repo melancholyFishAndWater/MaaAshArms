@@ -19,6 +19,8 @@ python tools/recognition-cost/cli.py selftest
 # 按识别类型 + ROI 估算单次识别成本（ROI 支持 1280x720 与 1280*720）
 python tools/recognition-cost/cli.py cost tm 1280x720
 python tools/recognition-cost/cli.py cost ocr 1280*720 --lines 1
+python tools/recognition-cost/cli.py cost tm 512x512 --templates 8
+python tools/recognition-cost/cli.py cost ocr 1280x720 --words 4
 
 # ROI 也可以直接传图片或图片文件夹（文件夹递归扫描）
 python tools/recognition-cost/cli.py cost tm assets/resource/image/Base/BackButton.png
@@ -37,7 +39,7 @@ python tools/recognition-cost/cli.py cost tm D:/screenshots/
 | --- | --- | --- |
 | TemplateMatch | `tm` / `template` / `template-match` / `tpl` / `tmpl` / `templ` | ROI 面积线性拟合（1.20 ms/万 px²） |
 | TemplateMatch + green_mask | `tm-green` / `green` / `green-mask` / `tmg` | green_mask=true 四点线性拟合（4.27 ms/万 px²） |
-| OCR det+rec | `ocr` / `detrec` / `det+rec` / `ocr-detrec` | det 输入面积拟合（21.01 ms/万 det px²）+ 20 ms/额外行 |
+| OCR det+rec | `ocr` / `detrec` / `det+rec` / `ocr-detrec` | det 输入面积拟合（21.01 ms/万 det px²）+ 20 ms/额外行或候选词 |
 | OCR only_rec | `onlyrec` / `only-rec` / `only_rec` / `ocr-onlyrec` | aspect ≤6.65 取平台中位 18.5 ms；超过按 0.065 ms/输入宽 px |
 | ColorMatch（RGB，不连域） | `color` / `colormatch` / `rgb` / `cm` | 0.131 ms/万 px²（`color_roi.json` fits.A） |
 | ColorMatch（connected=true） | `color-connected` / `connected` / `color-b` / `cm-connected` | 0.231 ms/万 px²（fits.B） |
@@ -51,7 +53,14 @@ ROI 面积写 `宽x高` 或 `宽*高`（也认 `宽×高`），例如 `1280x720`
 宽高必须为正整数。也可以直接传图片文件或图片文件夹：图片按实际像素宽高作为 ROI；
 文件夹递归扫描 `.png` / `.jpg` / `.jpeg` / `.webp` / `.bmp`，逐张输出估算。
 相对路径按当前工作目录解析，找不到时再按仓库根目录；绝对路径直接使用。两种路径都支持图片和文件夹。
-OCR det+rec 默认按 1 行文字，`--lines N` 每多 1 行加 20 ms。
+OCR det+rec 默认按 1 行文字，`--lines N` / `--words N` / `--texts N` 每多 1 行或候选词加 20 ms。
+
+### 多个模板 / 多行文字
+
+- `--templates N`（仅 `tm` / `tm-green`）：同一节点的 `template` 列表有 N 张图。每多 1 张按 512×512 ROI 实测 38.1 ms/张、按 ROI 面积同比例加；`tm-green` 的多模板按同比例近似（未单独测）。
+- `--lines N` / `--words N` / `--texts N`（仅 `ocr`）：识别出 N 行文字或 N 个候选词；det 底价固定，每多 1 行/词加约 20 ms。
+
+`146x44` 这类小 ROI 的线性拟合值可能为负，按 0 计并显示为 `<1 ms`；输出会标注“1 ms 计时分辨率”，表示实际耗时低于日志的 1 ms 计数精度。
 
 一次输出示例：
 

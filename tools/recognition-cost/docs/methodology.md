@@ -27,13 +27,13 @@
 
 `python tools/recognition-cost/cli.py cost <识别类型> <宽x高>` 直接读同一批 JSON 快照算单次 cost：
 
-- **TemplateMatch / green_mask**：对 `tm_roi.json` 的 ROI 点做最小二乘线性拟合，按 ROI 面积（万 px²）代入；green_mask 用 `green_mask=true` 的 4 个点单独拟合。
-- **OCR det+rec**：先算 det 输入（最大边 ≤960、按 32 对齐），对 `ocr_roi.json` 的 `scan_detrec + sat` 去重后做线性拟合（21.01 ms/万 det px²、截距 15.3 ms、R²=0.9995）；默认 1 行，`--lines N` 按每多 1 行 +20 ms（`content-1line` vs `content-3line` 实测 +41 ms）。
+- **TemplateMatch / green_mask**：对 `tm_roi.json` 的 ROI 点做最小二乘线性拟合，按 ROI 面积（万 px²）代入；green_mask 用 `green_mask=true` 的 4 个点单独拟合。`--templates N` 按 `counts_roi.json` 的模板数斜率 38.1 ms/张（512×512 基准）乘以面积比例加到单模板成本上。
+- **OCR det+rec**：先算 det 输入（最大边 ≤960、按 32 对齐），对 `ocr_roi.json` 的 `scan_detrec + sat` 去重后做线性拟合（21.01 ms/万 det px²、截距 15.3 ms、R²=0.9995）；默认 1 行，`--lines N` / `--words N` / `--texts N` 按每多 1 行/候选词 +20 ms（`content-1line` vs `content-3line` 实测 +41 ms；词数实验 19.4–20.1 ms/词）。
 - **OCR only_rec**：aspect ≤319/48 取 `aspect` 组平台中位 18.5 ms；超过时按 `aspect + width` 组拟合的 0.065 ms/输入宽 px（输入宽=48×aspect）计算。
 - **ColorMatch**：直接取 `color_roi.json` 的 `fits.A/B/C`（截距 + 斜率×面积）。
 - **FeatureMatch / NN**：取对应组所有 ROI 的中位；这两类 ROI 面积不影响成本，代入任意宽高只影响输出里的面积行。
 
-ROI 参数除 `宽x高` / `宽*高` 外也可传图片文件或图片文件夹：图片按 Pillow 读到的实际像素宽高作为 ROI；文件夹递归扫描 `.png` / `.jpg` / `.jpeg` / `.webp` / `.bmp`，逐张输出估算。相对路径按当前工作目录解析，找不到时再按仓库根目录；绝对路径直接使用。估算输出保留 1 位小数；拟合截距为负导致成本为负时按 0 计。`cost` 不读设备、不重新测量，绝对 ms 的偏差见下节。
+ROI 参数除 `宽x高` / `宽*高` 外也可传图片文件或图片文件夹：图片按 Pillow 读到的实际像素宽高作为 ROI；文件夹递归扫描 `.png` / `.jpg` / `.jpeg` / `.webp` / `.bmp`，逐张输出估算。相对路径按当前工作目录解析，找不到时再按仓库根目录；绝对路径直接使用。估算值保留 1 位小数，低于 1 ms 时显示 `<1 ms`；拟合截距为负导致成本为负时按 0 计并标注「1 ms 计时分辨率」。`cost` 不读设备、不重新测量，绝对 ms 的偏差见下节。
 
 ## 图轴约定
 
