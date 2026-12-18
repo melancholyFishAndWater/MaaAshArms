@@ -9,6 +9,7 @@
         "desc": "订单工厂任务",
         "next": [
             "FactoryStopDaily",
+            "[JumpBack]BaseProbeBlackPage",
             "FactoryBranchHome",
             "FactoryEnterHome",
             "[JumpBack]BaseBranchError",
