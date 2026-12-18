@@ -594,7 +594,7 @@ class FactoryClickStartReco(CustomRecognition):
         result = template(
             context,
             JTemplateMatch(
-                ["Factory/BuroiNumberButton.png"],
+                ["Factory/BuildNumberButton.png"],
                 roi=roi,
             ),
             argv.image,
