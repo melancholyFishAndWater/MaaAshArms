@@ -43,21 +43,6 @@
             "Node.PipelineNode.Succeeded": "功能锁定 任务结束"
         }
     },
-    /* -------------------- 通用探测-红叉 -------------------- */
-    "FactoryProbeRedCross": {
-        "desc": "[end] 有红叉",
-        "recognition": "TemplateMatch",
-        "template": "Factory/CancelButtonGreen.png",
-        "green_mask": true,
-        "roi": [
-            1125,
-            90,
-            111,
-            370
-        ],
-        "order_by": "Vertical",
-        "index": 0
-    },
     /* -------------------- 动作-进入主页 -------------------- */
     "FactoryEnterHome": {
         "desc": "[max] 从主页进入订单工厂",
@@ -317,58 +302,13 @@
     "FactoryClickStart": {
         "desc": "[max] 选择开始建造",
         "max_hit": 10,
-        "recognition": "And",
-        "all_of": [
-            "FactoryProbeRedCross",
-            "FactoryProbeNumberSuccess",
-            "FactoryProbeNextNumberFailed",
-            "FactoryProbeBuildButton"
-        ],
-        "box_index": 1,
+        "recognition": "Custom",
+        "custom_recognition": "FactoryClickStartReco",
         "action": "Click",
         "next": [
             "FactoryBranchNoMetal",
             "FactoryChooseStartSuccess",
             "FactoryClickStart"
-        ]
-    },
-    "FactoryProbeNumberSuccess": {
-        "desc": "[end] 选择建造位点成功",
-        "recognition": "TemplateMatch",
-        "template": "Factory/BuildNumberButton.png",
-        "inverse": true,
-        "roi": "FactoryChooseNumber",
-        "roi_offset": [
-            -35,
-            10,
-            60,
-            35
-        ]
-    },
-    "FactoryProbeNextNumberFailed": {
-        "desc": "[end] 下一个建造位点未被选中",
-        "enabled": true, // agent 侧覆写
-        "recognition": "TemplateMatch",
-        "template": "Factory/BuildNumberButton.png",
-        "roi": "FactoryChooseNumber",
-        "roi_offset": [
-            39,
-            10,
-            60,
-            35
-        ]
-    },
-    // 有建造按钮
-    "FactoryProbeBuildButton": {
-        "desc": "[end] 有建造按钮",
-        "recognition": "TemplateMatch",
-        "template": "Factory/ChooseBuild/BuildButton.png",
-        "roi": "FactoryProbeRedCross",
-        "roi_offset": [
-            -133,
-            155,
-            97,
-            15
         ]
     },
     // 开始建造成功

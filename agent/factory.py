@@ -13,15 +13,19 @@ from maa.context import (
     JRecognitionType,
     Rect,
     TemplateMatchResult,
-    OCRResult,
 )
 from maa.pipeline import JTemplateMatch, JOCR, JColorMatch
 
 from agentlog import log
-from direct import ocr
+from direct import ocr, template
 from params import parse_params
-from rect import DEFAULT_HIT_BOX, toTuple
+from rect import DEFAULT_HIT_BOX, offset, toTuple
 
+# 建造数量间隔
+BUILD_NUMBER_INTERVAL = 75
+
+# 建造数
+_build_number: int = 1
 # 建造过的次数 本次任务+今日次数(启用每日一次时)
 built_times: int = 0
 # 总建造对象列表
@@ -103,9 +107,11 @@ class __BuildItem:
             log.debug(f"正则提取时间失败: {result.text}")
             return None
 
-    def __is_choose_build(self, context: Context) -> bool:
+    def __template_match_button(
+        self, context: Context, template: Literal["NeedChoose", "BuildButton"]
+    ) -> bool:
         """
-        获取缓存的图片中，是否在选择建造数量
+        获取缓存的图片中，是否符合预期模板
 
         Args:
             context (Context): 上下文
@@ -118,13 +124,41 @@ class __BuildItem:
         result = context.run_recognition_direct(
             JRecognitionType.TemplateMatch,
             JTemplateMatch(
-                ["Factory/ChooseBuild/"],
+                [f"Factory/ChooseBuild/{template}.png"],
                 roi=toTuple(self._box),
                 roi_offset=(-129, 170, 85, -15),
             ),
             self._image,
         )
         return result is not None and result.hit
+
+    def __is_choose_number(self, context: Context) -> bool:
+        """
+        获取缓存的图片中，是否在选择建造数量
+
+        Args:
+            context (Context): 上下文
+
+        方法预估耗时 <1ms
+
+        Returns:
+            bool: 是否在选择建造数量
+        """
+        return self.__template_match_button(context, "NeedChoose")
+
+    def __is_build_button(self, context: Context) -> bool:
+        """
+        获取缓存的图片中，是否有建造按钮
+
+        Args:
+            context (Context): 上下文
+
+        方法预估耗时 <1ms
+
+        Returns:
+            bool: 是否有建造按钮
+        """
+        return self.__template_match_button(context, "BuildButton")
 
     def __is_building(self, context: Context) -> bool:
         """
@@ -197,7 +231,9 @@ class __BuildItem:
 
     def get_state(
         self, context: Context
-    ) -> Literal["busy", "rewardable", "unknown", "choose_build", "building"]:
+    ) -> Literal[
+        "busy", "rewardable", "unknown", "choose_number", "building", "build_button"
+    ]:
         """
         与现在相比，获取建造对象状态
 
@@ -205,19 +241,22 @@ class __BuildItem:
             context (Context): 上下文
 
         Returns:
-            Literal["busy", "rewardable", "unknown", "choose_build", "building"]: 建造对象的状态
+            Literal["busy", "rewardable", "unknown", "choose_number", "building", "build_button"]: 建造对象的状态
                 - busy: 正在建造中
                 - rewardable: 可领取
                 - unknown: 未知状态
-                - choose_build: 处于选择建造数量
+                - build_button: 有建造按钮
+                - choose_number: 处于选择建造数量
                 - building: 正在建造中
         """
 
         # 1) 是否与建造相关
         if self.__is_building(context):
             return "building"
-        elif self.__is_choose_build(context):
-            return "choose_build"
+        elif self.__is_choose_number(context):
+            return "choose_number"
+        elif self.__is_build_button(context):
+            return "build_button"
 
         # 2) 是否可领取 或 未知
         time_ = self.__get_time(context)
@@ -436,65 +475,6 @@ class FactoryCheckTaskEndReco(CustomRecognition):
                 return DEFAULT_HIT_BOX
 
 
-# 返回选择建造数 应该点击的位置
-@AgentServer.custom_recognition("FactoryChooseNumberReco")
-class FactoryChooseNumberReco(CustomRecognition):
-    __next_enabled: bool = True
-
-    def get_build_number(self, argv: CustomRecognition.AnalyzeArg) -> int:
-        try:
-            d = parse_params(argv.custom_recognition_param, "once_build_number")
-            number = d["once_build_number"]
-            assert type(number) == int and number > 0
-        except Exception as e:
-            log.warn(f"{argv.node_name} 解析参数失败: {e!r}")
-            number = 1
-        return number
-
-    def analyze(
-        self, context: Context, argv: CustomRecognition.AnalyzeArg
-    ) -> list[int] | None:
-        # 获取变量
-        build_number = self.get_build_number(argv)
-
-        # 1) 根据建造数，动态启用或禁用 FactoryProbeNextNumberFailed
-        if self.__next_enabled and build_number >= 10:
-            self.__next_enabled = not context.override_pipeline(
-                {"FactoryProbeNextNumberFailed": {"enabled": False}}
-            )
-            log.debug(f"{argv.node_name} 禁用 FactoryProbeNextNumberFailed")
-        elif not self.__next_enabled and build_number < 10:
-            self.__next_enabled = context.override_pipeline(
-                {"FactoryProbeNextNumberFailed": {"enabled": True}}
-            )
-            log.debug(f"{argv.node_name} 启用 FactoryProbeNextNumberFailed")
-
-        # 2) 建造列表
-        build_items = _get_build_items_now(context, argv.image)
-        if not build_items:
-            log.debug(f"{argv.node_name} 建造对象为空")
-            return None
-
-        # 3) 建造对象
-        choose_build = next(
-            (i for i in build_items if i.get_state(context) == "choose_build"),
-            None,
-        )
-        if choose_build is None:
-            log.debug(f"{argv.node_name} 没有找到处于选择建造数量的建造对象")
-            return None
-
-        # 4) 计算点击位置并返回
-        OFFSET = (-900, 150, -13, -15)
-        BOX = choose_build.box
-        return [
-            BOX[0] + OFFSET[0] + 68 * (build_number - 1),
-            BOX[1] + OFFSET[1],
-            BOX[2] + OFFSET[2],
-            BOX[3] + OFFSET[3],
-        ]
-
-
 # 若本该选择角色 却已经选完 返回相应红叉位置
 @AgentServer.custom_recognition("FactoryClickCancelChooseReco")
 class FactoryClickCancelChooseReco(CustomRecognition):
@@ -508,13 +488,167 @@ class FactoryClickCancelChooseReco(CustomRecognition):
             return None
 
         # 2) 过滤非选择中
-        item = next((i for i in builds if i.get_state(context) == "choose_build"), None)
-        if item is None:
+        item = None
+        for i in builds:
+            state = i.get_state(context)
+            if state == "choose_number" or state == "build_button":
+                item = i
+                break
+        else:
             log.debug(f"{argv.node_name} 未找到处于选择建造的对象")
             return None
 
         # 3) 返回
         return item.box
+
+
+# 返回选择建造数 应该点击的位置
+@AgentServer.custom_recognition("FactoryChooseNumberReco")
+class FactoryChooseNumberReco(CustomRecognition):
+    def get_build_number(self, argv: CustomRecognition.AnalyzeArg) -> int:
+        try:
+            d = parse_params(argv.custom_recognition_param, "once_build_number")
+            number = d["once_build_number"]
+            assert type(number) == int and number > 0
+        except Exception as e:
+            log.warn(f"{argv.node_name} 解析参数失败: {e!r}, 使用默认建造数 1")
+            number = 1
+        return number
+
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> tuple[int, int, int, int] | None:
+        # 获取变量
+        global _build_number
+        _build_number = self.get_build_number(argv)
+
+        # 2) 建造列表
+        build_items = _get_build_items_now(context, argv.image)
+        if not build_items:
+            log.debug(f"{argv.node_name} 建造对象为空")
+            return None
+
+        # 3) 建造对象
+        choose_build = next(
+            (i for i in build_items if i.get_state(context) == "choose_number"),
+            None,
+        )
+        if choose_build is None:
+            log.debug(f"{argv.node_name} 没有找到处于选择建造数量的建造对象")
+            return None
+
+        # 4) 计算点击位置并返回
+        OFFSET = (_build_number * BUILD_NUMBER_INTERVAL + -900, 150, -13, -15)
+        BOX = choose_build.box
+        return offset(BOX, OFFSET)
+
+
+# 若满足条件 返回建造按钮区域
+@AgentServer.custom_recognition("FactoryClickStartReco")
+class FactoryClickStartReco(CustomRecognition):
+    def get_number_box(
+        self,
+        context: Context,
+        argv: CustomRecognition.AnalyzeArg,
+    ) -> Optional[Rect]:
+        """
+        获取建造数的 box
+
+        Args:
+            context (Context): 上下文
+            argv (CustomRecognition.AnalyzeArg): 分析参数
+
+        Returns:
+            Optional[Rect]: 建造数的 box, 若未找到则返回 None
+        """
+
+        number_detail = context.tasker.get_latest_node("FactoryChooseNumber")
+        if number_detail is None:
+            log.debug(f"{argv.node_name} 未点击建造数，无法点击建造按钮")
+            return None
+        elif number_detail.recognition is None:
+            log.debug(f"{argv.node_name} reco 结果为 None, 无法点击建造按钮")
+            return None
+        elif number_detail.recognition.box is None:
+            log.debug(f"{argv.node_name} 点击区域为 None, 无法点击建造按钮")
+            return None
+        return number_detail.recognition.box
+
+    def build_template(
+        self,
+        context: Context,
+        argv: CustomRecognition.AnalyzeArg,
+        roi: tuple[int, int, int, int],
+    ) -> bool:
+        """
+        识别目标区域是否有
+
+        Args:
+            context (Context): 上下文
+            argv (CustomRecognition.AnalyzeArg): 分析参数
+            roi (Rect): 目标区域
+
+        Returns:
+            bool: 目标区域是否有建造按钮
+        """
+        result = template(
+            context,
+            JTemplateMatch(
+                ["Factory/BuroiNumberButton.png"],
+                roi=roi,
+            ),
+            argv.image,
+        )
+        if result is None:
+            log.debug(f"{argv.node_name} 未识别到建造按钮")
+            return False
+        return True
+
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> tuple[int, int, int, int] | None:
+        # 1) 获取建造数
+        number_box = self.get_number_box(context, argv)
+        if number_box is None:
+            return None
+
+        # 2) 判断点击位置是否没有目标模板
+        FIRST_OFFSET = (-5, 5, 10, 10)
+        FIRST_BOX = offset(number_box, FIRST_OFFSET)
+        result = self.build_template(context, argv, FIRST_BOX)
+        if result is not None:
+            log.debug(
+                f"{argv.node_name} 识别到建造数量按钮，说明还未选择建造数成功，取消点击建造按钮"
+            )
+            return None
+
+        # 3) 条件识别下一个位点
+        if built_times < 10:
+            NEXT_OFFSET = (BUILD_NUMBER_INTERVAL, 0, 0, 0)
+            NEXT_BOX = offset(FIRST_BOX, NEXT_OFFSET)
+            next_result = self.build_template(context, argv, NEXT_BOX)
+            if next_result is None:
+                log.debug(
+                    f"{argv.node_name} 识别不到下一个建造数量按钮，可能选多了数量，取消点击建造按钮"
+                )
+                return None
+
+        # 4) 获取建造对象
+        builds = _get_build_items_now(context, argv.image)
+        if not builds:
+            log.debug(f"{argv.node_name} 建造对象列表为空")
+            return None
+
+        # 5) 过滤非选择中
+        item = next((i for i in builds if i.get_state(context) == "build_button"), None)
+        if item is None:
+            log.debug(f"{argv.node_name} 未找到可点击建造按钮的对象")
+            return None
+
+        # 6) 返回
+        FINAL_OFFSET = (-129, 170, 85, -15)
+        FINAL_BOX = item.box
+        return offset(FINAL_BOX, FINAL_OFFSET)
 
 
 # ---------- action ----------
