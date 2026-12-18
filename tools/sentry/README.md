@@ -132,7 +132,7 @@ python -m tools.sentry.cli issue-resolve --status   # 额外联网核对一次�
 | `evidence` | `--list` 只报告不下载、`--issue`、`--event`（历史事件，需配 `--issue`）、`--period`、`--limit`、`--max-events`、`--no-images` / `--no-log`、`--force`、`--outdir`、`--sort <newest\|oldest>`、`--keep-duplicates`、`--log-limit` |
 | `explore-csv` | `--log-out`、`--json-out`、`--no-write` |
 | `issue-resolve` | `--install`（写 `.git/hooks/pre-push`，默认 list-only）、`--install --apply`（写远端）、`--uninstall`、`--check`、`--tag NAME`（处理这个本地 tag 自己的提交，可重复；不传且没有 stdin 输入时算最新 tag 之后的提交，tag 后没有提交则算它自己那段）、`--ref LINE`（可重复，模拟 pre-push 输入）、`--stdin-file`、`--issue SHORT-ID`（追加，可重复）、`--only`（只用 `--issue`，不扫提交范围）、`--status`（额外联网核对状态并写回本地记录；默认只读本地记录与本地遥测库）、`--org`、`--base-url`、`--issue-prefix`、`--force` |
-| `flow` | `--case`（目录 / 多卷 zip / 日志文件）、`--task-id`、`--pid`、`--from` / `--to`、`--outdir`、`--all-tasks`、`--list-cases`、`--mermaid`、`--force`、`--clean-flow`（整目录清空后全量重画）/ `--no-prune`（增量但不删旧产物）、`--telemetry-offline` / `--telemetry-issue`、`--telemetry-version`（`>=` / `<=` / `==` 筛 issue 的版本，可重复）、`--evidence-dir`、`--telemetry-bulk`、`--fetch-evidence` / `--no-fetch-evidence`、`--log-level` / `--log-file` |
+| `flow` | `--case`（目录 / 多卷 zip / 日志文件）、`--task-id`、`--pid`、`--from` / `--to`、`--outdir`、`--all-tasks`、`--list-cases`、`--mermaid`、`--force`、`--clean-flow`（整目录清空后全量重画）/ `--no-prune`（增量但不删旧产物）、`--telemetry-offline` / `--telemetry-issue`、`--telemetry-version`（`>=` / `<=` / `==` 筛 issue 的版本，可重复）、`--telemetry-timeout`、`--evidence-dir`、`--telemetry-bulk`、`--fetch-evidence` / `--no-fetch-evidence`、`--log-level` / `--log-file` |
 | `telemetry` | `--refresh`、`--case`、`--issue`、`--days`、`--gap`、`--keep-resolved`、`--period`、`--limit`、`--timeout` |
 | `selftest` | 无参数 |
 
