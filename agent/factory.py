@@ -493,6 +493,28 @@ class FactoryChooseNumberReco(CustomRecognition):
         ]
 
 
+# 若本该选择角色 却已经选完 返回相应红叉位置
+@AgentServer.custom_recognition("FactoryClickCancelChooseReco")
+class FactoryClickCancelChooseReco(CustomRecognition):
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> Rect | None:
+        # 1) 获取建造对象
+        builds = _get_build_items_now(context, argv.image)
+        if not builds:
+            log.debug(f"{argv.node_name} 建造对象列表为空")
+            return None
+
+        # 2) 过滤非选择中
+        item = next((i for i in builds if i.get_state(context) == "choose_build"), None)
+        if item is None:
+            log.debug(f"{argv.node_name} 未找到处于选择建造的对象")
+            return None
+
+        # 3) 返回
+        return item.box
+
+
 # ---------- action ----------
 
 
