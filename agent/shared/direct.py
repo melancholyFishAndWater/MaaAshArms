@@ -22,7 +22,7 @@ def ocr(context: Context, jocr: JOCR, image: ndarray) -> Optional[OCRResult]:
         image (ndarray): 图片
 
     Returns:
-        Optional[OCRResult]: ocr 识别结果，若识别失败则返回 None
+        Optional[OCRResult]: 最佳识别结果，若识别失败则返回 None
     """
     detail = context.run_recognition_direct(JRecognitionType.OCR, jocr, image)
     if detail is None or not detail.hit:

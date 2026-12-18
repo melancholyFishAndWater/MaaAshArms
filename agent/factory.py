@@ -50,7 +50,7 @@ class __BuildItem:
             image (ndarray): 当时图片
         """
 
-        # 常量量
+        # 常量
         self._box: Rect = box
         self._image: ndarray = image
         self._created_at: datetime = datetime.now()  # 创建时间戳
@@ -63,27 +63,25 @@ class __BuildItem:
     def __str__(self) -> str:
         return f"__BuildItem(id={id(self)}, created_at={self._created_at})"
 
-    def __get_time(self, context: Context) -> tuple[int, int]:
+    def __get_time(self, context: Context) -> Optional[tuple[int, int]]:
         """
         获取缓存的图片中，耗时显示的数字
+
+        方法预估耗时 18.5ms
 
         Args:
             context (Context): 上下文
 
         Returns:
-            tuple[int, int]: 返回 (分钟, 秒)
-
-        Raises:
-            ValueError:
-                - OCR 失败
-                - 正则提取时间失败
+            Optional[tuple[int, int]]: (分钟, 秒)
         """
         if self._time is not None:
             return self._time
 
         # OCR 和断言
-        result = context.run_recognition_direct(
-            JRecognitionType.OCR,
+
+        result = ocr(
+            context,
             JOCR(
                 [r"\d\d:\d\d"],
                 roi=toTuple(self._box),
@@ -92,19 +90,18 @@ class __BuildItem:
             ),
             self._image,
         )
-        if result is None or not result.hit:
+        if result is None:
             log.debug(f"OCR 失败: {self._box}")
-            raise ValueError(f"OCR 失败: {self._box}")
+            return None
 
         # 提取时间
-        assert type(result.best_result) == OCRResult
-        m = search(r"(\d\d):(\d\d)", result.best_result.text)
+        m = search(r"(\d\d):(\d\d)", result.text)
         if m:
             self._time = (int(m.group(1)), int(m.group(2)))
             return self._time
         else:
-            log.debug(f"正则提取时间失败: {result.best_result.text}")
-            raise ValueError(f"正则提取时间失败: {result.best_result.text}")
+            log.debug(f"正则提取时间失败: {result.text}")
+            return None
 
     def __is_choose_build(self, context: Context) -> bool:
         """
@@ -112,6 +109,8 @@ class __BuildItem:
 
         Args:
             context (Context): 上下文
+
+        方法预估耗时 <1ms
 
         Returns:
             bool: 是否在选择建造数量
@@ -130,6 +129,8 @@ class __BuildItem:
     def __is_building(self, context: Context) -> bool:
         """
         获取缓存的图片中，是否建造中
+
+        方法预估耗时 <1ms
 
         Args:
             context (Context): 上下文
@@ -211,6 +212,14 @@ class __BuildItem:
                 - choose_build: 处于选择建造数量
                 - building: 正在建造中
         """
+
+        # 1) 是否与建造相关
+        if self.__is_building(context):
+            return "building"
+        elif self.__is_choose_build(context):
+            return "choose_build"
+
+        # 2) 是否可领取 或 未知
         time_ = self.__get_time(context)
         if time_ is None:
             return "unknown"
@@ -218,10 +227,6 @@ class __BuildItem:
             minutes=time_[0], seconds=time_[1]
         ):
             return "busy"
-        elif self.__is_building(context):
-            return "building"
-        elif self.__is_choose_build(context):
-            return "choose_build"
         else:
             return "rewardable"
 
@@ -238,9 +243,6 @@ class __BuildItemNow(__BuildItem):
         Args:
             box (Rect): 红叉 box
             image (ndarray): 图片
-
-        Raises:
-            ValueError: 正则提取时间失败
         """
 
         super().__init__(

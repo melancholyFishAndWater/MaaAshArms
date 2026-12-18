@@ -355,7 +355,7 @@
             "BattleProbeNow",
             "BattleProbeWin"
         ],
-        "timeout": 45000,
+        "timeout": 30000,
         "next": [
             "[JumpBack]BattleProbeNow",
             "[JumpBack]BattleClickSkip", // 部分剧情以黑屏开头 因此要排在前面

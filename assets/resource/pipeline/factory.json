@@ -173,7 +173,7 @@
             -31
         ],
         "rate_limit": 3000,
-        "post_delay": 2000,
+        "post_wait_freezes": 1500,
         "next": [
             "FactoryClickRewardSuccess",
             "FactoryBranchRewardFailed",
@@ -183,7 +183,7 @@
     },
     // 领取成功
     "FactoryClickRewardSuccess": {
-        "desc": "领取奖励成功",
+        "desc": "[end] 领取奖励成功",
         "recognition": "TemplateMatch",
         "template": "Factory/CancelButtonGreen.png",
         "green_mask": true,
@@ -249,24 +249,36 @@
     "FactoryClickCreateOrder": {
         "desc": "[max][jp] 点击创建新订单",
         "max_hit": 10,
-        "recognition": "OCR",
-        "expected": "创建新的订单",
+        "recognition": "TemplateMatch",
+        "template": "Factory/CharactersButton.png",
         "roi": [
-            560,
+            519,
             174,
-            255,
+            79,
             419
         ],
         "order_by": "Vertical",
         "index": 0,
         "action": "Click",
-        "timeout": 60000,
-        "rate_limit": 5000,
+        "timeout": 45000,
+        "rate_limit": 3000,
+        "post_wait_freezes": 1500,
         "next": [
             "FactoryClickCharacter",
             "[JumpBack]BaseBranchError",
-            "FactoryClickCreateOrder"
+            "FactoryClickCreateOrder",
+            "FactoryClickCancelChoose",
+            "FactoryChooseNumber" // 实在不行跳转到选择数量
         ]
+    },
+    /* -------------------- jp动作-取消选择 -------------------- */
+    "FactoryClickCancelChoose": {
+        "desc": "[max][jp] 取消选择 点太快",
+        "max_hit": 10,
+        "recognition": "Custom",
+        "custom_recognition": "FactoryClickCancelChooseReco",
+        "action": "Click",
+        "post_wait_freezes": 1000
     },
     /* -------------------- jp动作-点击角色 -------------------- */
     "FactoryClickCharacter": {
@@ -277,6 +289,7 @@
         "action": "Click",
         "timeout": 60000,
         "rate_limit": 3000,
+        "post_delay": 1000,
         "next": [
             "FactoryChooseNumber",
             "FactoryClickCharacter",
