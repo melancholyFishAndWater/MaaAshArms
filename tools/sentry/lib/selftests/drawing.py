@@ -370,10 +370,15 @@ def check_flow_diagnostics() -> list[str]:
             ),
             detail_reco(
                 "00:40:01.000",
-                "OutsideAfter",
+                "EntryReco",
                 "OCR",
-                {"best": {"score": 0.1, "text": "outside"}, "all": [], "filtered": []},
+                {"best": {"score": 0.1, "text": "entry"}, "all": [], "filtered": []},
                 rid=2,
+            ),
+            raw(
+                "00:40:00.500",
+                'task start: [cb_detail={"entry":"TaskA","hash":"h",'
+                '"task_id":100,"uuid":"u"}]',
             ),
             done("00:40:02.000", "TaskA", 100, "Px1"),
             detail_reco(
@@ -418,6 +423,20 @@ def check_flow_diagnostics() -> list[str]:
                 "Custom",
                 None,
                 rid=6,
+            ),
+            detail_reco(
+                "00:40:06.500",
+                "EmptyDetail",
+                "TemplateMatch",
+                {"best": None, "all": [], "filtered": []},
+                rid=13,
+            ),
+            detail_reco(
+                "00:40:06.700",
+                "CustomText",
+                "Custom",
+                {"detail": "custom text"},
+                rid=14,
             ),
             detail_reco(
                 "00:40:07.000",
@@ -492,10 +511,20 @@ def check_flow_diagnostics() -> list[str]:
     _contains(reco_text, "count=2220", "list-reco ColorMatch 用 count")
     _contains(reco_text, "CustomNode", "list-reco 有 Custom 记录")
     _contains(reco_text, "detail=null", "list-reco Custom 按实际显示 detail=null")
+    _contains(reco_text, "EmptyDetail", "list-reco 有 all/filtered 都为空的记录")
+    _contains(reco_text, "(空)", "list-reco 空 detail 显示 (空)")
+    _eq("detail={'all'" in reco_text, False, "list-reco 不再打印空的 detail 字典")
+    _contains(reco_text, "CustomText", "list-reco 有 Custom 字符串 detail")
+    _contains(reco_text, "text=custom text", "list-reco Custom 非空字符串 detail 作文本")
     _contains(reco_text, "BaseBranchError", "list-reco 有 And/Or 顶层记录")
     _contains(reco_text, "BaseClickErrorConfirm", "list-reco 递归展开 And/Or 子算法")
     _contains(reco_text, "BaseProbeConfirm", "list-reco 递归展开到叶子")
     _eq("OutsideBefore" in reco_text, False, "list-reco --task-id 排除窗口前的记录")
+    _contains(
+        reco_text,
+        "EntryReco",
+        "list-reco 包含 task start 与第一条 node-done 之间的入口识别",
+    )
     _eq("OutsideAfter2" in reco_text, False, "list-reco --task-id 排除窗口后的记录")
     _eq("OtherPxNode" in reco_text, False, "list-reco --pid 过滤别的进程的 reco")
     _eq(reco_text.count("reco=3 "), 1, "list-reco 多进程复用 reco_id 时按 Px 只留一条")
@@ -559,6 +588,71 @@ def check_flow_diagnostics() -> list[str]:
     _contains(event_text, "EventInside", "仅事件模式 list-reco 列出窗口内识别")
     _eq("EventBefore" in event_text, False, "仅事件模式 list-reco 排除窗口前识别")
     _eq("EventAfter" in event_text, False, "仅事件模式 list-reco 排除窗口后识别")
+    _contains(event_text, "顶层识别记录", "list-reco 末尾给顶层记录数")
+    _contains(event_text, "展开后", "list-reco 末尾给展开后的行数")
+
+    ambiguous = "\n".join(
+        [
+            raw(
+                "00:41:59.000",
+                'task start: [cb_detail={"entry":"TaskA","hash":"h",'
+                '"task_id":100,"uuid":"u"}]',
+                "Px2",
+            ),
+            detail_reco(
+                "00:42:00.500",
+                "BeforePx1Step",
+                "OCR",
+                {"best": {"score": 0.1, "text": "before"}, "all": [], "filtered": []},
+                px="Px1",
+            ),
+            done("00:42:01.000", "TaskA", 100, "Px1"),
+            detail_reco(
+                "00:42:02.000",
+                "Px1Reco",
+                "OCR",
+                {"best": {"score": 0.1, "text": "p1"}, "all": [], "filtered": []},
+                px="Px1",
+            ),
+            done("00:42:03.000", "TaskA", 100, "Px2"),
+            detail_reco(
+                "00:42:04.000",
+                "Px2Reco",
+                "OCR",
+                {"best": {"score": 0.2, "text": "p2"}, "all": [], "filtered": []},
+                px="Px2",
+            ),
+        ]
+    )
+    ambiguous_text = render_flow(
+        ambiguous,
+        options=FlowOptions(task_id=100),
+        list_reco=True,
+    )
+    assert isinstance(ambiguous_text, str)
+    _contains(
+        ambiguous_text,
+        "无法唯一归属",
+        "list-reco --task-id 跨多个 Px 时要求 --pid",
+    )
+    _eq(
+        "Px1Reco" in ambiguous_text or "Px2Reco" in ambiguous_text,
+        False,
+        "list-reco 无法唯一归属时不列记录",
+    )
+    only_px1 = render_flow(
+        ambiguous,
+        options=FlowOptions(task_id=100, px="Px1"),
+        list_reco=True,
+    )
+    assert isinstance(only_px1, str)
+    _contains(only_px1, "Px1Reco", "list-reco 给定 --pid 时列出该进程记录")
+    _eq("Px2Reco" in only_px1, False, "list-reco 给定 --pid 时不列别的进程记录")
+    _eq(
+        "BeforePx1Step" in only_px1,
+        False,
+        "list-reco 指定 --pid 时不用别的进程 task start 拉早窗口",
+    )
 
     out.append(
         "  回跳重排 / 仅事件模式（4 条识别合成步骤）/ 派发链模式（只剩 Node.NextList）/ "

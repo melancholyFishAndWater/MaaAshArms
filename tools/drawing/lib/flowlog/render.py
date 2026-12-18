@@ -324,6 +324,7 @@ def render_flow(
         stages["repo"] = stage_digest(trace_extra.get("repo") or {})
         if (
             not list_only
+            and not list_reco
             and recorded
             and os.path.isfile(old_file)
             and recorded.get("raster_impl") == stages.get("raster_impl")
@@ -339,7 +340,7 @@ def render_flow(
         log, opts.t_from, opts.t_to, opts.task_id, opts.keep_internal, px=opts.px
     )
     if list_reco:
-        return format_reco_list(parsed, opts.task_id)
+        return format_reco_list(parsed, opts.task_id, opts.px)
     raw = round_steps(parsed, opts)
     if not raw:
         raise ValueError(describe_empty_window(parsed, opts, log))

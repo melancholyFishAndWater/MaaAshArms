@@ -140,6 +140,8 @@ def _count_truncated(msg: str, stats: ParseStats) -> None:
     for head, pattern in TRUNCATION_HEADS:
         if head in msg and not pattern.search(msg):
             stats.truncated_skipped += 1
+            if head == "reco [result=":
+                stats.reco_truncated_skipped += 1
             return
 
 
@@ -376,6 +378,7 @@ def parse_log(
             completed=completed,
             kind=kind,
             action=action,
+            px=px,
             task_id=(
                 task_id
                 if task_id is not None
@@ -551,6 +554,7 @@ def parse_log(
                 j = json.loads(mr.group(1))
             except json.JSONDecodeError:
                 stats.truncated_skipped += 1
+                stats.reco_truncated_skipped += 1
                 continue
             rid = j.get("reco_id")
             if isinstance(rid, int):
@@ -807,7 +811,21 @@ def parse_log(
 
     # `--task-id` 时识别记录没有自带归属，先在正常/仅事件任务判定窗口可用时记下；
     # `_synthesize_steps()` 如果自己又夹了更窄的窗口，会覆盖成实际过滤用的那一段。
-    out.attempt_span = out.span if task_id is not None else None
+    if task_id is not None and out.span is not None:
+        # 任务入口的 reco 可能早于第一条 node done（task start 在两者之间）：
+        # `task_span()` 的左界只到 node done，不能直接当识别记录窗口。task start 事件带
+        # task_id 与 px（`event_step` 已补 px），取同 task 最早一条做左界即可；右界不动。
+        starts = [
+            event.ts
+            for event in out.events
+            if event.task_id == task_id
+            and event.name.startswith("任务开始")
+            and (target_px is None or event.px == target_px)
+        ]
+        left = min([out.span[0], *starts])
+        out.attempt_span = (left, out.span[1])
+    else:
+        out.attempt_span = None
     _drop_sub_recognition_attempts(out, task_id)
     _synthesize_steps(out, task_id)
     # 父节点覆盖率的账按**最终进图的步骤**算（过滤与合成都已结束）

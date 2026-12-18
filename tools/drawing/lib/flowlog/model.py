@@ -305,6 +305,8 @@ class ParseStats:
     lines_internal_skipped: int = 0  # recognition/OCR/... 这类内部识别，默认过滤
     out_of_order: int = 0  # 时间戳回跳的行数（>0 说明日志不是按时间追加的）
     truncated_skipped: int = 0  # 头对得上、整条读不出，已丢弃
+    # 其中属于 `reco [result=]` 的条数（`--list-reco` 只提示这类；不要改上面的既有含义）
+    reco_truncated_skipped: int = 0
     truncated_kept: int = 0  # 读出来了但尾部缺字段，已标注
     events_dropped: int = 0  # 被 --task-id 排掉的其他任务事件
     # 父节点（派发者）的归属账：`Node.NextList` 事件条数，以及三层退回各命中多少步
@@ -469,9 +471,17 @@ def _reco_leaf_fields(
         raw_text = detail.get("text")
         if isinstance(raw_text, str) and raw_text.strip():
             text = raw_text.strip()
+    if not text:
+        # Custom / DirectHit 的 `detail` 可能是 `{"detail": "..."}`；非空字符串按文本显示。
+        nested_text = detail.get("detail")
+        if isinstance(nested_text, str) and nested_text.strip():
+            text = nested_text.strip()
     extra = ""
     if not metric and not text:
-        extra = f"detail={_short_reco(detail)}"
+        if all_count == 0 and filtered_count == 0:
+            extra = "(空)"
+        else:
+            extra = f"detail={_short_reco(detail)}"
     return metric, text, " ".join(part for part in (box, extra) if part), all_count, filtered_count
 
 
@@ -546,18 +556,37 @@ def format_reco_lines(step: Step) -> list[str]:
     )
 
 
-def format_reco_list(parsed: ParsedLog, task_id: int | None = None) -> str:
+def format_reco_list(
+    parsed: ParsedLog, task_id: int | None = None, px: str | None = None
+) -> str:
     """`flow --list-reco` 的整段文本；`task_id` 给定时只取该任务判定窗口内的记录。"""
     attempts = list(parsed.attempts)
     if task_id is not None:
+        if px is None:
+            seen_px = sorted(
+                {
+                    step.px
+                    for step in [*parsed.steps, *parsed.events]
+                    if step.task_id == task_id and step.px
+                }
+            )
+            if len(seen_px) > 1:
+                return (
+                    f"无法唯一归属 task {task_id}：日志里该 task_id 出现在 "
+                    f"{'、'.join(seen_px)} 多个进程；请加 --pid <进程> 再查。"
+                )
+            if seen_px:
+                px = seen_px[0]
+        if px is not None:
+            attempts = [a for a in attempts if a.px == px]
         if parsed.attempt_span is None:
             message = (
                 f"无法归属到 task {task_id}：日志里没有该 task 的起始/结束或 "
                 "Node.NextList 记录，未列出识别记录；用 --pid 或完整日志再试。"
             )
-            if parsed.stats.truncated_skipped:
+            if parsed.stats.reco_truncated_skipped:
                 message += (
-                    f"\n另有 {parsed.stats.truncated_skipped} 条识别记录被裁断未列出"
+                    f"\n另有 {parsed.stats.reco_truncated_skipped} 条识别记录被裁断未列出"
                 )
             return message
         lo, hi = parsed.attempt_span
@@ -569,12 +598,15 @@ def format_reco_list(parsed: ParsedLog, task_id: int | None = None) -> str:
         if step.texts and not step.reco_detail:
             # 无 detail 的历史/合成记录：至少把已抓到的文本带上，不猜分数。
             lines[-1] += "  text=" + short(step.texts)
+    expanded = len(lines)
     if not lines:
         lines.append("没有识别记录（reco [result=]）。")
-    lines.append(f"共 {len(attempts)} 条识别记录")
-    if parsed.stats.truncated_skipped:
+    lines.append(
+        f"共 {len(attempts)} 条顶层识别记录（展开后 {expanded} 行）"
+    )
+    if parsed.stats.reco_truncated_skipped:
         lines.append(
-            f"另有 {parsed.stats.truncated_skipped} 条识别记录被裁断未列出"
+            f"另有 {parsed.stats.reco_truncated_skipped} 条识别记录被裁断未列出"
         )
     return "\n".join(lines)
 
