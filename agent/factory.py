@@ -316,11 +316,18 @@ def _get_build_items_now(context: Context, image: ndarray) -> list[__BuildItemNo
         return _build_items
 
     # 识别与校验
-    result = context.run_recognition(
-        entry="FactoryProbeRedCross",
-        image=image,
+    result = context.run_recognition_direct(
+        JRecognitionType.TemplateMatch,
+        JTemplateMatch(
+            ["Factory/CancelButtonGreen.png"],
+            threshold=[0.8],
+            roi=(1125, 90, 111, 370),
+            green_mask=True,
+        ),
+        image,
     )
     if result is None or not result.hit:
+        log.debug("未识别到红叉，返回空建造对象列表")
         return []
 
     # 初始化 动态建造对象列表
@@ -370,8 +377,8 @@ class FactoryBranchHomeSink(ContextEventSink):
 
 # 是否可以领取
 # 若时间归零，返回红叉位置
-@AgentServer.custom_recognition("FactoryGetRewardReco")
-class FactoryGetRewardReco(CustomRecognition):
+@AgentServer.custom_recognition("FactoryClickRewardReco")
+class FactoryClickRewardReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> Rect | None:
