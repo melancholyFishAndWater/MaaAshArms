@@ -574,6 +574,14 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "0 = 每次刷新）",
     )
     ap.add_argument(
+        "--telemetry-timeout",
+        dest="telemetry_timeout",
+        type=float,
+        default=30.0,
+        metavar="SECONDS",
+        help="单次 Sentry 调用超时秒数（默认 30，最多尝试 3 次）",
+    )
+    ap.add_argument(
         "--telemetry-refresh",
         dest="telemetry_refresh",
         action="store_true",
@@ -890,6 +898,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                     force=args.telemetry_refresh,
                     days=args.telemetry_days,
                     keep_resolved=args.telemetry_keep_resolved,
+                    timeout=args.telemetry_timeout,
                 )
                 for change in changes:
                     log.info("提示：%s", change)
@@ -1096,6 +1105,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 task_id=case_options.task_id,
                 days=args.telemetry_days,
                 gap=args.telemetry_gap,
+                timeout=args.telemetry_timeout,
             )
             for warning in annotation.warnings:
                 log.info("提示：%s: %s", case.label, warning)

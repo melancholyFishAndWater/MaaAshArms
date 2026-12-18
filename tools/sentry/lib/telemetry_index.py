@@ -74,7 +74,8 @@ DEFAULT_GAP_DAYS = 3
 # 5 分钟足够"调一张图连跑几条命令"的场景，又不会让人对着隔夜的库当最新数据用。
 DEFAULT_MAX_AGE = 300.0
 DEFAULT_ATTEMPTS = 3
-DEFAULT_TIMEOUT = 8.0
+# 2026-12-18 用户反馈批量绘图 8 秒超时波动后放宽到 30 秒（2026-12-01 曾记录：单独 telemetry --refresh --timeout 30 可成功）。
+DEFAULT_TIMEOUT = 30.0
 RETRY_DELAY = 0.2
 # 匹配级别：越小越强。排序与展示都用它
 TIER_RANK = {"high": 0, "mid": 1, "low": 2}
@@ -895,7 +896,7 @@ def create_argument_parser(prog: str | None = None):
     parser.add_argument("--keep-resolved", action="store_true", help="保留已解决/已忽略的 issue")
     parser.add_argument("--period", default="30d", help="列表窗口（默认 30d）")
     parser.add_argument("--limit", type=int, default=200, help="列表上限（默认 200）")
-    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, help="单次调用超时秒数（默认 8，最多尝试 3 次）")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, help="单次调用超时秒数（默认 30，最多尝试 3 次）")
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument(
         "--log-level",

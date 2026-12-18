@@ -173,6 +173,7 @@ def apply_telemetry(args, options: FlowOptions) -> bool:
         gap=args.telemetry_gap,
         max_age=getattr(args, "telemetry_max_age", 300.0),
         force=getattr(args, "telemetry_refresh", False),
+        timeout=getattr(args, "telemetry_timeout", 30.0),
     )
     if annotation.notes:
         options.extra_notes = list(annotation.notes)
@@ -359,6 +360,14 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         metavar="SECONDS",
         help="本地遥测库多少秒内刷新过就直接复用、不再起 sentry 子进程（默认 300；"
         "0 = 每次刷新）。调图时一分钟跑一条命令，这 5.7 s 全是等同一份数据",
+    )
+    ap.add_argument(
+        "--telemetry-timeout",
+        dest="telemetry_timeout",
+        type=float,
+        default=30.0,
+        metavar="SECONDS",
+        help="单次 Sentry 调用超时秒数（默认 30，最多尝试 3 次）",
     )
     ap.add_argument(
         "--telemetry-refresh",

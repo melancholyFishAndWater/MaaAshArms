@@ -50,6 +50,48 @@ def test_cases_explicit_offline_reads_local_index_without_refresh(monkeypatch):
     assert reads == ["local"]
 
 
+@pytest.mark.parametrize(
+    ("extra", "expected"),
+    [([], 30.0), (["--telemetry-timeout", "45"], 45.0)],
+    ids=["default", "explicit"],
+)
+def test_cases_telemetry_timeout_passthrough(monkeypatch, extra, expected):
+    calls = {"refresh": [], "annotate": []}
+
+    def fake_load_or_refresh(**kwargs):
+        calls["refresh"].append(kwargs)
+        return {"issues": {}}, []
+
+    def fake_annotate(*args, **kwargs):
+        calls["annotate"].append(kwargs)
+        return SimpleNamespace(warnings=[], matches=[], chosen="", version="", card=None)
+
+    stub = SimpleNamespace(
+        load_or_refresh=fake_load_or_refresh,
+        load_cards=lambda *args, **kwargs: [],
+        annotate=fake_annotate,
+        format_matches=lambda *args, **kwargs: None,
+    )
+    monkeypatch.setattr(cases_cli, "_telemetry_module", lambda: stub)
+    monkeypatch.setattr(
+        cases_cli, "load_case",
+        lambda *args, **kwargs: Case(label="fake", log_path="fake.log"),
+    )
+    monkeypatch.setattr(cases_cli.LocalReleases, "discover", lambda *args, **kwargs: None)
+    monkeypatch.setattr(cases_cli, "load_manifest", lambda *args, **kwargs: {})
+    monkeypatch.setattr(cases_cli, "save_manifest", lambda *args, **kwargs: None)
+    monkeypatch.setattr(cases_cli, "code_stages", lambda: {"parse_impl": "p", "raster_impl": "r"})
+    monkeypatch.setattr(cases_cli.release_mark, "fixed_issue_ids", lambda: ("", set()))
+    monkeypatch.setattr(cases_cli.os, "makedirs", lambda *args, **kwargs: None)
+
+    assert cases_cli.main([
+        "--case", "fake.log", "--telemetry-only", "--log-file", "none",
+        "--outdir", "unused", *extra,
+    ]) == 0
+    assert calls["refresh"][0]["timeout"] == expected
+    assert calls["annotate"][0]["timeout"] == expected
+
+
 def test_flow_online_failure_returns_one_without_render_or_old_index(monkeypatch):
     monkeypatch.setattr(telemetry, "load_or_refresh", unavailable)
     monkeypatch.setattr(telemetry, "load_index", forbidden)
