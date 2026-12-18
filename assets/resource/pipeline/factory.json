@@ -339,23 +339,23 @@
         "inverse": true,
         "roi": "FactoryChooseNumber",
         "roi_offset": [
-            -10,
-            0,
-            20,
-            10
+            -35,
+            10,
+            60,
+            35
         ]
     },
     "FactoryProbeNextNumberFailed": {
         "desc": "[end] 下一个建造位点未被选中",
+        "enabled": true, // agent 侧覆写
         "recognition": "TemplateMatch",
         "template": "Factory/BuildNumberButton.png",
-        "enabled": true,
         "roi": "FactoryChooseNumber",
         "roi_offset": [
-            62,
-            0,
-            20,
-            10
+            39,
+            10,
+            60,
+            35
         ]
     },
     // 有建造按钮
