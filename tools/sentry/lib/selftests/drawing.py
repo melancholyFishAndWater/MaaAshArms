@@ -1859,6 +1859,8 @@ def check_latest_selection() -> list[str]:
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     from tools.drawing.lib.flowlog.logparse import scan_tasks
+    from tools.drawing.lib.cases.pack import load_case, task_name_of
+    from tools.drawing.lib.flow_from_log import FlowOptions
     from tools.drawing.lib.latest import (
         collect_candidates,
         discover_logs,
@@ -1989,8 +1991,37 @@ def check_latest_selection() -> list[str]:
     gift = collect_candidates([str(main_log)], "每日赠礼", days=0)
     _eq([candidate.task.task_id for candidate in gift], [1, 4], "按任务名筛出每次运行")
 
+    # 同一份日志里两个 Px 复用 task_id：产物名必须按 px 取对应入口，不能拿另一进程的
+    # 第一个同名 task_id（实测 Px15492 的 200000005 被写成 TaskFactory，图内是 TaskTrain）。
+    dupe = tmp / "dupe" / "debug"
+    dupe.mkdir(parents=True)
+    (dupe / "maafw.log").write_text(
+        "\n".join(
+            [
+                start("11:00:00.000", "TaskFactory", 9, "Px1"),
+                done("11:00:01.000", "TaskFactory", 9, "Px1"),
+                start("11:10:00.000", "TaskGift", 9, "Px2"),
+                done("11:10:01.000", "TaskGift", 9, "Px2"),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    dupe_case = load_case([str(dupe / "maafw.log")])
+    _eq(
+        task_name_of(dupe_case, FlowOptions(task_id=9, px="Px1")),
+        "TaskFactory",
+        "task_name_of 按 px 取复用 task_id 的入口（Px1）",
+    )
+    _eq(
+        task_name_of(dupe_case, FlowOptions(task_id=9, px="Px2")),
+        "TaskGift",
+        "task_name_of 按 px 取复用 task_id 的入口（Px2）",
+    )
+
     _shutil.rmtree(tmp, ignore_errors=True)
     return [
         "task end ret / Tasker 失败兜底 / label-name-entry 匹配 / "
-        "最近一次任务 / 最近一次失败 / 整条任务链 / 按任务名筛全部运行 各有断言"
+        "最近一次任务 / 最近一次失败 / 整条任务链 / 按任务名筛全部运行 / "
+        "task_name_of 按 px 区分复用 task_id 各有断言"
     ]

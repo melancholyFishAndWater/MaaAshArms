@@ -19,7 +19,9 @@ from typing import Any
 
 from tools.drawing.lib.flow_from_log import (
     FlowOptions,
+    LINE_RE,
     MediaResolver,
+    NODE_DONE_RE,
     _is_zip,
     _open_log_lines,
     resource_version,
@@ -444,7 +446,8 @@ def task_name_of(case: Case, options: FlowOptions) -> str | None:
 
     **给了 `--task-id`** 就只认那个 task：从 `PipelineTask node done [...] [task_id_=N]`
     里取它的入口——`entry` 型节点（`Task` 开头）就是任务入口；没有 entry 型时取它跑的第一个
-    节点名。**没给** `--task-id` 才退回"日志里第一个 `Tasker.Task.*` 入口"。
+    节点名。给了 `--pid` 时还只认该 `Px`：同一份日志里 `task_id` 会跨进程复用，不能拿别的
+    进程的同号任务入口名。**没给** `--task-id` 才退回"日志里第一个 `Tasker.Task.*` 入口"。
     日志里一条都没有 → None（调用方退回证据包目录名）。
 
     为什么不用 `task start` 的 `cb_detail` 找：那个字段只出现在**没被导出的那部分**（实测
@@ -460,12 +463,26 @@ def task_name_of(case: Case, options: FlowOptions) -> str | None:
     if not text:
         return None
     if options.task_id is not None:
-        tid = str(options.task_id)
-        pat = re.compile(
-            r'PipelineTask node done \[result=\{[^}]*?"name":"([^"\\]+)"[^}]*\}\] '
-            r"\[task_id_=" + tid + r"\]"
-        )
-        names = [m.group(1) for m in pat.finditer(text)]
+        tid = options.task_id
+        names: list[str] = []
+        for line in text.splitlines():
+            head = LINE_RE.match(line)
+            if head is None:
+                continue
+            # 同一份日志里不同 Px 会复用 task_id：给了 --pid 就只认这个进程，否则
+            # Px15492 的 task 200000005 会拿到 Px15812 的入口名（实测 TaskFactory）。
+            if options.px and head.group("px") != options.px:
+                continue
+            done = NODE_DONE_RE.search(head.group("msg"))
+            if done is None or int(done.group(2)) != tid:
+                continue
+            try:
+                detail = json.loads(done.group(1))
+            except json.JSONDecodeError:
+                continue
+            name = detail.get("name")
+            if isinstance(name, str) and name:
+                names.append(name)
         # 先找 entry 型（任务入口节点就叫 TaskXxx）
         for name in names:
             if name.startswith("Task"):
