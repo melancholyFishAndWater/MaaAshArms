@@ -23,6 +23,8 @@ python tools/recognition-cost/cli.py cost tm 512x512 --templates 8
 python tools/recognition-cost/cli.py cost ocr 1280x720 --words 4
 
 # ROI 也可以直接传图片或图片文件夹（文件夹递归扫描）
+python tools/recognition-cost/cli.py cost tm Base/HelpButton.png
+python tools/recognition-cost/cli.py cost tm Base
 python tools/recognition-cost/cli.py cost tm assets/resource/image/Base/BackButton.png
 python tools/recognition-cost/cli.py cost tm assets/resource/image/Base
 python tools/recognition-cost/cli.py cost tm D:/screenshots/2026-12-18.png
@@ -53,6 +55,7 @@ ROI 面积写 `宽x高` 或 `宽*高`（也认 `宽×高`），例如 `1280x720`
 宽高必须为正整数。也可以直接传图片文件或图片文件夹：图片按实际像素宽高作为 ROI；
 文件夹递归扫描 `.png` / `.jpg` / `.jpeg` / `.webp` / `.bmp`，逐张输出估算。
 相对路径按当前工作目录解析，找不到时再按仓库根目录；绝对路径直接使用。两种路径都支持图片和文件夹。
+此外也会按 `assets/resource/image`（MaaFW pipeline 的 `template` 根目录）解析，所以可直接写 pipeline 里的 `Base/HelpButton.png` 或文件夹 `Base`；`images/Base/...` / `image/Base/...` 前缀也会去掉后按该根目录找。
 OCR det+rec 默认按 1 行文字，`--lines N` / `--words N` / `--texts N` 每多 1 行或候选词加 20 ms。
 
 ### 多个模板 / 多行文字

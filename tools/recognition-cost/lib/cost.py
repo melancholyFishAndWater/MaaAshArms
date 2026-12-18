@@ -26,6 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("RECOGNITION_COST_DATA", str(HERE.parent / "data")))
 REPO_ROOT = HERE.parents[2]
+IMAGE_ROOT = REPO_ROOT / "assets" / "resource" / "image"
 
 ONLYREC_ASPECT_LIMIT = 319 / 48
 OCR_LINE_MS = 20.0
@@ -116,13 +117,22 @@ def _path_candidates(text: str) -> list[Path]:
     path = Path(text).expanduser()
     if path.is_absolute():
         return [path]
-    return [path, REPO_ROOT / path]
+    candidates = [path, REPO_ROOT / path, IMAGE_ROOT / path]
+    parts = path.parts
+    if parts and parts[0].lower() in {"image", "images"}:
+        candidates.append(IMAGE_ROOT.joinpath(*parts[1:]))
+    unique: list[Path] = []
+    for candidate in candidates:
+        if candidate not in unique:
+            unique.append(candidate)
+    return unique
 
 
 def resolve_roi(text: str) -> list[RoiInput]:
     """把 ROI 参数解析成一组宽高：尺寸、图片文件或图片文件夹（递归）。
 
-    相对路径先按当前工作目录找，找不到再按仓库根目录找；绝对路径直接使用。
+    相对路径先按当前工作目录、仓库根目录、`assets/resource/image` 依次找；
+    `images/` / `image/` 前缀会去掉后按图片根目录找；绝对路径直接使用。
     """
     if ROI_PATTERN.match(text):
         width, height = parse_roi(text)

@@ -33,8 +33,14 @@ def run() -> int:
     assert cost.resolve_roi("1280x720") == [cost.RoiInput(1280, 720)]
     checks += 1
 
-    assert cost._path_candidates("foo") == [Path("foo"), cost.REPO_ROOT / "foo"]
+    assert cost._path_candidates("foo") == [
+        Path("foo"), cost.REPO_ROOT / "foo", cost.IMAGE_ROOT / "foo"
+    ]
     checks += 1
+
+    assert cost._path_candidates("Base/HelpButton.png")[-1] == cost.IMAGE_ROOT / "Base/HelpButton.png"
+    assert cost._path_candidates("images/Base")[-1] == cost.IMAGE_ROOT / "Base"
+    checks += 2
 
     assert cost.resolve_type("TM") == "tm"
     assert cost.resolve_type("tmpl") == "tm"
