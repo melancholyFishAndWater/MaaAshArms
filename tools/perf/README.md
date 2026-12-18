@@ -99,19 +99,21 @@ python tools/perf/cli.py waits --selftest
 | `--log-level` / `--log-file` | `INFO` / 自动 | 工具日志（stderr + `temp/logs/`） |
 | `--selftest` | — | 纯逻辑自检（不读真实日志） |
 
-一次实测（`debug/maafw.log`，只取 `ActivityClickGoto`）：
+一次实测（`D:/MaaAshArms/debug` 的 4 份日志，只取 `BaseProbeBlackPage`）：
 
 ```
-waits：1 份日志 / 5 个窗口（成功 5，失败 0）/ 5 次逐帧采样
-       当前 pipeline：22 个文件 / 352 个节点
+waits：4 份日志 / 11 个窗口（成功 11，失败 0）/ 46 次逐帧采样
+       当前 pipeline：22 个文件 / 348 个节点
 
 建议（按预估节省排序）：
-  ActivityClickGoto  post  time=1000  删除  删除  低  是  5 个成功窗口的 ROI …… 等待是纯空转，建议 A/B 删除
+  BaseProbeBlackPage  post  time=3000  time=1100  降低  低  是  节点没有 action（探针）：等待不影响动作，
+  只延后下一轮派发；按 ROI 证据判断等待本身；time=3000 比观察到的稳定间隔（p50 1102 ms、p90 1147 ms）多 1900 ms
 ```
 
 每组按 `(节点, phase, 事件里的 param.time)` 统计；`time` 跨日志不同（版本漂移）时分开出结论。
 `verdict` 有 `keep` / `lower` / `raise` / `remove` / `fix_target` / `drop_delay` / `insufficient`，
 除 `keep` / `insufficient` 外都带 `needs_ab: true`——日志不能证明更短的等待或 delay 安全。
+没有 `action` 的探针也按同样的证据规则判断：`action` 缺失只写进理由，不因此直接判删除。
 纯数字与 object 形态、`target` / `target_offset` 只能从 `--pipeline-dir` 判断。
 
 `--json` 顶层：`schema_version` / `algo_version` / `files` / `summary` / `nodes` / `warnings`；

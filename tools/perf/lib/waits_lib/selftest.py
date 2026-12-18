@@ -258,7 +258,7 @@ def run_selftest() -> int:
     )
     check("窗口不足 → insufficient", insufficient.verdict == "insufficient")
 
-    do_nothing = recommend_wait(
+    probe_keep = recommend_wait(
         node="Probe",
         config=probe,
         phase="post",
@@ -270,7 +270,59 @@ def run_selftest() -> int:
         min_samples=3,
         config_mismatch=False,
     )
-    check("无 action → remove", do_nothing.verdict == "remove" and do_nothing.needs_ab)
+    check(
+        "探针按证据判断（keep），理由点明没有 action",
+        probe_keep.verdict == "keep" and "没有 action" in "；".join(probe_keep.reasons),
+    )
+
+    probe_lower = recommend_wait(
+        node="Probe",
+        config=probe,
+        phase="post",
+        time_ms=3000,
+        rate_ms=1000,
+        timeout_ms=20_000,
+        threshold=DEFAULT_THRESHOLD,
+        metrics=wait_metrics(
+            [
+                make_window(
+                    node="Probe",
+                    time_ms=3000,
+                    points=[SamplePoint(1000, None, 0.2), SamplePoint(2000, 1.0, 1.0)],
+                )
+                for _ in range(3)
+            ]
+        ),
+        min_samples=3,
+        config_mismatch=False,
+    )
+    check("探针 time 偏长 → lower", probe_lower.verdict == "lower")
+
+    probe_static = recommend_wait(
+        node="Probe",
+        config=probe,
+        phase="post",
+        time_ms=3000,
+        rate_ms=1000,
+        timeout_ms=20_000,
+        threshold=DEFAULT_THRESHOLD,
+        metrics=wait_metrics(
+            [
+                make_window(
+                    node="Probe",
+                    time_ms=3000,
+                    points=[SamplePoint(1000, 1.0, 1.0), SamplePoint(2000, 1.0, 1.0)],
+                )
+                for _ in range(3)
+            ]
+        ),
+        min_samples=3,
+        config_mismatch=False,
+    )
+    check(
+        "探针全程静止 → remove（等价固定延时）",
+        probe_static.verdict == "remove" and "固定" in "；".join(probe_static.reasons),
+    )
 
     lower_windows = [
         make_window(
@@ -489,6 +541,20 @@ def run_selftest() -> int:
     check(
         "配置默认但日志睡 3000 → 漂移 insufficient",
         drift.verdict == "insufficient" and drift.config_mismatch,
+    )
+
+    explicit_drift = recommend_delay(
+        probe,
+        "post_delay",
+        3000,
+        delay_metrics([make_delay("Probe", "post_delay", 200)] * 6),
+        3,
+        has_wait=False,
+        wait_fails=0,
+    )
+    check(
+        "显式 3000 / 日志 200 → 版本漂移 insufficient",
+        explicit_drift.verdict == "insufficient" and explicit_drift.config_mismatch,
     )
 
     item = Item(

@@ -63,7 +63,6 @@
 | `insufficient` | 窗口 / 睡眠样本 < `--min-samples` | 只给样本数，不给数值 |
 | `insufficient` | 有窗口但一份逐帧 score 都没有（`save_draw` 未开） | 事件级粗档：疑似空转 / 有变化 / 超时 |
 | `insufficient` | 成功窗口全都只有 1 个采样 | 单帧不能证明整段静止（见 §2） |
-| `remove` | 节点没有 `action`（`DoNothing`） | 等待不改变动作结果 |
 | `remove` | 全部窗口失败且低分样本占比 < 50% | 画面持续变化，加 `time` 不会收敛 |
 | `remove` | ≥2 采样的成功窗口里 ≥90% 从首帧到结束没有检测到变化，且没有超时窗口 | 窗口内纯空转；建议 A/B 删除 |
 | `fix_target` | 全部窗口失败且 ≥50% 采样是「有候选但低于 threshold」 | 先查 ROI / target / 遮挡 / threshold |
@@ -71,6 +70,13 @@
 | `raise` | `time + 200 ms < settle_p50` | `time` 可能短于画面的稳定过程 |
 | `keep` | 其余 | 当前 `time` 与观察到的稳定间隔相当 |
 | `drop_delay` | 同节点同时有 `*_wait_freezes` 与 > 默认值的 `post_delay` / `pre_delay` | 先删显式 delay（回到 200 ms），保留等待 |
+
+没有 `action` 的探针（`Probe` / `Branch` / `[end]` 节点）**按同样的证据规则判断**：`action`
+缺失只写进理由（等待不影响动作、只延后下一轮派发），不直接判 `remove`。例如
+`BaseProbeBlackPage` 的 ROI 在 11 个窗口里有 17% 的采样仍在变化、`settle` 约 1.1 s，
+工具给的是 `time` 偏长的 `lower`，不是「没有 action 所以删掉」。只有探针的窗口全部显示
+ROI 从不变时，才判「这段等待等价于固定延时」，并给出改用 `post_delay` / 上游 `rate_limit`
+的方向。
 
 delay 项的规则：
 
@@ -82,6 +88,9 @@ delay 项的规则：
 当前配置是默认值（或没有这个字段）、日志却实际睡了另一个数（> 500 ms 偏差）时，只输出
 `insufficient` 并标 `config_mismatch`：说明运行版本或 `pipeline_override` 与工作区不同，
 看不出它是不是显式配置，不给建议。
+
+当前配置是显式值（> 默认 200 ms）、日志却实际睡默认值附近时同样只报 `insufficient`：
+先确认运行版本，再谈删减；避免把「日志里的旧版本已经是 200 ms」误读成「现在该删 3000」。
 
 `needs_ab`：除 `keep` / `insufficient` 外的结论都是 `true`。日志只能说明「当前等待
 够不够 / 有没有空转」，不能证明更短的 delay 安全。

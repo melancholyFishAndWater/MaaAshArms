@@ -293,12 +293,11 @@ def recommend_wait(
         )
         return item
 
-    if action == "DoNothing":
-        item.verdict = "remove"
-        item.needs_ab = True
-        item.saving_ms = metrics.elapsed_total_ms
-        item.reasons.append("节点没有 action（DoNothing）：等待不改变动作结果，只占墙钟")
-        return item
+    probe = action == "DoNothing"
+    if probe:
+        item.reasons.append(
+            "节点没有 action（探针）：等待不影响动作，只延后下一轮派发；按 ROI 证据判断等待本身"
+        )
 
     if metrics.ok == 0:
         if metrics.samples == 0:
@@ -371,7 +370,13 @@ def recommend_wait(
             item.verdict = "remove"
             item.needs_ab = True
             item.saving_ms = metrics.elapsed_total_ms
-            item.reasons.append(f"{static_note}；等待是纯空转，建议 A/B 删除")
+            if probe:
+                item.reasons.append(
+                    f"{static_note}；探针没有 action，这段等待等价于固定 {time_ms} ms 延时，"
+                    "若只是限速/冷却改用 post_delay 或上游 rate_limit"
+                )
+            else:
+                item.reasons.append(f"{static_note}；等待是纯空转，建议 A/B 删除")
         return item
 
     lo, hi = recommendation_range(metrics)
@@ -468,6 +473,17 @@ def recommend_delay(
         item.reasons.append(
             f"日志里实际睡 {metrics.sleep_p50_ms:.0f} ms，与当前配置 {configured_ms} ms 不符"
         )
+        if (
+            configured_ms > DEFAULT_DELAY[phase] + DELAY_DRIFT_MS
+            and metrics.sleep_p50_ms <= DEFAULT_DELAY[phase] + DELAY_DRIFT_MS
+        ):
+            item.verdict = "insufficient"
+            item.confidence = "low"
+            item.reasons.append(
+                "日志实际接近默认值、当前配置是显式值：运行版本或 pipeline_override 与工作区不同，"
+                "先确认版本再谈删减"
+            )
+            return item
 
     if config.action == "DoNothing":
         item.verdict = "drop_delay"
