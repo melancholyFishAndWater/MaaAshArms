@@ -5,11 +5,14 @@
     python tools/recognition-cost/cli.py charts --only lines,counts
     python tools/recognition-cost/cli.py cost tm 1280x720
     python tools/recognition-cost/cli.py cost ocr 1280*720 --lines 1
+    python tools/recognition-cost/cli.py cost tm path/to/screenshot.png
+    python tools/recognition-cost/cli.py cost tm path/to/screenshots/
     python tools/recognition-cost/cli.py selftest
 
 `charts` 从 `--data-dir`（默认本目录 `data/`）读六份 JSON 快照，把 19 张 PNG 写到
 `--out-dir`（默认 `temp/recognition-cost/charts/`）。`cost` 用同一份快照按识别类型和
-ROI 宽×高估算单次识别成本（识别类型支持简写，ROI 支持 `1280x720` / `1280*720`）。
+ROI 宽×高估算单次识别成本（识别类型支持简写，ROI 支持 `1280x720` / `1280*720`、
+图片文件或图片文件夹）。
 `selftest` 只跑纯逻辑断言，不写文件。
 """
 
@@ -64,19 +67,22 @@ def render(data_dir: Path, out_dir: Path, only: Sequence[str]) -> int:
 
 def estimate_cost(recognition: str, roi: str, lines: int | None, data_dir: Path) -> int:
     os.environ["RECOGNITION_COST_DATA"] = str(data_dir.resolve())
-    from lib.cost import estimate, format_estimate, parse_roi, resolve_type
+    from lib.cost import estimate, format_estimate, resolve_roi, resolve_type
 
     if not data_dir.exists():
         raise ValueError(f"数据目录不存在：{data_dir}")
     kind = resolve_type(recognition)
-    width, height = parse_roi(roi)
     if lines is not None and kind != "ocr":
         raise ValueError("--lines 只用于 OCR det+rec（ocr）")
-    results = estimate(kind, width, height, lines or 1)
-    for index, result in enumerate(results):
-        if index:
+    roi_inputs = resolve_roi(roi)
+    for roi_index, roi_input in enumerate(roi_inputs):
+        if roi_index:
             print()
-        print(format_estimate(result))
+        results = estimate(kind, roi_input.width, roi_input.height, lines or 1)
+        for result_index, result in enumerate(results):
+            if result_index:
+                print()
+            print(format_estimate(result, source=roi_input.label))
     print()
     print("注：单次识别 cost，不含派发/截图；绝对 ms 受机器状态影响，只用于比较与拐点判断。")
     return 0
@@ -109,7 +115,7 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
              "feature / nn-classify / nn-detect / nn",
     )
     cost.add_argument("roi", metavar="ROI面积",
-                      help="宽×高：支持 1280x720 与 1280*720（也认 1280×720）")
+                      help="宽×高（1280x720 / 1280*720 / 1280×720），或图片文件、图片文件夹")
     cost.add_argument("--lines", type=_positive_int, default=None,
                       help="OCR det+rec 的文本行数（默认 1；每多 1 行 +20 ms）")
     cost.add_argument("--data-dir", type=Path, default=TOOL_DIR / "data",

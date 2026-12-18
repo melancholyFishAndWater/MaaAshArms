@@ -9,6 +9,8 @@
 - FeatureMatch / NN：取各 ROI 的中位（ROI 面积不影响）
 
     python tools/recognition-cost/cli.py cost tm 1280x720
+    python tools/recognition-cost/cli.py cost tm path/to/screenshot.png
+    python tools/recognition-cost/cli.py cost tm path/to/screenshots/
 """
 
 from __future__ import annotations
@@ -60,6 +62,7 @@ for _canonical, _aliases in {
         TYPE_ALIASES[_alias] = _canonical
 
 ROI_PATTERN = re.compile(r"^\s*(\d+)\s*[xX×*]\s*(\d+)\s*$")
+IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".bmp"})
 
 
 def _normalize_type(text: str) -> str:
@@ -84,6 +87,54 @@ def parse_roi(text: str) -> tuple[int, int]:
     if width <= 0 or height <= 0:
         raise ValueError("ROI 宽高必须为正整数")
     return width, height
+
+
+@dataclass(frozen=True)
+class RoiInput:
+    width: int
+    height: int
+    label: str = ""
+
+
+def read_image_size(path: Path) -> tuple[int, int]:
+    """用 Pillow 读图片的像素宽高（不看 EXIF 方向，按实际帧大小）。"""
+    from PIL import Image
+
+    try:
+        with Image.open(path) as image:
+            width, height = image.size
+    except OSError as exc:
+        raise ValueError(f"读不出图片尺寸：{path}（{exc}）") from None
+    if width <= 0 or height <= 0:
+        raise ValueError(f"图片尺寸无效：{path}")
+    return int(width), int(height)
+
+
+def resolve_roi(text: str) -> list[RoiInput]:
+    """把 ROI 参数解析成一组宽高：尺寸、图片文件或图片文件夹（递归）。"""
+    if ROI_PATTERN.match(text):
+        width, height = parse_roi(text)
+        return [RoiInput(width, height)]
+    path = Path(text).expanduser()
+    if path.is_file():
+        width, height = read_image_size(path)
+        return [RoiInput(width, height, label=path.as_posix())]
+    if path.is_dir():
+        images = sorted(
+            p for p in path.rglob("*")
+            if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES
+        )
+        if not images:
+            suffixes = "/".join(sorted(IMAGE_SUFFIXES))
+            raise ValueError(f"文件夹里没有图片：{path}（支持 {suffixes}）")
+        return [
+            RoiInput(*read_image_size(p), label=p.relative_to(path).as_posix())
+            for p in images
+        ]
+    raise ValueError(
+        f"ROI 面积要写成 宽x高 或 宽*高（例如 1280x720 / 1280*720），"
+        f"或传存在的图片/图片文件夹：{text}"
+    )
 
 
 def _det_size(width: int, height: int) -> tuple[int, int]:
@@ -293,11 +344,13 @@ def estimate(kind: str, width: int, height: int, lines: int = 1) -> list[Estimat
     raise ValueError(f"未知识别类型键：{kind}")
 
 
-def format_estimate(result: Estimate) -> str:
+def format_estimate(result: Estimate, source: str = "") -> str:
     area = result.roi_w * result.roi_h
+    size_text = f"{result.roi_w}×{result.roi_h} = {area:,} px^2（{area / 1e4:.2f} 万 px^2）"
+    roi_text = f"{source} {size_text}" if source else size_text
     lines = [
         f"识别：{result.label}（{result.key}）",
-        f"ROI：{result.roi_w}×{result.roi_h} = {area:,} px^2（{area / 1e4:.2f} 万 px^2）",
+        f"ROI：{roi_text}",
     ]
     if result.detail:
         lines.append(result.detail)

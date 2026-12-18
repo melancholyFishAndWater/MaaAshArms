@@ -19,6 +19,10 @@ python tools/recognition-cost/cli.py selftest
 # 按识别类型 + ROI 估算单次识别成本（ROI 支持 1280x720 与 1280*720）
 python tools/recognition-cost/cli.py cost tm 1280x720
 python tools/recognition-cost/cli.py cost ocr 1280*720 --lines 1
+
+# ROI 也可以直接传图片或图片文件夹（文件夹递归扫描）
+python tools/recognition-cost/cli.py cost tm assets/resource/image/Base/BackButton.png
+python tools/recognition-cost/cli.py cost tm assets/resource/image/Base
 ```
 
 `--only` 的组名：`lines` / `compare` / `counts` / `color` / `feature` / `nn`（默认全部）。
@@ -42,7 +46,9 @@ python tools/recognition-cost/cli.py cost ocr 1280*720 --lines 1
 | NN 两类一起看 | `nn` | 上面两行都输出 |
 
 ROI 面积写 `宽x高` 或 `宽*高`（也认 `宽×高`），例如 `1280x720`、`1280*720`、`1280×720`；
-宽高必须为正整数。OCR det+rec 默认按 1 行文字，`--lines N` 每多 1 行加 20 ms。
+宽高必须为正整数。也可以直接传图片文件或图片文件夹：图片按实际像素宽高作为 ROI；
+文件夹递归扫描 `.png` / `.jpg` / `.jpeg` / `.webp` / `.bmp`，逐张输出估算。
+OCR det+rec 默认按 1 行文字，`--lines N` 每多 1 行加 20 ms。
 
 一次输出示例：
 
@@ -98,7 +104,7 @@ tools/recognition-cost/
 │   ├── plot_color.py     # ColorMatch 图
 │   ├── plot_feature.py   # FeatureMatch 图
 │   ├── plot_nn.py        # NN 图
-│   ├── cost.py           # `cost` 子命令：识别类型别名、ROI 解析、成本拟合
+│   ├── cost.py           # `cost` 子命令：识别类型别名、ROI（尺寸/图片/文件夹）解析、成本拟合
 │   └── selftest.py       # 纯逻辑自检
 ├── data/                 # 六份 JSON 快照
 ├── models/               # NN 基准用的最小 ONNX（tiny_cls / tiny_det）

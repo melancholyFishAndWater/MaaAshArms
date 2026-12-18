@@ -28,6 +28,9 @@ def run() -> int:
     assert cost.parse_roi(" 1280 × 720 ") == (1280, 720)
     checks += 3
 
+    assert cost.resolve_roi("1280x720") == [cost.RoiInput(1280, 720)]
+    checks += 1
+
     assert cost.resolve_type("TM") == "tm"
     assert cost.resolve_type("tmpl") == "tm"
     assert cost.resolve_type("only_rec") == "onlyrec"
