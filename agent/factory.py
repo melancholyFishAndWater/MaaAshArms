@@ -63,7 +63,7 @@ class __BuildItem:
     def __str__(self) -> str:
         return f"__BuildItem(id={id(self)}, created_at={self._created_at})"
 
-    def get_time(self, context: Context) -> tuple[int, int]:
+    def __get_time(self, context: Context) -> tuple[int, int]:
         """
         获取缓存的图片中，耗时显示的数字
 
@@ -106,33 +106,7 @@ class __BuildItem:
             log.debug(f"正则提取时间失败: {result.best_result.text}")
             raise ValueError(f"正则提取时间失败: {result.best_result.text}")
 
-    def is_same_to(self, context: Context, to: "__BuildItem") -> bool:
-        """
-        判断当前建造对象是否与给定的建造对象相同
-
-        实际上是通过比较 dolls 图片来判断是否相同
-
-        图片相似阈值为 0.8
-
-        Args:
-            to (__BuildItem): 待比较的建造对象
-
-        Returns:
-            bool: 是否相似
-        """
-
-        if not context.override_image("temp", self.get_dolls_image()):
-            log.warn(f"{self} 保存临时图片失败")
-            return False
-
-        same_d = context.run_recognition_direct(
-            JRecognitionType.TemplateMatch,
-            JTemplateMatch(["temp"], threshold=[0.8]),
-            to.get_dolls_image(),
-        )
-        return same_d is not None and same_d.hit
-
-    def is_choose_build(self, context: Context) -> bool:
+    def __is_choose_build(self, context: Context) -> bool:
         """
         获取缓存的图片中，是否在选择建造数量
 
@@ -143,18 +117,17 @@ class __BuildItem:
             bool: 是否在选择建造数量
         """
         result = context.run_recognition_direct(
-            JRecognitionType.ColorMatch,
-            JColorMatch(
-                lower=[[151, 16, 19]],
-                upper=[[194, 55, 37]],
+            JRecognitionType.TemplateMatch,
+            JTemplateMatch(
+                ["Factory/ChooseBuild/"],
                 roi=toTuple(self._box),
-                roi_offset=(-105, 178, 42, -26),
+                roi_offset=(-129, 170, 85, -15),
             ),
             self._image,
         )
         return result is not None and result.hit
 
-    def is_building(self, context: Context) -> bool:
+    def __is_building(self, context: Context) -> bool:
         """
         获取缓存的图片中，是否建造中
 
@@ -176,7 +149,7 @@ class __BuildItem:
         )
         return result is not None and result.hit
 
-    def get_dolls_image(self) -> ndarray:
+    def __get_dolls_image(self) -> ndarray:
         """
         获取 dolls 图片
 
@@ -195,6 +168,32 @@ class __BuildItem:
         self._dolls_image = self._image[y : y + h, x : x + w]
         return self._dolls_image
 
+    def is_same_to(self, context: Context, to: "__BuildItem") -> bool:
+        """
+        判断当前建造对象是否与给定的建造对象相同
+
+        实际上是通过比较 dolls 图片来判断是否相同
+
+        图片相似阈值为 0.8
+
+        Args:
+            to (__BuildItem): 待比较的建造对象
+
+        Returns:
+            bool: 是否相似
+        """
+
+        if not context.override_image("temp", self.__get_dolls_image()):
+            log.warn(f"{self} 保存临时图片失败")
+            return False
+
+        same_d = context.run_recognition_direct(
+            JRecognitionType.TemplateMatch,
+            JTemplateMatch(["temp"], threshold=[0.8]),
+            to.__get_dolls_image(),
+        )
+        return same_d is not None and same_d.hit
+
     def get_state(
         self, context: Context
     ) -> Literal["busy", "rewardable", "unknown", "choose_build", "building"]:
@@ -212,16 +211,16 @@ class __BuildItem:
                 - choose_build: 处于选择建造数量
                 - building: 正在建造中
         """
-        time_ = self.get_time(context)
+        time_ = self.__get_time(context)
         if time_ is None:
             return "unknown"
         elif datetime.now() < self._created_at + timedelta(
             minutes=time_[0], seconds=time_[1]
         ):
             return "busy"
-        elif self.is_building(context):
+        elif self.__is_building(context):
             return "building"
-        elif self.is_choose_build(context):
+        elif self.__is_choose_build(context):
             return "choose_build"
         else:
             return "rewardable"
