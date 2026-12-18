@@ -23,6 +23,8 @@ python tools/recognition-cost/cli.py cost ocr 1280*720 --lines 1
 # ROI 也可以直接传图片或图片文件夹（文件夹递归扫描）
 python tools/recognition-cost/cli.py cost tm assets/resource/image/Base/BackButton.png
 python tools/recognition-cost/cli.py cost tm assets/resource/image/Base
+python tools/recognition-cost/cli.py cost tm D:/screenshots/2026-12-18.png
+python tools/recognition-cost/cli.py cost tm D:/screenshots/
 ```
 
 `--only` 的组名：`lines` / `compare` / `counts` / `color` / `feature` / `nn`（默认全部）。
@@ -48,6 +50,7 @@ python tools/recognition-cost/cli.py cost tm assets/resource/image/Base
 ROI 面积写 `宽x高` 或 `宽*高`（也认 `宽×高`），例如 `1280x720`、`1280*720`、`1280×720`；
 宽高必须为正整数。也可以直接传图片文件或图片文件夹：图片按实际像素宽高作为 ROI；
 文件夹递归扫描 `.png` / `.jpg` / `.jpeg` / `.webp` / `.bmp`，逐张输出估算。
+相对路径按当前工作目录解析，找不到时再按仓库根目录；绝对路径直接使用。两种路径都支持图片和文件夹。
 OCR det+rec 默认按 1 行文字，`--lines N` 每多 1 行加 20 ms。
 
 一次输出示例：

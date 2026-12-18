@@ -25,6 +25,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("RECOGNITION_COST_DATA", str(HERE.parent / "data")))
+REPO_ROOT = HERE.parents[2]
 
 ONLYREC_ASPECT_LIMIT = 319 / 48
 OCR_LINE_MS = 20.0
@@ -110,16 +111,29 @@ def read_image_size(path: Path) -> tuple[int, int]:
     return int(width), int(height)
 
 
+def _path_candidates(text: str) -> list[Path]:
+    path = Path(text).expanduser()
+    if path.is_absolute():
+        return [path]
+    return [path, REPO_ROOT / path]
+
+
 def resolve_roi(text: str) -> list[RoiInput]:
-    """把 ROI 参数解析成一组宽高：尺寸、图片文件或图片文件夹（递归）。"""
+    """把 ROI 参数解析成一组宽高：尺寸、图片文件或图片文件夹（递归）。
+
+    相对路径先按当前工作目录找，找不到再按仓库根目录找；绝对路径直接使用。
+    """
     if ROI_PATTERN.match(text):
         width, height = parse_roi(text)
         return [RoiInput(width, height)]
-    path = Path(text).expanduser()
-    if path.is_file():
-        width, height = read_image_size(path)
-        return [RoiInput(width, height, label=path.as_posix())]
-    if path.is_dir():
+    paths = _path_candidates(text)
+    for path in paths:
+        if path.is_file():
+            width, height = read_image_size(path)
+            return [RoiInput(width, height, label=Path(text).expanduser().as_posix())]
+    for path in paths:
+        if not path.is_dir():
+            continue
         images = sorted(
             p for p in path.rglob("*")
             if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES
@@ -133,7 +147,7 @@ def resolve_roi(text: str) -> list[RoiInput]:
         ]
     raise ValueError(
         f"ROI 面积要写成 宽x高 或 宽*高（例如 1280x720 / 1280*720），"
-        f"或传存在的图片/图片文件夹：{text}"
+        f"或传存在的图片/图片文件夹（相对路径按当前工作目录或仓库根目录）：{text}"
     )
 
 

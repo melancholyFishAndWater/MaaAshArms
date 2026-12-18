@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from . import cost, plot_lines
 
 
@@ -29,6 +31,9 @@ def run() -> int:
     checks += 3
 
     assert cost.resolve_roi("1280x720") == [cost.RoiInput(1280, 720)]
+    checks += 1
+
+    assert cost._path_candidates("foo") == [Path("foo"), cost.REPO_ROOT / "foo"]
     checks += 1
 
     assert cost.resolve_type("TM") == "tm"
