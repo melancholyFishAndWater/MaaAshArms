@@ -1,10 +1,11 @@
 #!/usr/bin/env python
-"""tools/perf 的统一入口：真实日志成本统计（`rounds`）与合成下限基准（`bench`）。
+"""tools/perf 的统一入口：真实日志成本统计（`rounds`）、合成下限基准（`bench`）与等待审计（`waits`）。
 
     python tools/perf/cli.py rounds <日志或目录> [--module escort] …
     python tools/perf/cli.py bench [模式 …] [--x 2] …
+    python tools/perf/cli.py waits <日志或目录> [--node NAME] [--phase post] …
 
-两个子命令分别对应原来的 `rounds.py` / `bench.py`，参数与退出码原样转发（实现都在 `lib/`）。
+三个子命令分别对应原来的 `rounds.py` / `bench.py` 与新增的 `waits.py`，参数与退出码原样转发（实现都在 `lib/`）。
 不带子命令或 `-h` 时只打印这份总览。
 """
 
@@ -30,13 +31,17 @@ COMMANDS: dict[str, tuple[str, str]] = {
         "合成基准：框架下限与加权完整时间（原 bench.py）",
         "tools.perf.lib.bench:main",
     ),
+    "waits": (
+        "等待审计：wait_freezes 推荐 time、显式 delay 取舍（只读建议）",
+        "tools.perf.lib.waits:main",
+    ),
 }
 
 
 def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=prog or "python tools/perf/cli.py",
-        description="性能基准：真实日志统计与合成下限。",
+        description="性能基准：真实日志统计、合成下限与等待审计。",
     )
     subparsers = parser.add_subparsers(dest="command", metavar="COMMAND")
     for name, (description, _target) in COMMANDS.items():

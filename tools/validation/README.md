@@ -113,6 +113,8 @@ python tools/perf/cli.py bench --help
 python tools/perf/cli.py bench --selftest                     # 性能基准（合成）：18 项（不建资源）
 python tools/perf/cli.py rounds --help
 python tools/perf/cli.py rounds --selftest                    # 性能基准（真实日志）：25 项
+python tools/perf/cli.py waits --help
+python tools/perf/cli.py waits --selftest                     # 等待审计：54 项（不读日志、不碰 git）
 ```
 
 **通过判据**  

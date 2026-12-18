@@ -1,11 +1,12 @@
 # tools/perf —— 性能基准（合成下限 + 真实日志）
 
-两个子命令，回答的问题不同：
+三个子命令，回答的问题不同：
 
 | 子命令 | 数据源 | 回答什么 | 判断真实优化收益 |
 | --- | --- | --- | --- |
 | `rounds` | 真实 `maafw.log` 的 `Node.NextList.*` / `Node.Recognition.*` | 一次派发要多久、命中前有几个失败候选、加权完整时间 | **用这个** |
 | `bench` | 合成 pipeline + 内存帧 | MaaFW 的框架下限（不含真实识别、真机截图、`rate_limit`） | 只在换 MaaFW 版本/换机器时比 |
+| `waits` | 真实 `maafw.log` 的 `Node.WaitFreezes.*` / `TemplateComparator::analyze` / `TaskBase::sleep` | 每个节点的等待是否空转、推荐 `time`、显式 `delay` 该不该删 | 逐节点看等待开销 |
 
 判断「改 pipeline 有没有变快」「真机上一轮多久」用 `rounds`；`bench` 的数字不能当成真机一轮的时间
 （为什么见 [`docs/methodology.md`](docs/methodology.md)）。
@@ -74,6 +75,50 @@ python tools/perf/cli.py rounds --selftest
 `fails_1` / `fails_2plus`）、`missing_in_pipeline`、`unseen_in_pipeline`、`imputed_avg_ms`、
 `imputed_windows`；`files[]` 里每份日志另有 `span`（起止时间）与 `baseline`（`version` /
 `source` / `updates` / `rev` / `stale` / `changed_modules` / `reason`）。
+
+## 等待审计：`waits`
+
+```bash
+python tools/perf/cli.py waits debug/maafw.log
+python tools/perf/cli.py waits debug/                            # 目录里所有 maafw*.log（不含 agent/）
+python tools/perf/cli.py waits D:/MaaAshArms/debug --json temp/perf/waits.json
+python tools/perf/cli.py waits debug/maafw.log --node FactoryClickReward --phase post --min-samples 1
+python tools/perf/cli.py waits debug/maafw.log --min-samples 1 --md temp/perf/waits.md --csv temp/perf/waits.csv
+python tools/perf/cli.py waits --selftest
+```
+
+| 参数 | 默认 | 含义 |
+| --- | --- | --- |
+| `logs`（位置，可多个） | `debug/` | 日志文件、目录或通配；目录只收顶层 `maafw*.log`，跳过 `agent/` 镜像 |
+| `--pipeline-dir` | `assets/resource/pipeline` | 递归读等待配置，用于对照事件里的 `param` 与数字/object 形态 |
+| `--node` | — | 只看这些节点，可重复 |
+| `--phase` | — | 只看这些相位，可重复：`pre` / `post` / `repeat` / `pre_delay` / `post_delay` / `repeat_delay` |
+| `--min-samples` | `3` | 每组的窗口（delay 为睡眠条数）下限，不够输出 `insufficient` |
+| `--since` / `--until` | — | 时间窗，`YYYY-MM-DD[ HH:MM[:SS]]`；`--until` 只给日期时含当天 |
+| `--json` / `--md` / `--csv` | — | 产物路径；只写显式路径，父目录会建出来 |
+| `--log-level` / `--log-file` | `INFO` / 自动 | 工具日志（stderr + `temp/logs/`） |
+| `--selftest` | — | 纯逻辑自检（不读真实日志） |
+
+一次实测（`debug/maafw.log`，只取 `ActivityClickGoto`）：
+
+```
+waits：1 份日志 / 5 个窗口（成功 5，失败 0）/ 5 次逐帧采样
+       当前 pipeline：22 个文件 / 352 个节点
+
+建议（按预估节省排序）：
+  ActivityClickGoto  post  time=1000  删除  删除  低  是  5 个成功窗口的 ROI …… 等待是纯空转，建议 A/B 删除
+```
+
+每组按 `(节点, phase, 事件里的 param.time)` 统计；`time` 跨日志不同（版本漂移）时分开出结论。
+`verdict` 有 `keep` / `lower` / `raise` / `remove` / `fix_target` / `drop_delay` / `insufficient`，
+除 `keep` / `insufficient` 外都带 `needs_ab: true`——日志不能证明更短的等待或 delay 安全。
+纯数字与 object 形态、`target` / `target_offset` 只能从 `--pipeline-dir` 判断。
+
+`--json` 顶层：`schema_version` / `algo_version` / `files` / `summary` / `nodes` / `warnings`；
+每个节点含 `recommendation`（`verdict` / `needs_ab` / `time_lo_ms` / `time_hi_ms` / `delay_ms` /
+`reasons`）、`confidence`、`evidence`（`file` / `line` / `task_id` / `wf_id` / `elapsed` /
+`settle_ms` / `samples` / `target_fails` / `target_first_hit_ms`）与 `metrics`。口径、推荐规则与
+已知边界见 [`docs/waits.md`](docs/waits.md)。
 
 ## 合成下限：`bench`
 
