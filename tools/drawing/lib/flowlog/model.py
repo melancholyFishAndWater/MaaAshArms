@@ -339,7 +339,8 @@ class ParsedLog:
     # 选中任务的起止（`--task-id` 且日志里有它的步骤时才有）：
     # 未命中聚合与事件挂载都靠它把窗口夹在任务自己的活动区间内，见 task_span()
     span: tuple[datetime, datetime] | None = None
-    # 识别记录的归属窗口：正常模式等于 `span`，仅事件模式用 `_synthesize_steps` 实际夹住的范围。
+    # 识别记录的归属窗口：正常模式取 `span` 左界与同 task 最早「任务开始」事件的较小者
+    # （入口识别可能早于第一条 node-done）；仅事件模式用 `_synthesize_steps` 实际夹住的范围。
     # `--list-reco --task-id` 必须按同一个窗口过滤，不能静默把整份日志的 reco 混进来。
     attempt_span: tuple[datetime, datetime] | None = None
     # (task_id, 派发者) -> 候选表评估账。`failed` 连续出现 = 卡在派发层（候选一个都没命中），

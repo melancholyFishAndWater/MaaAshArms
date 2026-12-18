@@ -52,8 +52,9 @@
   见 [stale.md](./stale.md)。
 - **识别记录时间线（`flow --list-reco`）**：直接列 `reco [result=]`，不复用 `--list` 的轮次视图。
   `--pid` 在解析 `reco` 时就按 `Px` 过滤（`reco` 行没有 `task_id`，不能留到后面猜）；`--task-id`
-  用任务判定窗口 `ParsedLog.attempt_span` 归属（正常模式等于 `span`，仅事件模式由
-  `_synthesize_steps` 夹出的实际窗口），窗口不可得时明确打印「无法归属」，不把整份日志混进来。
+  用任务判定窗口 `ParsedLog.attempt_span` 归属：正常模式取 `span` 左界与同 task 最早
+  「任务开始」事件的较小者（入口识别可能早于第一条 node-done）；仅事件模式由
+  `_synthesize_steps` 夹出的实际窗口。窗口不可得时明确打印「无法归属」，不把整份日志混进来。
   每行给时间 / `Px` / `reco_id` / 节点 / 算法 / 命中或未命中 / 主指标 / 文本或详情 / `all` 与
   `filtered` 数。OCR / TemplateMatch 有 `detail.best` 时分数和文本只取 `best`；`best=null` 才从
   `detail.all` 取最高分的那一条，且分数和文本来自同一条——OCR 的 `all` 里常有同页无关的更高分文本。
