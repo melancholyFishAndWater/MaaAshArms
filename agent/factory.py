@@ -9,7 +9,6 @@ from maa.custom_recognition import CustomRecognition
 from maa.custom_action import CustomAction
 from maa.context import (
     Context,
-    ContextEventSink,
     JRecognitionType,
     Rect,
     TemplateMatchResult,
@@ -30,8 +29,6 @@ _build_number: int = 1
 built_times: int = 0
 # 总建造对象列表
 _global_build_items: list["__BuildItem"] = []
-# 动态建造对象列表，给 _get_build_items 惰性加载用
-_build_items: list["__BuildItemNow"] = []
 
 
 class __BuildItem:
@@ -311,10 +308,6 @@ def _get_build_items_now(context: Context, image: ndarray) -> list[__BuildItemNo
         list[__BuildItem]: 建造对象列表
     """
 
-    # 惰性返回
-    if _build_items:
-        return _build_items
-
     # 识别与校验
     result = context.run_recognition_direct(
         JRecognitionType.TemplateMatch,
@@ -331,45 +324,45 @@ def _get_build_items_now(context: Context, image: ndarray) -> list[__BuildItemNo
         return []
 
     # 初始化 动态建造对象列表
-    _build_items.clear()
+    build_items = []
     for i in result.filtered_results:
         assert type(i) == TemplateMatchResult
         box = i.box
-        _build_items.append(__BuildItemNow(box=box, image=image))
+        build_items.append(__BuildItemNow(box=box, image=image))
 
     # 更新 全局建造对象列表
-    for i in _build_items:
+    for i in build_items:
         if not any((j.is_same_to(context, i) for j in _global_build_items)):
             log.debug(f"添加全局建造对象: {i}")
             _global_build_items.append(i)
 
     # log
-    log.debug("获取建造对象列表结束。" + ", ".join([f"{i}" for i in _build_items]))
+    log.debug("获取建造对象列表: " + ", ".join([f"{i}" for i in build_items]))
     log.debug(
         "当前全局建造对象列表: " + ", ".join([f"{i}" for i in _global_build_items])
     )
-    return _build_items
+    return build_items
 
 
 # ---------- sink ----------
 
 
-# 注册 sink
-# 每轮 FactoryBranchHome 都会清空动态建造对象列表，避免误操作
-@AgentServer.context_sink()
-class FactoryBranchHomeSink(ContextEventSink):
-    def on_node_next_list(
-        self,
-        context: Context,
-        noti_type: NotificationType,
-        detail: ContextEventSink.NodeNextListDetail,
-    ):
-        if (
-            detail.name == "FactoryBranchHome"
-            and noti_type == NotificationType.Starting
-        ):
-            _build_items.clear()
-            log.debug(f"{detail.name} 清空动态建造对象列表")
+# # 注册 sink
+# # 每轮 FactoryBranchHome 都会清空动态建造对象列表，避免误操作
+# @AgentServer.context_sink()
+# class FactoryBranchHomeSink(ContextEventSink):
+#     def on_node_next_list(
+#         self,
+#         context: Context,
+#         noti_type: NotificationType,
+#         detail: ContextEventSink.NodeNextListDetail,
+#     ):
+#         if (
+#             detail.name == "FactoryBranchHome"
+#             and noti_type == NotificationType.Starting
+#         ):
+#             _build_items.clear()
+#             log.debug(f"{detail.name} 清空动态建造对象列表")
 
 
 # ---------- reco ----------
@@ -545,7 +538,7 @@ class FactoryChooseNumberReco(CustomRecognition):
             return None
 
         # 4) 计算点击位置并返回
-        OFFSET = (_build_number * BUILD_NUMBER_INTERVAL + -900, 150, -13, -15)
+        OFFSET = ((_build_number - 1) * BUILD_NUMBER_INTERVAL + -900, 150, -13, -15)
         BOX = choose_build.box
         return offset(BOX, OFFSET)
 
@@ -623,7 +616,7 @@ class FactoryClickStartReco(CustomRecognition):
         FIRST_OFFSET = (-5, 5, 10, 10)
         FIRST_BOX = offset(number_box, FIRST_OFFSET)
         result = self.build_template(context, argv, FIRST_BOX)
-        if result is not None:
+        if result:
             log.debug(
                 f"{argv.node_name} 识别到建造数量按钮，说明还未选择建造数成功，取消点击建造按钮"
             )
@@ -634,7 +627,7 @@ class FactoryClickStartReco(CustomRecognition):
             NEXT_OFFSET = (BUILD_NUMBER_INTERVAL, 0, 0, 0)
             NEXT_BOX = offset(FIRST_BOX, NEXT_OFFSET)
             next_result = self.build_template(context, argv, NEXT_BOX)
-            if next_result is None:
+            if not next_result:
                 log.debug(
                     f"{argv.node_name} 识别不到下一个建造数量按钮，可能选多了数量，取消点击建造按钮"
                 )
