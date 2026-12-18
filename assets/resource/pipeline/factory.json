@@ -163,7 +163,9 @@
             "FactoryClickRewardSuccess",
             "FactoryBranchRewardFailed",
             "[JumpBack]BaseBranchError",
-            "FactoryClickReward"
+            "FactoryClickReward",
+            "FactoryChooseNumber", // TODO 应该点取消的 不过编写起来逻辑繁琐 暂时先这样
+            "FactoryClickStart"
         ]
     },
     // 领取成功
