@@ -31,6 +31,7 @@ def check_flow_diagnostics() -> list[str]:
         build_notes,
         describe_empty_window,
         parse_log,
+        render_flow,
         round_steps,
     )
     from tools.drawing.lib.flowlog.stale import check_stale_nodes
@@ -53,6 +54,30 @@ def check_flow_diagnostics() -> list[str]:
             ts,
             f'reco [result={{"name":"{name}","algorithm":"OCR","box":{box},'
             f'"reco_id":1,"detail":{{}}}}]',
+        )
+
+    def detail_reco(
+        ts: str,
+        name: str,
+        algorithm: str,
+        detail,
+        *,
+        px: str = "Px1",
+        box: str = "null",
+        rid: int = 1,
+    ) -> str:
+        """指定 detail 的识别记录；detail 用 json_module 生成，避免手写嵌套 JSON 出错。"""
+        payload = {
+            "name": name,
+            "algorithm": algorithm,
+            "box": None if box == "null" else json_module.loads(box),
+            "reco_id": rid,
+            "detail": detail,
+        }
+        return raw(
+            ts,
+            "reco [result=" + json_module.dumps(payload, ensure_ascii=False) + "]",
+            px=px,
         )
 
     out: list[str] = []
@@ -331,10 +356,214 @@ def check_flow_diagnostics() -> list[str]:
         "合成节点有独立注记",
     )
 
+    # 14) 识别记录时间线：OCR 的 best 与 all 不能混配、TemplateMatch best=null 取 all 最高分、
+    #     ColorMatch 用 count、Custom 原样显示、And/Or 递归子算法、--pid 过滤、--task-id 窗口、
+    #     被裁断的 reco 末尾提示。
+    reco_log = "\n".join(
+        [
+            detail_reco(
+                "00:39:59.000",
+                "OutsideBefore",
+                "OCR",
+                {"best": {"score": 0.1, "text": "outside"}, "all": [], "filtered": []},
+                rid=1,
+            ),
+            detail_reco(
+                "00:40:01.000",
+                "OutsideAfter",
+                "OCR",
+                {"best": {"score": 0.1, "text": "outside"}, "all": [], "filtered": []},
+                rid=2,
+            ),
+            done("00:40:02.000", "TaskA", 100, "Px1"),
+            detail_reco(
+                "00:40:03.000",
+                "ActivityClickGoto",
+                "OCR",
+                {
+                    "best": {"box": [1, 2, 3, 4], "score": 0.844447, "text": ">>>>前往攻略"},
+                    "all": [
+                        {"score": 0.996939, "text": "EP01"},
+                        {"score": 0.999367, "text": "EP02"},
+                    ],
+                    "filtered": [],
+                },
+                rid=3,
+            ),
+            detail_reco(
+                "00:40:04.000",
+                "BaseProbeConfirm",
+                "TemplateMatch",
+                {
+                    "best": None,
+                    "all": [{"box": [5, 6, 7, 8], "score": 0.623608}],
+                    "filtered": [],
+                },
+                rid=4,
+            ),
+            detail_reco(
+                "00:40:05.000",
+                "ActivityBranchGotoSuccess",
+                "ColorMatch",
+                {
+                    "best": {"box": [9, 10, 11, 12], "count": 2220},
+                    "all": [{"box": [9, 10, 11, 12], "count": 2220}],
+                    "filtered": [],
+                },
+                rid=5,
+            ),
+            detail_reco(
+                "00:40:06.000",
+                "CustomNode",
+                "Custom",
+                None,
+                rid=6,
+            ),
+            detail_reco(
+                "00:40:07.000",
+                "BaseBranchError",
+                "Or",
+                [
+                    {
+                        "name": "BaseClickErrorConfirm",
+                        "algorithm": "And",
+                        "box": None,
+                        "reco_id": 7,
+                        "detail": [
+                            {
+                                "name": "BaseProbeConfirm",
+                                "algorithm": "TemplateMatch",
+                                "box": [13, 14, 15, 16],
+                                "reco_id": 8,
+                                "detail": {
+                                    "best": None,
+                                    "all": [{"score": 0.7, "box": [13, 14, 15, 16]}],
+                                    "filtered": [],
+                                },
+                            }
+                        ],
+                    },
+                    {
+                        "name": "ActivityStopEnd",
+                        "algorithm": "OCR",
+                        "box": None,
+                        "reco_id": 9,
+                        "detail": {
+                            "best": {"score": 0.2, "text": "stop"},
+                            "all": [{"score": 0.9, "text": "unrelated"}],
+                            "filtered": [],
+                        },
+                    },
+                ],
+                rid=10,
+            ),
+            detail_reco(
+                "00:40:08.000",
+                "OtherPxNode",
+                "ColorMatch",
+                {"best": {"count": 1}, "all": [{"count": 1}], "filtered": []},
+                px="Px2",
+                rid=3,
+            ),
+            raw("00:40:08.500", "reco [result={not-json}]", "Px1"),
+            done("00:40:09.000", "OtherTask", 200, "Px2"),
+            detail_reco(
+                "00:40:10.000",
+                "OutsideAfter2",
+                "OCR",
+                {"best": {"score": 0.1, "text": "outside2"}, "all": [], "filtered": []},
+                rid=12,
+            ),
+        ]
+    )
+    reco_text = render_flow(
+        reco_log,
+        options=FlowOptions(task_id=100, px="Px1"),
+        list_reco=True,
+    )
+    assert isinstance(reco_text, str)
+    _contains(reco_text, "ActivityClickGoto", "list-reco 有 OCR 命中记录")
+    _contains(reco_text, "score=0.844447", "list-reco OCR 用 best 的分数")
+    _contains(reco_text, "text=>>>>前往攻略", "list-reco OCR 用 best 的文本")
+    _eq("EP01" in reco_text, False, "list-reco 不拿 all 里更高分的无关文本配 best")
+    _contains(reco_text, "BaseProbeConfirm", "list-reco 有 TemplateMatch 记录")
+    _contains(reco_text, "score=0.623608", "list-reco TemplateMatch best=null 取 all 最高分")
+    _contains(reco_text, "ActivityBranchGotoSuccess", "list-reco 有 ColorMatch 记录")
+    _contains(reco_text, "count=2220", "list-reco ColorMatch 用 count")
+    _contains(reco_text, "CustomNode", "list-reco 有 Custom 记录")
+    _contains(reco_text, "detail=null", "list-reco Custom 按实际显示 detail=null")
+    _contains(reco_text, "BaseBranchError", "list-reco 有 And/Or 顶层记录")
+    _contains(reco_text, "BaseClickErrorConfirm", "list-reco 递归展开 And/Or 子算法")
+    _contains(reco_text, "BaseProbeConfirm", "list-reco 递归展开到叶子")
+    _eq("OutsideBefore" in reco_text, False, "list-reco --task-id 排除窗口前的记录")
+    _eq("OutsideAfter2" in reco_text, False, "list-reco --task-id 排除窗口后的记录")
+    _eq("OtherPxNode" in reco_text, False, "list-reco --pid 过滤别的进程的 reco")
+    _eq(reco_text.count("reco=3 "), 1, "list-reco 多进程复用 reco_id 时按 Px 只留一条")
+    _contains(reco_text, "条识别记录被裁断未列出", "list-reco 末尾提示被裁断的 reco")
+    _contains(reco_text, "共 ", "list-reco 末尾给出记录数")
+    no_window = render_flow(
+        detail_reco(
+            "00:41:00.000",
+            "LonelyReco",
+            "OCR",
+            {"best": {"score": 0.1, "text": "x"}, "all": [], "filtered": []},
+        ),
+        options=FlowOptions(task_id=999, px="Px1"),
+        list_reco=True,
+    )
+    assert isinstance(no_window, str)
+    _contains(no_window, "无法归属", "list-reco 没有任务窗口时明确提示，不混整份日志")
+    _eq("LonelyReco" in no_window, False, "list-reco 无法归属时不列识别记录")
+
+    only_event = "\n".join(
+        [
+            detail_reco(
+                "00:41:00.000",
+                "EventBefore",
+                "OCR",
+                {"best": {"score": 0.1, "text": "before"}, "all": [], "filtered": []},
+                rid=20,
+            ),
+            raw(
+                "00:41:01.000",
+                'task start: [cb_detail={"entry":"TaskA","hash":"h",'
+                '"task_id":100,"uuid":"u"}]',
+            ),
+            detail_reco(
+                "00:41:02.000",
+                "EventInside",
+                "OCR",
+                {"best": {"score": 0.2, "text": "inside"}, "all": [], "filtered": []},
+                rid=21,
+            ),
+            raw(
+                "00:41:03.000",
+                'task end: [cb_detail={"entry":"TaskA","hash":"h",'
+                '"task_id":100,"uuid":"u"}] [ret=true] ',
+            ),
+            detail_reco(
+                "00:41:04.000",
+                "EventAfter",
+                "OCR",
+                {"best": {"score": 0.3, "text": "after"}, "all": [], "filtered": []},
+                rid=22,
+            ),
+        ]
+    )
+    event_text = render_flow(
+        only_event,
+        options=FlowOptions(task_id=100, px="Px1"),
+        list_reco=True,
+    )
+    assert isinstance(event_text, str)
+    _contains(event_text, "EventInside", "仅事件模式 list-reco 列出窗口内识别")
+    _eq("EventBefore" in event_text, False, "仅事件模式 list-reco 排除窗口前识别")
+    _eq("EventAfter" in event_text, False, "仅事件模式 list-reco 排除窗口后识别")
+
     out.append(
         "  回跳重排 / 仅事件模式（4 条识别合成步骤）/ 派发链模式（只剩 Node.NextList）/ "
         "别的 task 的日志不硬画 / 截断行 / 三类空窗口 / 严格 task 过滤 / 任务区间 / "
-        "运行期覆写合成的节点不算已删除 各自有说法"
+        "运行期覆写合成的节点不算已删除 / 识别记录时间线（best/all/And/Or/窗口/截断） 各自有说法"
     )
     return out
 

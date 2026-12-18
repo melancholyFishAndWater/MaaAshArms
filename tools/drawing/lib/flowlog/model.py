@@ -212,6 +212,11 @@ class Step:
     # 存在理由见 README 的「agent 缺位」：识别缺位与"纯超时"、动作缺位与"pipeline 自己的问题"
     # 在图上一模一样，读图的人会往 ROI/UI 方向查。
     agent_missing: str = ""
+    # `reco [result=]` 原始 detail（只有识别记录有）：`--list-reco` 要从里面取 best/all/count，
+    # 不能从已经拼好的 `texts` 反推分数与同一条文本的归属。
+    reco_detail: Any = None
+    # 日志行里的进程（`Px…`）；识别记录输出要显示它，`--px`/`--pid` 也按它过滤。
+    px: str = ""
 
     # 疑似过时的节点名（整张图共用一份，由 `_apply_stale` 填）。不写成 dataclass 字段：
     # 它不属于"这一步"，而 `Step` 会被 `overlay_repeats` 大量重造，加字段要处处带参数。
@@ -332,6 +337,9 @@ class ParsedLog:
     # 选中任务的起止（`--task-id` 且日志里有它的步骤时才有）：
     # 未命中聚合与事件挂载都靠它把窗口夹在任务自己的活动区间内，见 task_span()
     span: tuple[datetime, datetime] | None = None
+    # 识别记录的归属窗口：正常模式等于 `span`，仅事件模式用 `_synthesize_steps` 实际夹住的范围。
+    # `--list-reco --task-id` 必须按同一个窗口过滤，不能静默把整份日志的 reco 混进来。
+    attempt_span: tuple[datetime, datetime] | None = None
     # (task_id, 派发者) -> 候选表评估账。`failed` 连续出现 = 卡在派发层（候选一个都没命中），
     # 是"node done 很少却过了很久"那类任务唯一能拿到的证据（`reco` 行没有 task_id）。
     nextlist_stats: dict[tuple[int | None, str], NextListStat] = field(
@@ -392,6 +400,183 @@ class Note:
         `repr(note)` 仍是 dataclass 自动生成的那个，排查时不影响。
         """
         return self.text
+
+
+def _short_reco(value: Any, limit: int = 80) -> str:
+    """一行里放得下的 detail 摘要；不解析、不补字段。"""
+    if value is None:
+        return "null"
+    text = " ".join(str(value).split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _reco_leaf_fields(
+    algorithm: str, detail: Any
+) -> tuple[str, str, str, int | None, int | None]:
+    """识别叶子 → `(主指标, 文本, box, all 条数, filtered 条数)`。
+
+    OCR / TemplateMatch 的 `best` 与 `all` 是两件不同的事：有 `best` 时分数和文本只能取自
+    `best`；`best=null` 时才从 `all` 里取最高分那一条，且分数与文本来自同一条。不能拿
+    `all` 的全局最高分去配 `best.text`（OCR 的 `all` 常有同页无关文本）。
+    ColorMatch / FeatureMatch 的主指标是 `count`，没有 score。
+    """
+    if not isinstance(detail, dict):
+        return "", "", f"detail={_short_reco(detail)}", None, None
+    all_items = detail.get("all")
+    filtered_items = detail.get("filtered")
+    all_count = len(all_items) if isinstance(all_items, list) else None
+    filtered_count = len(filtered_items) if isinstance(filtered_items, list) else None
+    best = detail.get("best")
+    chosen: dict | None = best if isinstance(best, dict) else None
+    count_algorithm = "colormatch" in algorithm.lower() or "featurematch" in algorithm.lower()
+    if not chosen and isinstance(all_items, list):
+        numeric = [
+            (item, item.get("count") if count_algorithm else item.get("score"))
+            for item in all_items
+            if isinstance(item, dict)
+        ]
+        numeric = [(item, value) for item, value in numeric if isinstance(value, (int, float))]
+        if numeric:
+            chosen = max(numeric, key=lambda pair: pair[1])[0]
+
+    metric = ""
+    text = ""
+    box = ""
+    if chosen is not None:
+        if count_algorithm:
+            count = chosen.get("count")
+            if isinstance(count, (int, float)):
+                metric = f"count={count:g}"
+        else:
+            score = chosen.get("score")
+            if isinstance(score, (int, float)):
+                metric = f"score={score:.6f}"
+        if not metric:
+            count = chosen.get("count")
+            if isinstance(count, (int, float)):
+                metric = f"count={count:g}"
+        if not metric:
+            score = chosen.get("score")
+            if isinstance(score, (int, float)):
+                metric = f"score={score:.6f}"
+        chosen_text = chosen.get("text")
+        if isinstance(chosen_text, str) and chosen_text.strip():
+            text = chosen_text.strip()
+        chosen_box = chosen.get("box")
+        if isinstance(chosen_box, list) and len(chosen_box) == 4:
+            box = "box=" + ",".join(str(int(v)) for v in chosen_box)
+    if not text:
+        raw_text = detail.get("text")
+        if isinstance(raw_text, str) and raw_text.strip():
+            text = raw_text.strip()
+    extra = ""
+    if not metric and not text:
+        extra = f"detail={_short_reco(detail)}"
+    return metric, text, " ".join(part for part in (box, extra) if part), all_count, filtered_count
+
+
+def _format_reco_record(
+    ts: datetime,
+    px: str,
+    name: str,
+    algorithm: str,
+    reco_id: Any,
+    box: Any,
+    detail: Any,
+    *,
+    indent: str = "",
+    status: str = "",
+) -> list[str]:
+    """一条识别记录（或复合识别的子记录）→ 一行或多行文本。"""
+    clock = ts.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+    head = (
+        f"{indent}{clock}  {px or '?'}  reco="
+        f"{reco_id if reco_id is not None else '?'}  {name or '?'}  "
+        f"{algorithm or '?'}"
+    )
+    if isinstance(detail, list):
+        lines = [f"{head}  复合  children={len(detail)}"]
+        for child in detail:
+            if isinstance(child, dict):
+                lines.extend(
+                    _format_reco_record(
+                        ts,
+                        px,
+                        str(child.get("name") or ""),
+                        str(child.get("algorithm") or ""),
+                        child.get("reco_id"),
+                        child.get("box"),
+                        child.get("detail"),
+                        indent=indent + "  ",
+                    )
+                )
+            else:
+                lines.append(f"{indent}  {clock}  {px or '?'}  细节={_short_reco(child)}")
+        return lines
+    leaf_status = status or ("命中" if box else "未命中")
+    metric, text, extra, all_count, filtered_count = _reco_leaf_fields(
+        algorithm, detail
+    )
+    parts = [head, leaf_status]
+    if metric:
+        parts.append(metric)
+    if text:
+        parts.append(f"text={text}")
+    if extra:
+        parts.append(extra)
+    if all_count is not None or filtered_count is not None:
+        parts.append(
+            f"all={all_count if all_count is not None else '?'} "
+            f"filtered={filtered_count if filtered_count is not None else '?'}"
+        )
+    return ["  ".join(parts)]
+
+
+def format_reco_lines(step: Step) -> list[str]:
+    """一条 `ParsedLog.attempts` → 文本行；复合识别递归展开子算法。"""
+    return _format_reco_record(
+        step.ts,
+        step.px,
+        step.name,
+        step.algorithm,
+        step.reco_id,
+        step.box,
+        step.reco_detail,
+        status="命中" if step.kind == "hit" else "未命中",
+    )
+
+
+def format_reco_list(parsed: ParsedLog, task_id: int | None = None) -> str:
+    """`flow --list-reco` 的整段文本；`task_id` 给定时只取该任务判定窗口内的记录。"""
+    attempts = list(parsed.attempts)
+    if task_id is not None:
+        if parsed.attempt_span is None:
+            message = (
+                f"无法归属到 task {task_id}：日志里没有该 task 的起始/结束或 "
+                "Node.NextList 记录，未列出识别记录；用 --pid 或完整日志再试。"
+            )
+            if parsed.stats.truncated_skipped:
+                message += (
+                    f"\n另有 {parsed.stats.truncated_skipped} 条识别记录被裁断未列出"
+                )
+            return message
+        lo, hi = parsed.attempt_span
+        attempts = [a for a in attempts if lo <= a.ts <= hi]
+    attempts.sort(key=lambda step: step.ts)
+    lines: list[str] = []
+    for step in attempts:
+        lines.extend(format_reco_lines(step))
+        if step.texts and not step.reco_detail:
+            # 无 detail 的历史/合成记录：至少把已抓到的文本带上，不猜分数。
+            lines[-1] += "  text=" + short(step.texts)
+    if not lines:
+        lines.append("没有识别记录（reco [result=]）。")
+    lines.append(f"共 {len(attempts)} 条识别记录")
+    if parsed.stats.truncated_skipped:
+        lines.append(
+            f"另有 {parsed.stats.truncated_skipped} 条识别记录被裁断未列出"
+        )
+    return "\n".join(lines)
 
 
 def _fmt_ts(ts: datetime | None) -> str:

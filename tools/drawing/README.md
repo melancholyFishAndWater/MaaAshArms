@@ -35,6 +35,9 @@ python tools/drawing/cli.py flow <安装根>/debug/maafw.log --task-id 200000013
 python tools/drawing/cli.py flow <安装根>/debug/maafw.log --list-tasks
 python tools/drawing/cli.py flow <安装根>/debug/maafw.log --pid Px6448 --task-id 200000001
 
+# 只看某段日志的识别记录（时间 / Px / reco_id / 节点 / 算法 / 命中 / 指标）
+python tools/drawing/cli.py flow <安装根>/debug/maafw.log --pid Px6448 --task-id 200000001 --list-reco
+
 # 重复轮次逐轮展开（默认把连续同形、无截图无失败框的轮次并成一列）
 python tools/drawing/cli.py flow <安装根>/debug/maafw.log --no-overlay
 ```
@@ -79,7 +82,7 @@ python tools/drawing/cli.py flow <安装根>/debug/maafw.log --no-overlay
 | 参数 | 说明 |
 | --- | --- |
 | `--keep-internal` | 保留 agent 内部识别（`recognition/OCR/<uuid>`） |
-| `--list` / `--list-tasks` | 只打印步骤 / 只列日志里的任务 |
+| `--list` / `--list-tasks` / `--list-reco` | 只打印步骤 / 只列日志里的任务 / 只打印识别记录时间线（含 `best` 分数与同一条文本） |
 | `--mermaid` | 另出同名 `.mmd`（Mermaid 文本图） |
 | `--no-stale-check` / `--version` | 关掉「疑似过时」检查 / 手动给基线版本（`vX.Y.Z`） |
 | `--telemetry` `--no-telemetry` `--telemetry-offline` `--telemetry-issue` `--telemetry-days` `--telemetry-gap` `--telemetry-only` `--telemetry-max-age` `--telemetry-refresh` | 遥测关联开关（默认 5 分钟内刷新过的库直接复用，不再起 sentry 子进程），见 [docs/telemetry.md](./docs/telemetry.md) |

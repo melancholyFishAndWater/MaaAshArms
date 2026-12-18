@@ -91,6 +91,8 @@ def _synthesize_steps(out: ParsedLog, task_id: int | None) -> None:
             attempts = [
                 a for a in attempts if a.ts >= lo and (hi is None or a.ts <= hi)
             ]
+            # `--list-reco --task-id` 复用这个实际夹过的窗口；不能让它以为整份日志都属于本任务。
+            out.attempt_span = (lo, hi if hi is not None else datetime.max)
             out.derived_clamped = True
     if task_id is not None and lo is None:
         # 日志里有别的 task 的归属记录、却没有一条属于这个 task：说明这个 task 没跑在这段日志里

@@ -389,6 +389,11 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     ap.add_argument("--title", default=None)
     ap.add_argument("--list", action="store_true", help="只打印解析出的步骤，不画图")
     ap.add_argument(
+        "--list-reco",
+        action="store_true",
+        help="只打印识别记录时间线（时间 / Px / reco_id / 节点 / 算法 / 命中情况 / 指标），不画图",
+    )
+    ap.add_argument(
         "--list-tasks",
         action="store_true",
         help="只列出日志里的所有任务（进程 / task_id / 入口 / 起止 / 步数），不画图。"
@@ -431,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
     check_explicit_args(parser, arguments, conflicts=(
         ("--telemetry", "--no-telemetry"),
         ("--telemetry-refresh", "--telemetry-offline"),
-        ("--list", "--list-tasks", "--telemetry-only"),
+        ("--list", "--list-tasks", "--list-reco", "--telemetry-only"),
         ("--no-overlay", "--overlay-min"),
         ("--no-stale-check", "--version"),
         *(("--no-telemetry", flag) for flag in ("--telemetry-only", "--telemetry-issue", "--telemetry-refresh")),
@@ -448,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.telemetry_only and not args.telemetry:
         log.error("--telemetry-only 要开着遥测（别同时给 --no-telemetry）。")
         return 1
-    if args.telemetry:
+    if args.telemetry and not args.list_reco:
         try:
             if not apply_telemetry(args, options):
                 return 0
@@ -487,6 +492,7 @@ def main(argv: list[str] | None = None) -> int:
             options=options,
             mermaid=args.mermaid,
             list_only=args.list,
+            list_reco=args.list_reco,
         )
     except ValueError as exc:
         log.error("错误：%s", exc)
@@ -496,6 +502,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.list:
+        print(result)
+        return 0
+
+    if args.list_reco:
         print(result)
         return 0
 

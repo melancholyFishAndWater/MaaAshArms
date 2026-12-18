@@ -33,7 +33,7 @@ from .media import (
     window_failure_images,
 )
 
-from .model import Note, parse_ts
+from .model import Note, format_reco_list, parse_ts
 
 from .notes import build_notes, describe_empty_window
 
@@ -270,6 +270,7 @@ def render_flow(
     options: FlowOptions | None = None,
     mermaid: bool = False,
     list_only: bool = False,
+    list_reco: bool = False,
     trace_extra: dict[str, Any] | None = None,
     recorded_stages: dict[str, str] | None = None,
     existing: str | None = None,
@@ -337,6 +338,8 @@ def render_flow(
     parsed = parse_log(
         log, opts.t_from, opts.t_to, opts.task_id, opts.keep_internal, px=opts.px
     )
+    if list_reco:
+        return format_reco_list(parsed, opts.task_id)
     raw = round_steps(parsed, opts)
     if not raw:
         raise ValueError(describe_empty_window(parsed, opts, log))

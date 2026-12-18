@@ -313,6 +313,7 @@ def parse_log(
         这里只贴，不记账：`--task-id` 会把别的任务的步骤滤掉，父节点覆盖率的账要等滤完再算
         （见 `parse_log()` 末尾），否则图上会报"79 步的父节点没找到"而图里其实只有 18 步。
         """
+        step.px = px
         record, _gap = resolve_parent(
             nextlists,
             step.task_id if step.task_id is not None else active_task.get(px),
@@ -543,6 +544,9 @@ def parse_log(
         # 识别结果（命中或不命中都记）
         mr = RECO_RE.search(msg)
         if mr:
+            # `--pid` 必须在解析 reco 时就过滤：`reco` 行本身不带 task_id，不能留到后面再猜。
+            if target_px is not None and line_px != target_px:
+                continue
             try:
                 j = json.loads(mr.group(1))
             except json.JSONDecodeError:
@@ -567,6 +571,7 @@ def parse_log(
                         algorithm=j.get("algorithm", ""),
                         box=j.get("box"),
                         texts=texts,
+                        reco_detail=j.get("detail"),
                         kind="hit" if j.get("box") else "miss",
                     ),
                     line_px,
@@ -800,6 +805,9 @@ def parse_log(
         stats.events_dropped = dropped
         out.events = kept
 
+    # `--task-id` 时识别记录没有自带归属，先在正常/仅事件任务判定窗口可用时记下；
+    # `_synthesize_steps()` 如果自己又夹了更窄的窗口，会覆盖成实际过滤用的那一段。
+    out.attempt_span = out.span if task_id is not None else None
     _drop_sub_recognition_attempts(out, task_id)
     _synthesize_steps(out, task_id)
     # 父节点覆盖率的账按**最终进图的步骤**算（过滤与合成都已结束）

@@ -61,6 +61,13 @@ python tools/drawing/cli.py flow D:/Downloads/debug/maafw.log --task-id 20000009
 ```
 
 日志已轮转时，对实际包含该运行的文件执行上述命令。`task_id` 可跨进程复用，必要时同时限制 `--pid`、`--from` 和 `--to`。
+问“当时识别到了什么”（OCR 文本、模板分数、颜色计数、复合识别子结果）直接跑识别记录时间线，
+用同一个任务窗口，不要从轮次图反推：
+
+```powershell
+python tools/drawing/cli.py flow D:/Downloads/debug/maafw.log --pid Px7192 --task-id 200000096 --list-reco --no-telemetry
+```
+
 如果只想看“最近一次失败”或某个任务最近一次，直接让 `latest` 选：
 
 ```powershell
@@ -214,7 +221,7 @@ python -m tools.sentry.cli issue-resolve --status
 
 - `flow` / `cases`：`--telemetry` 与 `--no-telemetry`、`--telemetry-refresh` 与 `--telemetry-offline` 互斥；关闭遥测不能同时指定仅匹配、问题号或刷新。
 - `cases`：批量模式与关闭遥测互斥；显式添加本地辅助与禁用本地辅助互斥；下载证据的正反开关互斥；全部任务与指定 task_id 互斥；两种预览互斥。
-- `flow`：`--list`、`--list-tasks`、`--telemetry-only` 三种输出模式互斥；关闭疑似过时检查不能同时指定其版本。
+- `flow`：`--list`、`--list-tasks`、`--list-reco`、`--telemetry-only` 输出模式互斥；关闭疑似过时检查不能同时指定其版本。
 - `flow` / `cases`：关闭重复轮合并与显式配置 `--overlay-min` 互斥。
 - `cases`：`--clean-flow` 必须配合 `--telemetry-bulk`；保留、清空与过滤/预览的限制见工作流 C。
 - `cases --all-tasks`：启动数超过 3 次不是参数冲突，而是在任何副作用之前的交互确认；
