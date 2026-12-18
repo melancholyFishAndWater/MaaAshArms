@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import plot_lines
+from . import cost, plot_lines
 
 
 def run() -> int:
@@ -21,6 +21,45 @@ def run() -> int:
     checks += 1
 
     assert abs(plot_lines.MAX_ROI_AREA - 92.16) < 1e-9
+    checks += 1
+
+    assert cost.parse_roi("1280x720") == (1280, 720)
+    assert cost.parse_roi("1280*720") == (1280, 720)
+    assert cost.parse_roi(" 1280 × 720 ") == (1280, 720)
+    checks += 3
+
+    assert cost.resolve_type("TM") == "tm"
+    assert cost.resolve_type("tmpl") == "tm"
+    assert cost.resolve_type("only_rec") == "onlyrec"
+    assert cost.resolve_type("FM") == "feature"
+    checks += 4
+
+    assert cost.det_input(1280, 720) == plot_lines.det_input(1280, 720)
+    assert cost.det_input(172, 59) == plot_lines.det_input(172, 59)
+    checks += 2
+
+    tm = cost.estimate("tm", 1280, 720)[0]
+    assert 100 <= tm.ms <= 120
+    checks += 1
+
+    ocr = cost.estimate("ocr", 1280, 720, 1)[0]
+    assert 1050 <= ocr.ms <= 1200
+    checks += 1
+
+    onlyrec = cost.estimate("onlyrec", 1280, 96)[0]
+    assert 35 <= onlyrec.ms <= 45
+    checks += 1
+
+    color = cost.estimate("color", 1280, 720)[0]
+    assert 10 <= color.ms <= 14
+    checks += 1
+
+    feature = cost.estimate("feature", 100, 100)[0]
+    assert 690 <= feature.ms <= 860
+    checks += 1
+
+    nn = cost.estimate("nn", 64, 64)
+    assert len(nn) == 2
     checks += 1
 
     print(f"selftest ok: {checks} checks")

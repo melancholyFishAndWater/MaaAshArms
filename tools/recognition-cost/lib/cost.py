@@ -1,0 +1,307 @@
+"""按识别类型与 ROI 宽×高估算单次识别成本。
+
+数据来自同目录 `data/*.json` 的离线快照（MaaFW v5.15.0、CPU）：
+- TemplateMatch：`tm_roi.json` 的 ROI 面积线性拟合
+- TemplateMatch + green_mask：`tm_roi.json` 的 green_mask=true 四点拟合
+- OCR det+rec：`ocr_roi.json` 的 det 输入面积拟合 + 每多一行 20 ms
+- OCR only_rec：aspect ≤319/48 取平台中位，否则按输入宽（48×aspect）拟合
+- ColorMatch：`color_roi.json` 的 `fits`（A/B/C）
+- FeatureMatch / NN：取各 ROI 的中位（ROI 面积不影响）
+
+    python tools/recognition-cost/cli.py cost tm 1280x720
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import statistics
+from dataclasses import dataclass
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+DATA = Path(os.environ.get("RECOGNITION_COST_DATA", str(HERE.parent / "data")))
+
+ONLYREC_ASPECT_LIMIT = 319 / 48
+OCR_LINE_MS = 20.0
+
+TYPE_LABELS: dict[str, str] = {
+    "tm": "TemplateMatch",
+    "tm-green": "TemplateMatch + green_mask",
+    "ocr": "OCR det+rec",
+    "onlyrec": "OCR only_rec",
+    "color": "ColorMatch（RGB，connected=false）",
+    "color-connected": "ColorMatch（RGB，connected=true）",
+    "color-hsv": "ColorMatch（HSV，connected=false）",
+    "feature": "FeatureMatch（SIFT）",
+    "nn-classify": "NeuralNetworkClassify",
+    "nn-detect": "NeuralNetworkDetect",
+    "nn": "NeuralNetwork classify/detect",
+}
+
+TYPE_ALIASES: dict[str, str] = {}
+for _canonical, _aliases in {
+    "tm": ("tm", "template", "template-match", "templatematch", "tpl", "tmpl", "templ"),
+    "tm-green": ("tm-green", "tm_green", "tmg", "green", "green-mask"),
+    "ocr": ("ocr", "detrec", "det-rec", "det+rec", "ocr-detrec", "ocr-det+rec"),
+    "onlyrec": ("onlyrec", "only-rec", "only_rec", "ocr-onlyrec", "ocr-only-rec", "only"),
+    "color": ("color", "colour", "colormatch", "color-match", "rgb", "cm"),
+    "color-connected": ("color-connected", "color-conn", "connected", "color-b",
+                        "cm-connected", "cm-conn"),
+    "color-hsv": ("color-hsv", "hsv", "color-c", "cm-hsv"),
+    "feature": ("feature", "featurematch", "feature-match", "fm", "sift"),
+    "nn-classify": ("nn-classify", "nn_classify", "classify", "nnc", "nn-class"),
+    "nn-detect": ("nn-detect", "nn_detect", "detect", "nnd", "nn-det"),
+    "nn": ("nn", "neuralnetwork", "neural-network"),
+}.items():
+    for _alias in _aliases:
+        TYPE_ALIASES[_alias] = _canonical
+
+ROI_PATTERN = re.compile(r"^\s*(\d+)\s*[xX×*]\s*(\d+)\s*$")
+
+
+def _normalize_type(text: str) -> str:
+    return re.sub(r"\s+", "-", text.strip().lower().replace("_", "-"))
+
+
+def resolve_type(text: str) -> str:
+    """把识别类型或简写解析成规范键；未知时抛 ValueError。"""
+    try:
+        return TYPE_ALIASES[_normalize_type(text)]
+    except KeyError:
+        known = "、".join(TYPE_LABELS)
+        raise ValueError(f"未知识别类型：{text}（可用：{known}；支持常见简写）") from None
+
+
+def parse_roi(text: str) -> tuple[int, int]:
+    """解析 ROI 宽×高：支持 `1280x720` / `1280*720` / `1280×720`。"""
+    match = ROI_PATTERN.match(text)
+    if match is None:
+        raise ValueError("ROI 面积要写成 宽x高 或 宽*高，例如 1280x720 / 1280*720")
+    width, height = int(match.group(1)), int(match.group(2))
+    if width <= 0 or height <= 0:
+        raise ValueError("ROI 宽高必须为正整数")
+    return width, height
+
+
+def _det_size(width: int, height: int) -> tuple[int, int]:
+    scale = min(1.0, 960.0 / max(width, height))
+    return (int(math.ceil(width * scale / 32)) * 32,
+            int(math.ceil(height * scale / 32)) * 32)
+
+
+def det_input(width: int, height: int) -> int:
+    """OCR det 的输入像素：等比缩到最大边 ≤960，再按 32 对齐。"""
+    det_w, det_h = _det_size(width, height)
+    return det_w * det_h
+
+
+@dataclass(frozen=True)
+class Fit:
+    slope: float
+    intercept: float
+    r2: float
+    n: int
+
+
+def linear_fit(points: list[tuple[float, float]]) -> Fit:
+    if len(points) < 2:
+        raise ValueError("线性拟合至少需要 2 个点")
+    xs = [x for x, _ in points]
+    ys = [y for _, y in points]
+    mean_x = sum(xs) / len(xs)
+    mean_y = sum(ys) / len(ys)
+    denominator = sum((x - mean_x) ** 2 for x in xs)
+    slope = (sum((x - mean_x) * (y - mean_y) for x, y in points) / denominator
+             if denominator else 0.0)
+    intercept = mean_y - slope * mean_x
+    predicted = [slope * x + intercept for x in xs]
+    ss_res = sum((y - y_hat) ** 2 for y, y_hat in zip(ys, predicted))
+    ss_tot = sum((y - mean_y) ** 2 for y in ys)
+    r2 = 1 - ss_res / ss_tot if ss_tot else 1.0
+    return Fit(slope, intercept, r2, len(points))
+
+
+_CACHE: dict[str, dict] = {}
+
+
+def _load(name: str) -> dict:
+    if name not in _CACHE:
+        _CACHE[name] = json.loads((DATA / name).read_text(encoding="utf-8"))
+    return _CACHE[name]
+
+
+def _tm_fit(green: bool) -> Fit:
+    tm = _load("tm_roi.json")
+    points = []
+    for case in tm["green" if green else "roi"].values():
+        spec = case["spec"]
+        if green and not spec.get("green_mask"):
+            continue
+        points.append((float(spec["area"]) / 1e4, float(case["cost"]["median"])))
+    return linear_fit(points)
+
+
+def _ocr_det_fit() -> Fit:
+    ocr = _load("ocr_roi.json")
+    points = []
+    seen: set[tuple[int, int]] = set()
+    for group in ("scan_detrec", "sat"):
+        for case in ocr[group].values():
+            roi = case["spec"]["roi"]
+            width, height = int(roi[2]), int(roi[3])
+            if (width, height) in seen:
+                continue
+            seen.add((width, height))
+            points.append((det_input(width, height) / 1e4, float(case["cost"]["median"])))
+    return linear_fit(points)
+
+
+def _onlyrec_model() -> tuple[float, Fit]:
+    ocr = _load("ocr_roi.json")
+    plateau = []
+    for case in ocr["aspect"].values():
+        roi = case["spec"]["roi"]
+        if int(roi[2]) / int(roi[3]) <= ONLYREC_ASPECT_LIMIT:
+            plateau.append(float(case["cost"]["median"]))
+    points = []
+    for group in ("aspect", "width"):
+        for case in ocr[group].values():
+            roi = case["spec"]["roi"]
+            aspect = int(roi[2]) / int(roi[3])
+            if aspect > ONLYREC_ASPECT_LIMIT:
+                points.append((48.0 * aspect, float(case["cost"]["median"])))
+    return statistics.median(plateau), linear_fit(points)
+
+
+def _color_fit(group: str) -> Fit:
+    color = _load("color_roi.json")
+    linear = color["fits"][group]["linear"]
+    return Fit(
+        float(color["fits"][group]["slope_ms_per_10kpx"]),
+        float(linear["a"]),
+        float(linear["r2"]),
+        len(color[group]),
+    )
+
+
+@dataclass(frozen=True)
+class Estimate:
+    key: str
+    label: str
+    roi_w: int
+    roi_h: int
+    ms: float
+    model: str
+    detail: str = ""
+    note: str = ""
+
+
+def _clamp(ms: float) -> float:
+    return max(0.0, ms)
+
+
+def _tm_estimate(kind: str, width: int, height: int) -> Estimate:
+    fit = _tm_fit(kind == "tm-green")
+    ms = _clamp(fit.slope * width * height / 1e4 + fit.intercept)
+    point = f"green_mask=true 的 {fit.n} 个点" if kind == "tm-green" else f"{fit.n} 个 ROI 点"
+    model = (f"tm_roi.json 的 {point}线性拟合：{fit.slope:.2f} ms/万 px^2，"
+             f"截距 {fit.intercept:+.1f} ms，R^2={fit.r2:.3f}")
+    return Estimate(kind, TYPE_LABELS[kind], width, height, ms, model)
+
+
+def _ocr_estimate(width: int, height: int, lines: int) -> Estimate:
+    fit = _ocr_det_fit()
+    det_w, det_h = _det_size(width, height)
+    det_px = det_w * det_h
+    ms = _clamp(fit.slope * det_px / 1e4 + fit.intercept + OCR_LINE_MS * (lines - 1))
+    detail = f"det 输入：{det_w}×{det_h} = {det_px:,} px^2（{det_px / 1e4:.2f} 万 px^2）"
+    model = (f"ocr_roi.json 的 {fit.n} 个 det 点线性拟合：{fit.slope:.2f} ms/万 det px^2，"
+             f"截距 {fit.intercept:.1f} ms，R^2={fit.r2:.4f}；每多 1 行 +{OCR_LINE_MS:.0f} ms")
+    return Estimate("ocr", TYPE_LABELS["ocr"], width, height, ms, model,
+                    detail=detail, note=f"{lines} 行文字")
+
+
+def _onlyrec_estimate(width: int, height: int) -> Estimate:
+    plateau, fit = _onlyrec_model()
+    aspect = width / height
+    detail = f"宽高比：{aspect:.2f}（拐点 {ONLYREC_ASPECT_LIMIT:.2f}）"
+    if aspect <= ONLYREC_ASPECT_LIMIT:
+        model = f"ocr_roi.json 的 aspect 平台中位：{plateau:.1f} ms（18–19 ms，ROI 面积无关）"
+        return Estimate("onlyrec", TYPE_LABELS["onlyrec"], width, height, plateau, model,
+                        detail=detail)
+    input_width = 48.0 * aspect
+    ms = _clamp(fit.slope * input_width + fit.intercept)
+    model = (f"ocr_roi.json 的 aspect/width 组 {fit.n} 个点线性拟合："
+             f"{fit.slope:.3f} ms/输入宽 px（输入宽=48×aspect），"
+             f"截距 {fit.intercept:+.1f} ms，R^2={fit.r2:.3f}")
+    return Estimate("onlyrec", TYPE_LABELS["onlyrec"], width, height, ms, model,
+                    detail=detail)
+
+
+def _color_estimate(kind: str, width: int, height: int) -> Estimate:
+    group = {"color": "A", "color-connected": "B", "color-hsv": "C"}[kind]
+    fit = _color_fit(group)
+    raw = fit.slope * width * height / 1e4 + fit.intercept
+    ms = _clamp(raw)
+    model = (f"color_roi.json fits.{group}：{fit.slope:.3f} ms/万 px^2，"
+             f"截距 {fit.intercept:+.2f} ms，R^2={fit.r2:.3f}")
+    note = "拟合值为负，按 0 计" if raw < 0 else ""
+    return Estimate(kind, TYPE_LABELS[kind], width, height, ms, model, note=note)
+
+
+def _feature_estimate(width: int, height: int) -> Estimate:
+    values = [float(case["cost_median"]) for case in _load("feature_roi.json")["cases"].values()]
+    median = statistics.median(values)
+    model = (f"feature_roi.json 的 {len(values)} 个 ROI 中位（{min(values):.0f}–{max(values):.0f} ms）；"
+             "检测在整帧做，ROI 只做 mask")
+    return Estimate("feature", TYPE_LABELS["feature"], width, height, median, model)
+
+
+def _nn_estimate(group: str, width: int, height: int) -> Estimate:
+    values = [
+        float(case["cost_median"])
+        for case in _load("nn_roi.json")["cases"].values()
+        if case["spec"]["group"] == group
+    ]
+    median = statistics.median(values)
+    input_size = "64×64" if group == "classify" else "640×640"
+    key = f"nn-{group}"
+    model = (f"nn_roi.json 的 {len(values)} 个 ROI 中位（范围 {min(values):.0f}–{max(values):.0f} ms）；"
+             f"模型输入固定 {input_size}，ROI 只 resize/pad")
+    return Estimate(key, TYPE_LABELS[key], width, height, median, model)
+
+
+def estimate(kind: str, width: int, height: int, lines: int = 1) -> list[Estimate]:
+    """按规范类型键估算；`nn` 同时返回 classify 与 detect 两行。"""
+    if kind == "tm" or kind == "tm-green":
+        return [_tm_estimate(kind, width, height)]
+    if kind == "ocr":
+        return [_ocr_estimate(width, height, lines)]
+    if kind == "onlyrec":
+        return [_onlyrec_estimate(width, height)]
+    if kind in {"color", "color-connected", "color-hsv"}:
+        return [_color_estimate(kind, width, height)]
+    if kind == "feature":
+        return [_feature_estimate(width, height)]
+    if kind == "nn":
+        return [_nn_estimate("classify", width, height), _nn_estimate("detect", width, height)]
+    if kind in {"nn-classify", "nn-detect"}:
+        return [_nn_estimate(kind.removeprefix("nn-"), width, height)]
+    raise ValueError(f"未知识别类型键：{kind}")
+
+
+def format_estimate(result: Estimate) -> str:
+    area = result.roi_w * result.roi_h
+    lines = [
+        f"识别：{result.label}（{result.key}）",
+        f"ROI：{result.roi_w}×{result.roi_h} = {area:,} px^2（{area / 1e4:.2f} 万 px^2）",
+    ]
+    if result.detail:
+        lines.append(result.detail)
+    suffix = f"（{result.note}）" if result.note else ""
+    lines.append(f"估算：{result.ms:.1f} ms{suffix}")
+    lines.append(f"模型：{result.model}")
+    return "\n".join(lines)

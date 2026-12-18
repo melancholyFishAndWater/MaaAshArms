@@ -1,12 +1,16 @@
 #!/usr/bin/env python
-"""tools/recognition-cost 的统一入口：渲染识别成本图表。
+"""tools/recognition-cost 的统一入口：渲染识别成本图表、估算单次识别成本。
 
     python tools/recognition-cost/cli.py charts
     python tools/recognition-cost/cli.py charts --only lines,counts
+    python tools/recognition-cost/cli.py cost tm 1280x720
+    python tools/recognition-cost/cli.py cost ocr 1280*720 --lines 1
     python tools/recognition-cost/cli.py selftest
 
-`charts` 从 `--data-dir`（默认本目录 `data/`）读六份 JSON 快照，把 18 张 PNG 写到
-`--out-dir`（默认 `temp/recognition-cost/charts/`）。`selftest` 只跑纯逻辑断言，不写文件。
+`charts` 从 `--data-dir`（默认本目录 `data/`）读六份 JSON 快照，把 19 张 PNG 写到
+`--out-dir`（默认 `temp/recognition-cost/charts/`）。`cost` 用同一份快照按识别类型和
+ROI 宽×高估算单次识别成本（识别类型支持简写，ROI 支持 `1280x720` / `1280*720`）。
+`selftest` 只跑纯逻辑断言，不写文件。
 """
 
 from __future__ import annotations
@@ -39,6 +43,16 @@ def _load(name: str):
     return importlib.import_module(MODULES[name])
 
 
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"不是整数：{text}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError("必须 ≥ 1")
+    return value
+
+
 def render(data_dir: Path, out_dir: Path, only: Sequence[str]) -> int:
     os.environ["RECOGNITION_COST_DATA"] = str(data_dir)
     os.environ["RECOGNITION_COST_CHARTS"] = str(out_dir)
@@ -48,10 +62,30 @@ def render(data_dir: Path, out_dir: Path, only: Sequence[str]) -> int:
     return 0
 
 
+def estimate_cost(recognition: str, roi: str, lines: int | None, data_dir: Path) -> int:
+    os.environ["RECOGNITION_COST_DATA"] = str(data_dir.resolve())
+    from lib.cost import estimate, format_estimate, parse_roi, resolve_type
+
+    if not data_dir.exists():
+        raise ValueError(f"数据目录不存在：{data_dir}")
+    kind = resolve_type(recognition)
+    width, height = parse_roi(roi)
+    if lines is not None and kind != "ocr":
+        raise ValueError("--lines 只用于 OCR det+rec（ocr）")
+    results = estimate(kind, width, height, lines or 1)
+    for index, result in enumerate(results):
+        if index:
+            print()
+        print(format_estimate(result))
+    print()
+    print("注：单次识别 cost，不含派发/截图；绝对 ms 受机器状态影响，只用于比较与拐点判断。")
+    return 0
+
+
 def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=prog or "python tools/recognition-cost/cli.py",
-        description="识别成本图表：把 JSON 快照渲染成 PNG。",
+        description="识别成本：把 JSON 快照渲染成 PNG，或按识别类型和 ROI 估算单次成本。",
     )
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
@@ -63,6 +97,23 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
                         help="PNG 输出目录（默认 temp/recognition-cost/charts）")
     charts.add_argument("--only", default=",".join(MODULES),
                         help=f"只渲染哪些组，逗号分隔（{','.join(MODULES)}）")
+
+    cost = sub.add_parser(
+        "cost", aliases=["estimate"],
+        help="按识别类型 + ROI 估算单次识别成本",
+        description="按识别类型 + ROI 估算单次识别成本（识别类型支持简写）",
+    )
+    cost.add_argument(
+        "recognition", metavar="识别类型",
+        help="tm / tm-green / ocr / onlyrec / color / color-connected / color-hsv / "
+             "feature / nn-classify / nn-detect / nn",
+    )
+    cost.add_argument("roi", metavar="ROI面积",
+                      help="宽×高：支持 1280x720 与 1280*720（也认 1280×720）")
+    cost.add_argument("--lines", type=_positive_int, default=None,
+                      help="OCR det+rec 的文本行数（默认 1；每多 1 行 +20 ms）")
+    cost.add_argument("--data-dir", type=Path, default=TOOL_DIR / "data",
+                      help="JSON 快照目录（默认 tools/recognition-cost/data）")
 
     sub.add_parser("selftest", help="纯逻辑自检", description="纯逻辑自检")
     return parser
@@ -77,6 +128,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if unknown:
             parser.error(f"未知图表组：{','.join(unknown)}")
         return render(args.data_dir.resolve(), args.out_dir.resolve(), names)
+    if args.command in {"cost", "estimate"}:
+        try:
+            return estimate_cost(args.recognition, args.roi, args.lines, args.data_dir)
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.command == "selftest":
         from lib.selftest import run
 

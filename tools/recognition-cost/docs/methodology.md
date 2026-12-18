@@ -23,6 +23,18 @@
 - **NN classify/detect**：模型输入固定（64×64 / 640×640），ROI 只 resize/pad；classify 0–5 ms、detect 13–17 ms（最小模型下限，真实模型成本另计）。
 - **候选数**：Template 每多一张 40×40 模板 ≈38 ms；OCR 每多一个候选词 ≈19.4–20.1 ms rec，det 底价固定。
 
+## CLI 估算（`cost` 子命令）
+
+`python tools/recognition-cost/cli.py cost <识别类型> <宽x高>` 直接读同一批 JSON 快照算单次 cost：
+
+- **TemplateMatch / green_mask**：对 `tm_roi.json` 的 ROI 点做最小二乘线性拟合，按 ROI 面积（万 px²）代入；green_mask 用 `green_mask=true` 的 4 个点单独拟合。
+- **OCR det+rec**：先算 det 输入（最大边 ≤960、按 32 对齐），对 `ocr_roi.json` 的 `scan_detrec + sat` 去重后做线性拟合（21.01 ms/万 det px²、截距 15.3 ms、R²=0.9995）；默认 1 行，`--lines N` 按每多 1 行 +20 ms（`content-1line` vs `content-3line` 实测 +41 ms）。
+- **OCR only_rec**：aspect ≤319/48 取 `aspect` 组平台中位 18.5 ms；超过时按 `aspect + width` 组拟合的 0.065 ms/输入宽 px（输入宽=48×aspect）计算。
+- **ColorMatch**：直接取 `color_roi.json` 的 `fits.A/B/C`（截距 + 斜率×面积）。
+- **FeatureMatch / NN**：取对应组所有 ROI 的中位；这两类 ROI 面积不影响成本，代入任意宽高只影响输出里的面积行。
+
+估算输出保留 1 位小数；拟合截距为负导致成本为负时按 0 计。`cost` 不读设备、不重新测量，绝对 ms 的偏差见下节。
+
 ## 图轴约定
 
 - 面积轴统一封顶 **1280×720 = 92.16 万 px²**（画面默认值，也是 ROI 上限）；`det 输入轴` 封顶 **960×544 = 52.2 万 px²**。

@@ -1,6 +1,7 @@
-# tools/recognition-cost —— 识别成本图表
+# tools/recognition-cost —— 识别成本图表与估算
 
-把 `data/` 里的 JSON 快照渲染成识别成本研究用的 PNG（面积曲线、候选数曲线、识别类型对照）。纯离线、不连设备、不跑 MaaFW。
+把 `data/` 里的 JSON 快照渲染成识别成本研究用的 PNG（面积曲线、候选数曲线、识别类型对照），
+或按识别类型和 ROI 宽×高估算单次识别成本。纯离线、不连设备、不跑 MaaFW。
 
 ## 怎么用
 
@@ -14,9 +15,48 @@ python tools/recognition-cost/cli.py charts --data-dir temp/recognition-cost/dat
 
 # 纯逻辑自检（不写文件）
 python tools/recognition-cost/cli.py selftest
+
+# 按识别类型 + ROI 估算单次识别成本（ROI 支持 1280x720 与 1280*720）
+python tools/recognition-cost/cli.py cost tm 1280x720
+python tools/recognition-cost/cli.py cost ocr 1280*720 --lines 1
 ```
 
 `--only` 的组名：`lines` / `compare` / `counts` / `color` / `feature` / `nn`（默认全部）。
+
+## 按识别类型估算：`cost`
+
+`cost <识别类型> <ROI面积>` 从同一份 JSON 快照拟合/取中位，输出单次识别 cost（不含派发、截图、动作）。
+
+| 识别类型 | 简写（大小写、下划线不敏感） | 估算方式 |
+| --- | --- | --- |
+| TemplateMatch | `tm` / `template` / `template-match` / `tpl` / `tmpl` / `templ` | ROI 面积线性拟合（1.20 ms/万 px²） |
+| TemplateMatch + green_mask | `tm-green` / `green` / `green-mask` / `tmg` | green_mask=true 四点线性拟合（4.27 ms/万 px²） |
+| OCR det+rec | `ocr` / `detrec` / `det+rec` / `ocr-detrec` | det 输入面积拟合（21.01 ms/万 det px²）+ 20 ms/额外行 |
+| OCR only_rec | `onlyrec` / `only-rec` / `only_rec` / `ocr-onlyrec` | aspect ≤6.65 取平台中位 18.5 ms；超过按 0.065 ms/输入宽 px |
+| ColorMatch（RGB，不连域） | `color` / `colormatch` / `rgb` / `cm` | 0.131 ms/万 px²（`color_roi.json` fits.A） |
+| ColorMatch（connected=true） | `color-connected` / `connected` / `color-b` / `cm-connected` | 0.231 ms/万 px²（fits.B） |
+| ColorMatch（HSV） | `color-hsv` / `hsv` / `color-c` / `cm-hsv` | 0.201 ms/万 px²（fits.C） |
+| FeatureMatch（SIFT） | `feature` / `featurematch` / `fm` / `sift` | 7 个 ROI 中位 724 ms（面积不影响） |
+| NeuralNetworkClassify | `nn-classify` / `classify` / `nnc` | 8 个 ROI 中位 0.5 ms（范围 0–5 ms） |
+| NeuralNetworkDetect | `nn-detect` / `detect` / `nnd` | 8 个 ROI 中位 16 ms（范围 13–17 ms） |
+| NN 两类一起看 | `nn` | 上面两行都输出 |
+
+ROI 面积写 `宽x高` 或 `宽*高`（也认 `宽×高`），例如 `1280x720`、`1280*720`、`1280×720`；
+宽高必须为正整数。OCR det+rec 默认按 1 行文字，`--lines N` 每多 1 行加 20 ms。
+
+一次输出示例：
+
+```text
+$ python tools/recognition-cost/cli.py cost tm 1280x720
+识别：TemplateMatch（tm）
+ROI：1280×720 = 921,600 px^2（92.16 万 px^2）
+估算：108.8 ms
+模型：tm_roi.json 的 14 个 ROI 点线性拟合：1.20 ms/万 px^2，截距 -1.7 ms，R^2=0.992
+
+注：单次识别 cost，不含派发/截图；绝对 ms 受机器状态影响，只用于比较与拐点判断。
+```
+
+估算值来自快照拟合，不是实时测量；同机跨轮次绝对值会变（见 `docs/methodology.md` 的「已知偏差」）。
 
 ## 输入
 
@@ -48,9 +88,9 @@ python tools/recognition-cost/cli.py selftest
 
 ## 目录
 
-```
+```text
 tools/recognition-cost/
-├── cli.py                # 统一入口（charts / selftest）
+├── cli.py                # 统一入口（charts / cost / selftest）
 ├── lib/
 │   ├── plot_lines.py     # 单图：TM / OCR / only_rec
 │   ├── plot_compare.py   # TM / OCR / only_rec 合并对照
@@ -58,6 +98,7 @@ tools/recognition-cost/
 │   ├── plot_color.py     # ColorMatch 图
 │   ├── plot_feature.py   # FeatureMatch 图
 │   ├── plot_nn.py        # NN 图
+│   ├── cost.py           # `cost` 子命令：识别类型别名、ROI 解析、成本拟合
 │   └── selftest.py       # 纯逻辑自检
 ├── data/                 # 六份 JSON 快照
 ├── models/               # NN 基准用的最小 ONNX（tiny_cls / tiny_det）
