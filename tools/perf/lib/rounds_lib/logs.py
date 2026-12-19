@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from tools._pipeline_state import TS_RE, resource_version
+
 from .consts import DETAILS, EVENT_MSG, LINE, MAX_BUCKET, MAX_GAP_S, WEIGHTS
 
 log = logging.getLogger("tools.perf.rounds")
@@ -39,18 +41,32 @@ class Window:
 
 
 def parse_ts(text: str) -> datetime:
-    return datetime.strptime(text, "%Y-%m-%d %H:%M:%S.%f")
+    """日志行首时间；`fromisoformat` 比 `strptime` 快一个量级，不认的写法才回退。"""
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return datetime.strptime(text, "%Y-%m-%d %H:%M:%S.%f")
 
 
-def load(path: Path) -> tuple[list[Dispatch], int]:
-    """解析一份日志，返回 (派发列表, 跳过的 OnEventNotify 行数)。"""
+def load(path: Path) -> tuple[list[Dispatch], int, list[tuple[datetime, str]]]:
+    """解析一份日志，返回 (派发列表, 跳过的 OnEventNotify 行数, 资源版本标记)。
+
+    资源版本标记顺便在同一次逐行扫描里收集，供基线判断使用；避免为了找
+    `资源版本：vX` 再把 17 MB 的日志整份读一遍。
+    """
     dispatches: list[Dispatch] = []
     open_d: dict[tuple[str, str], Dispatch] = {}
     stacks: dict[tuple[str, str], list[tuple[str, bool]]] = defaultdict(list)
     skipped = 0
+    marks: list[tuple[datetime, str]] = []
 
     with path.open("r", encoding="utf-8", errors="replace") as fh:
         for raw in fh:
+            if "资源版本" in raw:
+                version = resource_version(raw)
+                stamp = TS_RE.match(raw)
+                if version and stamp:
+                    marks.append((parse_ts(stamp.group(1)), version))
             if "OnEventNotify" not in raw or "EventDispatcher" not in raw:
                 continue
             match = LINE.match(raw.rstrip("\r\n"))
@@ -107,7 +123,7 @@ def load(path: Path) -> tuple[list[Dispatch], int]:
                     dispatch = open_d.get(key)
                     if dispatch and dispatch.task_id == task_id:
                         dispatch.fails += 1
-    return dispatches, skipped
+    return dispatches, skipped, marks
 
 
 def chain_windows(dispatches: list[Dispatch], max_gap_s: float = MAX_GAP_S) -> list[Window]:

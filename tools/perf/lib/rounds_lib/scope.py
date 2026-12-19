@@ -15,13 +15,17 @@ from pathlib import Path
 from typing import Any
 
 from tools._pipeline_state import (
+    PIPELINE_REL,
     TS_RE,
+    _show_many,
     definition_changed,
     git,
     node_definitions,
     revision_before,
+    sibling_mfa_logs,
     strip_jsonc,
     version_in_effect,
+    version_marks,
 )
 
 from .consts import DEFAULT_LOG_DIR, FRAMEWORK_PREFIXES, LOG_GLOB
@@ -29,11 +33,11 @@ from .consts import DEFAULT_LOG_DIR, FRAMEWORK_PREFIXES, LOG_GLOB
 from .logs import Window, parse_ts
 
 def pipeline_nodes(root: Path) -> dict[str, str]:
-    """当前 pipeline 的顶层节点名 → 文件名；读不到就返回空 dict。"""
+    """当前 pipeline 的节点名 → 文件相对路径；递归包含 `battle/` 这类子目录。"""
     owner: dict[str, str] = {}
     if not root.is_dir():
         return owner
-    for path in sorted(root.glob("*.json")):
+    for path in sorted(root.rglob("*.json")):
         try:
             data = json.loads(
                 strip_jsonc(path.read_text(encoding="utf-8", errors="replace"))
@@ -42,8 +46,87 @@ def pipeline_nodes(root: Path) -> dict[str, str]:
             continue
         if isinstance(data, dict):
             for name in data:
-                owner.setdefault(name, path.name)
+                owner.setdefault(name, path.relative_to(root).as_posix())
     return owner
+
+
+_DEFINITION_CACHE: dict[
+    tuple[str, str, frozenset[str]], dict[str, dict[str, dict[str, Any]]]
+] = {}
+_REVISION_CACHE: dict[str, list[tuple[str, datetime]] | None] = {}
+
+
+def _revision_before(repo: Path, when: datetime) -> str:
+    """`revision_before` 的多日志版本：一次拿全部 pipeline 提交，再按时间挑。
+
+    每份日志一次 `git log -1 --before` 在 Windows 上每次约 0.3~0.6 s；多日志时
+    提交列表只查一次，`rounds debug/` 的基线部分因此省掉一次进程启动。
+    """
+    key = str(repo)
+    if key not in _REVISION_CACHE:
+        code, output = git(repo, "log", "--format=%H %cI", "--", PIPELINE_REL)
+        commits: list[tuple[str, datetime]] | None = []
+        if code == 0:
+            for line in output.splitlines():
+                revision, _, stamp = line.partition(" ")
+                if not revision or not stamp:
+                    continue
+                try:
+                    commits.append((revision, datetime.fromisoformat(stamp)))
+                except ValueError:
+                    continue
+        else:
+            commits = None
+        _REVISION_CACHE[key] = commits or None
+    commits = _REVISION_CACHE[key]
+    if commits is None:
+        return revision_before(repo, when)
+    aware = when.astimezone()
+    found = next((revision for revision, stamp in commits if stamp < aware), "")
+    return found
+
+
+def _definitions_subset(
+    repo: Path, rev: str | None, modules: set[str]
+) -> dict[str, dict[str, dict[str, Any]]]:
+    """只读 `modules` 这几个 pipeline 文件（相对路径）的节点定义，按修订缓存。
+
+    `rounds` 对账只需要「日志里出现过的派发者」所在文件的定义；全量读 15 个文件
+    在每份日志的基线修订上都要重做一遍，多日志时是主要开销之一。
+    """
+    if not modules:
+        return {}
+    key = (str(repo), rev or "", frozenset(modules))
+    cached = _DEFINITION_CACHE.get(key)
+    if cached is not None:
+        return {name: dict(nodes) for name, nodes in cached.items()}
+    root = repo / PIPELINE_REL
+    paths = [root / module for module in sorted(modules)]
+    texts: dict[str, str] = {} if rev is None else _show_many(repo, rev, paths)
+    out: dict[str, dict[str, dict[str, Any]]] = {}
+    for path in paths:
+        if rev is None:
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+        else:
+            text = texts.get(path.name, "")
+            if not text.strip():
+                code, text = git(
+                    repo, "show", f"{rev}:{path.relative_to(repo).as_posix()}"
+                )
+                if code != 0 or not text.strip():
+                    continue
+        try:
+            data = json.loads(strip_jsonc(text))
+        except ValueError:
+            continue
+        if isinstance(data, dict):
+            name = path.relative_to(root).as_posix()
+            out[name] = {k: v for k, v in data.items() if isinstance(v, dict)}
+    _DEFINITION_CACHE[key] = out
+    return {name: dict(nodes) for name, nodes in out.items()}
 
 
 def is_framework(name: str) -> bool:
@@ -178,6 +261,42 @@ def stale_in(
     return changed
 
 
+def _version_in_effect(
+    path: Path,
+    own_marks: list[tuple[datetime, str]],
+    start: datetime,
+    end: datetime,
+    extra_dirs: list[Path],
+) -> tuple[str, str, int]:
+    """`version_in_effect` 的本地版本：用已经扫出来的日志标记，不再整份重读日志。
+
+    语义与 `tools/_pipeline_state.version_in_effect` 一致：只在前者没找到标记时，
+    才去同装 MFA 界面日志里找。
+    """
+    marks: list[tuple[datetime, str, str]] = [
+        (stamp, version, "日志") for stamp, version in own_marks
+    ]
+    if not marks:
+        for item in [*sibling_mfa_logs(path), *extra_dirs]:
+            try:
+                text = item.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            marks.extend(
+                (stamp, version, "MFA日志")
+                for stamp, version in version_marks(text.splitlines())
+            )
+    if not marks:
+        return "", "", 0
+    marks.sort(key=lambda item: item[0])
+    before = [item for item in marks if item[0] <= start]
+    inside = [item for item in marks if start < item[0] <= end]
+    if before:
+        return before[-1][1], before[-1][2], len(inside)
+    first = marks[0]
+    return first[1], first[2], len(inside)
+
+
 def baseline_for(
     path: Path,
     names: set[str],
@@ -185,6 +304,8 @@ def baseline_for(
     cache: dict[str, dict[str, dict[str, Any]]],
     span: tuple[datetime, datetime] | None,
     mfa_log_dir: Path | None = None,
+    own_marks: list[tuple[datetime, str]] | None = None,
+    pipeline: dict[str, str] | None = None,
 ) -> Baseline:
     """这份日志的基线修订 + 改过的节点。
 
@@ -197,7 +318,12 @@ def baseline_for(
         return result
     start, end = span
     extra = [mfa_log_dir] if mfa_log_dir else []
-    version, source, updates = version_in_effect(path, start, end, extra)
+    if own_marks is None:
+        version, source, updates = version_in_effect(path, start, end, extra)
+    else:
+        version, source, updates = _version_in_effect(
+            path, own_marks, start, end, extra
+        )
     result.version, result.source, result.updates = version, source, updates
     rev = ""
     if version:
@@ -209,7 +335,7 @@ def baseline_for(
     if rev:
         result.rev = rev
     else:
-        rev = revision_before(repo, start)
+        rev = _revision_before(repo, start)
         if not rev:
             result.reason = result.reason or "不是 git 仓库或日志早于历史，查不了节点改没改过"
             return result
@@ -217,14 +343,19 @@ def baseline_for(
         if not version:
             result.source = "时间点"
             result.version = rev[:8]
-    then = cache.get(rev)
-    if then is None:
-        then = node_definitions(repo, rev)
-        cache[rev] = then
-    now = cache.get("")
-    if now is None:
-        now = node_definitions(repo, None)
-        cache[""] = now
+    if pipeline is not None:
+        modules = {pipeline[name] for name in names if name in pipeline}
+        then = _definitions_subset(repo, rev, modules)
+        now = _definitions_subset(repo, None, modules)
+    else:
+        then = cache.get(rev)
+        if then is None:
+            then = node_definitions(repo, rev)
+            cache[rev] = then
+        now = cache.get("")
+        if now is None:
+            now = node_definitions(repo, None)
+            cache[""] = now
     result.stale = stale_in(names, then, now)
     owner = {name: module for module, defs in now.items() for name in defs}
     result.changed_modules = sorted({owner[name] for name in result.stale})

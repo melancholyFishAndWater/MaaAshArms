@@ -10,12 +10,13 @@ import io
 import json
 import logging
 import sys
-from datetime import timedelta
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from tools._logging import configure_tool_logging
 from tools._pipeline_state import strip_jsonc
+
+from tools.perf.lib.output_guard import output_error
 
 from .consts import (
     DEFAULT_LOG_DIR,
@@ -86,6 +87,11 @@ def run_selftest() -> int:
     scoped, unknown = module_scope({"A": "a.json", "B": "b.json"}, ["a.json"])
     check("模块收窄节点表", scoped == {"A": "a.json"} and unknown == [])
     check("模块不存在", module_scope({"A": "a.json"}, ["zzz"]) == ({}, ["zzz"]))
+    check(
+        "子目录模块名",
+        module_scope({"A": "battle/battle.json"}, ["battle"])
+        == ({"A": "battle/battle.json"}, []),
+    )
     kept, dropped = filter_windows(
         [Window("A", 0, 0, 1.0, 1.0), Window("B", 0, 0, 1.0, 1.0)], {"A"}
     )
@@ -108,6 +114,30 @@ def run_selftest() -> int:
         impute_missing([framework_window, existing_window], {"A": "a.json"}) == (None, 0),
     )
     check("不读 pipeline 不补", impute_missing([missing_window], None) == (None, 0))
+    check(
+        "产物不能写 debug",
+        output_error(str(REPO_ROOT / "debug" / "perf.json"), []) is not None,
+    )
+    check(
+        "产物不能覆盖输入日志",
+        output_error(
+            str(REPO_ROOT / "temp" / "perf" / "perf.log"),
+            [REPO_ROOT / "temp" / "perf" / "perf.log"],
+        )
+        is not None,
+    )
+    check(
+        "普通产物路径放行",
+        output_error(
+            str(REPO_ROOT / "temp" / "perf" / "perf.json"),
+            [REPO_ROOT / "debug" / "maafw.log"],
+        )
+        is None,
+    )
+    check(
+        "相对路径也按同一路径判断",
+        output_error("temp/perf/../perf/perf.json", [Path("temp/perf/perf.json")]) is not None,
+    )
 
     base = datetime(2026, 1, 1, 0, 0, 0)
     dispatches = [
@@ -223,6 +253,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if not found:
         log.error("没有找到日志：%s", "、".join(args.logs) or str(DEFAULT_LOG_DIR))
         return 2
+    if args.json:
+        problem = output_error(args.json, found)
+        if problem:
+            log.error(problem)
+            return 2
     paths, duplicates = dedupe_logs(found)
     if duplicates:
         log.info("跳过重复日志 %d 份", duplicates)

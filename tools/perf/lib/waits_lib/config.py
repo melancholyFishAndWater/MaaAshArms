@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from tools._pipeline_state import revision_before, strip_jsonc
+from tools._pipeline_state import PIPELINE_REL, git, revision_before, strip_jsonc
 
 from .consts import (
     DEFAULT_POST_DELAY,
@@ -144,11 +144,19 @@ def _next_names(value: Any) -> list[str]:
     return names
 
 
-def _node_line(text: str, name: str) -> int:
-    match = re.search(rf'^\s*"{re.escape(name)}"\s*:', text, re.MULTILINE)
-    if match is None:
-        return 0
-    return text.count("\n", 0, match.start()) + 1
+_NODE_KEY_RE = re.compile(r'^[ \t]*"([^"]+)"\s*:', re.MULTILINE)
+
+
+def _node_lines(text: str) -> dict[str, int]:
+    """一次扫描得到「顶层键名 → 行号」；逐节点 `re.search` 在 348 个节点时是 O(n²)。"""
+    lines: dict[str, int] = {}
+    line = 1
+    previous = 0
+    for match in _NODE_KEY_RE.finditer(text):
+        line += text.count("\n", previous, match.start())
+        previous = match.start()
+        lines.setdefault(match.group(1), line)
+    return lines
 
 
 def normalize_node(
@@ -201,6 +209,7 @@ def load_pipeline(
             continue
         module: dict[str, dict[str, Any]] = {}
         rel = path.relative_to(root).as_posix()
+        node_lines = _node_lines(text)
         for name, node in data.items():
             if not isinstance(node, dict):
                 continue
@@ -210,7 +219,7 @@ def load_pipeline(
                     f"节点名重复：{name}（{settings[name].file} 与 {rel}），保留前者"
                 )
                 continue
-            settings[name] = normalize_node(name, node, rel, _node_line(text, name))
+            settings[name] = normalize_node(name, node, rel, node_lines.get(name, 0))
         modules[rel] = module
     return settings, modules, warnings
 
@@ -219,3 +228,43 @@ def log_revision(repo: Path, start: datetime) -> str:
     """日志起点之前最后一次改 pipeline 的提交号（前 8 位）；查不到返回空串。"""
     rev = revision_before(repo, start)
     return rev[:8] if rev else ""
+
+
+def log_revisions(repo: Path, starts: list[datetime | None]) -> list[str]:
+    """一次 `git log` 给多份日志各取「起点之前最后一次改 pipeline」的修订号。
+
+    `revision_before` 每次都要起一个 git 进程（Windows 上约 0.25 s），多日志时
+    按文件重复调用占掉 `waits` 总耗时的一大块；提交列表只取一次，再按时间挑。
+    任何异常都退回逐文件调用 `log_revision`。
+    """
+    if not starts:
+        return []
+    wanted = [start for start in starts if start is not None]
+    if not wanted:
+        return ["" for _ in starts]
+    if len(set(wanted)) <= 1:
+        rev = log_revision(repo, wanted[0])
+        return [rev if start is not None else "" for start in starts]
+    code, output = git(repo, "log", "--format=%H %cI", "--", PIPELINE_REL)
+    commits: list[tuple[str, datetime]] = []
+    if code == 0:
+        for line in output.splitlines():
+            revision, _, stamp = line.partition(" ")
+            if not revision or not stamp:
+                continue
+            try:
+                when = datetime.fromisoformat(stamp)
+            except ValueError:
+                continue
+            commits.append((revision, when))
+    if not commits:
+        return [log_revision(repo, start) if start is not None else "" for start in starts]
+    result: list[str] = []
+    for start in starts:
+        if start is None:
+            result.append("")
+            continue
+        aware = start.astimezone()
+        found = next((revision for revision, when in commits if when <= aware), "")
+        result.append(found[:8])
+    return result

@@ -34,11 +34,11 @@ python tools/perf/cli.py rounds --selftest
 | `--x` | `2` | 第三桶的失败候选数；`4+` 是合并桶 |
 | `--max-ms` | `10000` | 超过这个耗时的窗口当挂起剔除 |
 | `--min-samples` | `3` | 三个桶各自的最低样本数，不够不算完整时间 |
-| `--module` | — | 只看某个模块：`pipeline/` 下的文件名去 `.json`（`escort` / `escort.json` 都行），可重复 |
-| `--pipeline-dir` | `assets/resource/pipeline` | 当前 pipeline 目录，读顶层节点名用于核对与补平均 |
+| `--module` | — | 只看某个模块：`pipeline/` 下（含子目录）的 JSON 文件名去 `.json`（`escort` / `escort.json` 都行），可重复 |
+| `--pipeline-dir` | `assets/resource/pipeline` | 当前 pipeline 目录，读节点名（含子目录）用于核对与补平均 |
 | `--no-pipeline` | — | 不读当前 pipeline，跳过核对与平均值补齐 |
 | `--top` | `10` | 派发者表最多显示几个（`0` = 全部） |
-| `--json` | — | 把结果写到这个路径 |
+| `--json` | — | 把结果写到这个路径；不能写 `debug/`、不能与任一输入日志同路径（命中时退出码 2） |
 | `--log-level` / `--log-file` | `INFO` / 自动 | 工具日志（stderr + `temp/logs/`） |
 | `--selftest` | — | 纯逻辑自检 |
 
@@ -69,6 +69,9 @@ python tools/perf/cli.py rounds --selftest
 输出里每份日志三行：真实时间跨度、基线（资源版本或时间点 git 修订）、该基线之后改过的派发者
 （只标注，不改数字）。多份日志、缺失节点补齐、`--module` 的详细口径见
 [`docs/methodology.md`](docs/methodology.md)。
+
+`--json` 是只读分析的产物：不能写进 `debug/`，也不能与任一输入日志同路径——这两种情况
+会在读日志之前报错并退出 2，避免把正要分析的日志截断成 JSON。
 
 `--json` 里的字段：`buckets`、`weighted_ms`、`modules`、`dropped_windows`、`stale_nodes`、`nodes[]`
 （`in_pipeline` / `imputed` / `stale` / `median_ms` / `raw_median_ms` / `p90_ms` / `fails_0` /

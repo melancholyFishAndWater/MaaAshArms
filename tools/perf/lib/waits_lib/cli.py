@@ -16,7 +16,9 @@ from pathlib import Path
 from tools._logging import configure_tool_logging
 from tools.perf.lib.rounds_lib.scope import dedupe_logs, discover, log_span
 
-from .config import load_pipeline, log_revision
+from tools.perf.lib.output_guard import output_error
+
+from .config import load_pipeline, log_revisions
 from .consts import (
     ALL_PHASES,
     DEFAULT_LOG_DIR,
@@ -25,7 +27,14 @@ from .consts import (
     LOG_GLOB,
     REPO_ROOT,
 )
-from .logs import DelayRecord, WindowRecord, attach_targets, dedupe_records, scan_file
+from .logs import (
+    DelayRecord,
+    FileScan,
+    WindowRecord,
+    attach_targets,
+    dedupe_records,
+    scan_file,
+)
 from .report import build_payload, render_csv, render_markdown, render_text, write_json
 from .selftest import run_selftest
 from .stats import FileInfo, build_analysis
@@ -55,27 +64,6 @@ def parse_until(text: str) -> datetime:
 def is_agent_mirror(path: Path) -> bool:
     """`debug/agent/maafw.log` 是主日志的镜像，默认不当成独立样本。"""
     return any(part.lower() == "agent" for part in path.parts[:-1])
-
-
-def output_error(target: str, inputs: list[Path]) -> str | None:
-    """产物路径保护：不写 `debug/`、不覆盖输入日志。"""
-    try:
-        resolved = Path(target).resolve()
-    except OSError:
-        return None
-    try:
-        debug_root = DEFAULT_LOG_DIR.resolve()
-    except OSError:
-        debug_root = DEFAULT_LOG_DIR
-    if resolved.is_relative_to(debug_root):
-        return f"产物不能写 {DEFAULT_LOG_DIR}（只读分析）；请写到 temp/ 或显式路径"
-    for path in inputs:
-        try:
-            if path.resolve() == resolved:
-                return f"产物路径与输入日志相同：{path}"
-        except OSError:
-            continue
-    return None
 
 
 def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
@@ -198,6 +186,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     all_windows: list[WindowRecord] = []
     all_delays: list[DelayRecord] = []
 
+    scanned: list[tuple[Path, FileScan, datetime | None]] = []
     for path in selected:
         try:
             scan = scan_file(path, since=args.since, until=args.until)
@@ -209,9 +198,9 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             start = log_span(path)[0]
         except (OSError, ValueError):
             start = scan.first_ts
-        rev = ""
-        if start is not None:
-            rev = log_revision(REPO_ROOT, start)
+        scanned.append((path, scan, start))
+    revisions = log_revisions(REPO_ROOT, [start for _, _, start in scanned])
+    for (path, scan, _start), rev in zip(scanned, revisions):
         rev_known = rev_known or bool(rev)
         files.append(FileInfo(path=path, rev=rev, scan=scan))
         all_windows.extend(scan.windows)

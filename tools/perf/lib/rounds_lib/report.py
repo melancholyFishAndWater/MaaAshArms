@@ -55,13 +55,17 @@ class Report:
 
 
 def collect(
-    paths: list[Path], max_ms: int, repo: Path, mfa_log_dir: Path | None
+    paths: list[Path],
+    max_ms: int,
+    repo: Path,
+    mfa_log_dir: Path | None,
+    pipeline: dict[str, str] | None,
 ) -> tuple[list[FileStats], list[Window]]:
     stats: list[FileStats] = []
     all_windows: list[Window] = []
     cache: dict[str, dict[str, dict[str, Any]]] = {}
     for path in paths:
-        dispatches, skipped = load(path)
+        dispatches, skipped, marks = load(path)
         item = FileStats(path=path, skipped=skipped)
         try:
             item.span = log_span(path)
@@ -72,7 +76,16 @@ def collect(
             for dispatch in dispatches
             if dispatch.closed and not is_framework(dispatch.parent)
         }
-        item.baseline = baseline_for(path, names, repo, cache, item.span, mfa_log_dir)
+        item.baseline = baseline_for(
+            path,
+            names,
+            repo,
+            cache,
+            item.span,
+            mfa_log_dir,
+            own_marks=marks,
+            pipeline=pipeline,
+        )
         for dispatch in dispatches:
             if not dispatch.closed:
                 continue
@@ -104,7 +117,7 @@ def build_report(
     repo: Path,
     mfa_log_dir: Path | None,
 ) -> Report:
-    stats, all_windows = collect(paths, max_ms, repo, mfa_log_dir)
+    stats, all_windows = collect(paths, max_ms, repo, mfa_log_dir, pipeline)
     dropped = 0
     if modules and pipeline is not None:
         all_windows, dropped = filter_windows(all_windows, set(pipeline))
