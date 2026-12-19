@@ -25,7 +25,7 @@ class StartUpEnterLoginReco(CustomRecognition):
         # 2) 识别是否在点击登录页面
         login_result = context.run_recognition_direct(
             JRecognitionType.TemplateMatch,
-            JTemplateMatch(["StartUp/Login.png"], roi=(581, 363, 118, 72)),
+            JTemplateMatch(["StartUp/Login.png"], roi=(18, 590, 151, 84)),
             argv.image,
         )
         if login_result is None:
