@@ -45,6 +45,8 @@ class __BuildItem:
 
         所有变量只与创建瞬间有关
 
+        必须提供这两个变量 否则所有方法都没有意义
+
         Args:
             box (Rect): 红叉 box
             image (np.ndarray): 当时图片
@@ -199,6 +201,16 @@ class __BuildItem:
         self._dolls_image = self._image[y : y + h, x : x + w]
         return self._dolls_image
 
+    def update(self, item: "__BuildItem") -> None:
+        """
+        将调用对象的成员，更新两个对象共有的成员
+
+        Args:
+            item (__BuildItem): 参考对象
+        """
+        for i in self.__dict__.keys() & item.__dict__.keys():
+            self.__dict__[i] = item.__dict__[i]
+
     def is_same_to(self, context: Context, to: "__BuildItem") -> bool:
         """
         判断当前建造对象是否与给定的建造对象相同
@@ -293,6 +305,10 @@ class __BuildItemNow(__BuildItem):
         return self._box
 
     @property
+    def image(self):
+        return self._image
+
+    @property
     def will_be_rewarded(self):
         """
         Raises:
@@ -348,13 +364,13 @@ def _get_build_items_now(context: Context, image: np.ndarray) -> list[__BuildIte
     # 4.1) 反转行遍历 减少重复匹配的可能性
     for i, item in enumerate(reversed(build_items)):
         # 反转列遍历
-        for j, old_item in enumerate(reversed(_global_build_items)):
+        for j, global_item in enumerate(reversed(_global_build_items)):
             # 若当前列已有匹配，跳过
             if temp_col_used[j]:
                 continue
 
             # 若匹配成功，标记临时表并跳过剩余列遍历
-            if item.is_same_to(context, old_item):
+            if item.is_same_to(context, global_item):
                 temp_col_used[j] = True
                 temp_table[i, j] = True
                 break  # 全局唯一 跳过剩余列遍历
@@ -366,15 +382,16 @@ def _get_build_items_now(context: Context, image: np.ndarray) -> list[__BuildIte
     for i, item in enumerate(build_items):
         # 若不存在 则追加
         if not temp_table[i].any():
-            _global_build_items.append(item)
+            new_item = __BuildItem(item.box, item.image)
+            new_item.update(item)
+            _global_build_items.append(new_item)
         # 存在 更新新对象 保留特殊变量
         else:
             j = np.argmax(temp_table[i])
-            # old_item = _global_build_items[j]
-            # new_item = cast(__BuildItem, item)
-            # new_item.will_be_rewarded = old_item.will_be_rewarded
-            # _global_build_items[j] = new_item
-            # BUG
+            global_item = _global_build_items[j]
+            temp_bool = global_item.will_be_rewarded
+            global_item.update(item)
+            global_item.will_be_rewarded = temp_bool
 
     # 6) log
     log.debug("获取建造对象列表: " + ", ".join([f"{i}" for i in build_items]))
