@@ -62,6 +62,26 @@ def _root_or_error(raw_root: Path, label: str) -> Path | None:
     return raw_root.resolve()
 
 
+def _read_ignore_files(
+    raw_paths: list[str] | None, default_file: Path
+) -> list[str] | None:
+    """读显式 `--ignore-file` 与默认 `<root>/.cleanupignore`；显式文件缺失返回 None。
+
+    默认文件不存在不算错（同一次清理可以只用 config.json 的 ignore）。显式给的文件
+    找不到时由调用方报参数错误，避免用户以为规则已经生效。
+    """
+    patterns: list[str] = []
+    for raw in raw_paths or []:
+        path = Path(raw).expanduser()
+        if not path.is_file():
+            print(f"--ignore-file 不存在：{path}")
+            return None
+        patterns.extend(config.load_ignore_file(path))
+    if default_file.is_file():
+        patterns.extend(config.load_ignore_file(default_file))
+    return patterns
+
+
 def cmd_pytest(args: argparse.Namespace) -> int:
     if args.root is not None and not args.root.strip():
         print("--root 不能为空")
@@ -102,9 +122,15 @@ def cmd_temp(args: argparse.Namespace) -> int:
         return 2
     default_days, default_ignore = config.load_config()
     days = args.days if args.days is not None else default_days
+    file_patterns = _read_ignore_files(
+        getattr(args, "ignore_file", None),
+        root / config.DEFAULT_IGNORE_FILE,
+    )
+    if file_patterns is None:
+        return 2
     ignore = {name for name in default_ignore if name.strip()} | {
         name for name in args.ignore if name.strip()
-    }
+    } | set(file_patterns)
     report = temp_clean.clean(root, days, ignore, args.dry_run)
     action = "将删除" if args.dry_run else "已删除"
     for rel in report.removed_files:
@@ -130,7 +156,15 @@ def cmd_all(args: argparse.Namespace) -> int:
     action = "将删除" if args.dry_run else "已删除"
     temp_root = _root_or_error(DEFAULT_TEMP, "temp 目录")
     if temp_root is not None and temp_root.is_dir():
-        report = temp_clean.clean(temp_root, days, set(ignores), args.dry_run)
+        file_patterns = _read_ignore_files(
+            getattr(args, "ignore_file", None),
+            temp_root / config.DEFAULT_IGNORE_FILE,
+        )
+        if file_patterns is None:
+            return 2
+        report = temp_clean.clean(
+            temp_root, days, set(ignores) | set(file_patterns), args.dry_run
+        )
         print(
             f"temp：{action} {len(report.removed_files)} 个文件（{report.freed_text}）、"
             f"{len(report.removed_dirs)} 个空目录"
@@ -179,13 +213,29 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="NAME",
-        help="额外忽略的目录名（可重复；默认忽略项见 config.json）",
+        help="额外忽略的名称或相对路径模式（可重复；默认忽略项见 config.json）",
+    )
+    temp_parser.add_argument(
+        "--ignore-file",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="额外读取一个忽略文件（可重复；一行一个模式）。默认自动读取 "
+        f"<root>/{config.DEFAULT_IGNORE_FILE}",
     )
     temp_parser.add_argument("--dry-run", action="store_true", help="只列出，不删")
     temp_parser.set_defaults(func=cmd_temp)
 
     all_parser = sub.add_parser("all", help="先清 temp 过期文件，再删 pytest 缓存")
     all_parser.add_argument("--dry-run", action="store_true", help="只列出，不删")
+    all_parser.add_argument(
+        "--ignore-file",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="额外读取一个忽略文件（可重复）。默认自动读取 "
+        f"{DEFAULT_TEMP / config.DEFAULT_IGNORE_FILE}",
+    )
     all_parser.set_defaults(func=cmd_all)
     return parser
 

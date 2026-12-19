@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from .fs import human_size, is_link, make_writable
@@ -26,9 +28,56 @@ class CleanReport:
         return human_size(self.freed_bytes)
 
 
-def _under_ignored(rel: Path, ignore: set[str]) -> bool:
-    folded = {name.casefold() for name in ignore}
-    return any(part.casefold() in folded for part in rel.parts)
+IGNORE_FILE_NAME = ".cleanupignore"
+
+
+def _pattern_matches(rel: Path, pattern: str, *, is_dir: bool) -> bool:
+    """一个忽略模式是否命中 `rel`（相对清理根）。
+
+    - 不含 `/` 的模式按**名字**匹配任意层级（兼容旧的 `"flow"` 语义）；
+    - 含 `/` 的模式按相对路径做 glob（`flow/*.png`、`**/keep.txt`）；
+    - 末尾 `/` 只匹配目录；`flow/**` 也跳过 `flow` 目录本身；
+    - 大小写不敏感（Windows 上目录名大小写不固定）。
+    """
+    raw = pattern.strip().replace("\\", "/")
+    if not raw:
+        return False
+    directory_only = raw.endswith("/")
+    pat = raw.strip("/")
+    if not pat or (directory_only and not is_dir):
+        return False
+    rel_text = rel.as_posix()
+    if "/" in pat:
+        if fnmatchcase(rel_text.casefold(), pat.casefold()):
+            return True
+        if is_dir and fnmatchcase(
+            (rel_text + "/").casefold(), pat.casefold()
+        ):
+            return True
+        if is_dir and pat.endswith("/**") and fnmatchcase(
+            rel_text.casefold(), pat[:-3].casefold()
+        ):
+            return True
+        return False
+    return any(fnmatchcase(part.casefold(), pat.casefold()) for part in rel.parts)
+
+
+def _ignored(
+    rel: Path, patterns: Iterable[str], *, is_dir: bool
+) -> bool:
+    """文件 / 目录是否被任一模式忽略；文件同时检查其父目录是否被忽略。"""
+    pats = [p for p in patterns if p.strip()]
+    for pattern in pats:
+        if _pattern_matches(rel, pattern, is_dir=is_dir):
+            return True
+    if not is_dir:
+        for parent in rel.parents:
+            if parent == Path("."):
+                break
+            for pattern in pats:
+                if _pattern_matches(parent, pattern, is_dir=True):
+                    return True
+    return False
 
 
 def clean(
@@ -49,7 +98,7 @@ def clean(
         )
         return report
     cutoff = (now if now is not None else time.time()) - days * 86400
-    ignore_folded = {name.casefold() for name in ignore}
+    patterns = tuple({p for p in [*ignore, IGNORE_FILE_NAME] if p.strip()})
     visited: list[Path] = []
     removed_file_paths: set[Path] = set()
     planned_dirs: set[Path] = set()
@@ -65,7 +114,9 @@ def clean(
         keep: list[str] = []
         for name in dirnames:
             child = current / name
-            if name.casefold() in ignore_folded or is_link(child):
+            if is_link(child) or _ignored(
+                child.relative_to(root), patterns, is_dir=True
+            ):
                 continue  # 忽略目录的整棵子树都不进入；链接不跟随
             keep.append(name)
         dirnames[:] = keep
@@ -73,6 +124,8 @@ def clean(
 
         for name in filenames:
             path = current / name
+            if _ignored(path.relative_to(root), patterns, is_dir=False):
+                continue
             try:
                 stat = path.lstat()
             except OSError as exc:
@@ -113,7 +166,7 @@ def clean(
         if current == root:
             continue
         rel = current.relative_to(root)
-        if _under_ignored(rel, ignore):
+        if _ignored(rel, patterns, is_dir=True):
             continue
         if not will_be_empty(current):
             continue

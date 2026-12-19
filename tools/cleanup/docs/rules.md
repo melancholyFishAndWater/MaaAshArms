@@ -33,7 +33,15 @@ pytest 9 的 `_pytest/cacheprovider.py:_make_cachedir` 不是直接建 `.pytest_
 | `sentry-cfg` | Sentry CLI 凭据副本（`cli.db`） | 重新 `sentry auth login` + 复制 |
 | `uvcache` / `uvtools` | `uvx` 包缓存与工具环境 | 下次 `uvx` 要重新下载 |
 
-匹配规则是"目录名在 `temp/` 下任意层级出现即忽略"，所以嵌套目录里叫 `flow` 的也会被跳过。
+`ignore` 与忽略文件的匹配规则：
+
+- 不含 `/` 的名称在 `temp/` 下任意层级出现即忽略，所以嵌套目录里叫 `flow` 的也会被跳过；
+- 含 `/` 的按相对路径 glob 匹配（`sub/keep.txt`、`**/keep.txt`、`flow/**`）；
+- 末尾 `/` 只匹配目录，`flow/**` 会连 `flow` 目录本身一起跳过；
+- 被忽略的文件不删，其父目录若没有其它可删内容也不会被当成空目录删掉。
+
+`temp/.cleanupignore`（或 `--ignore-file PATH`）每行一个模式，空行与 `#` 开头的注释忽略；
+`.cleanupignore` 自身始终跳过。显式 `--ignore-file` 不存在时按参数错误退出，不开始清理。
 
 ## 和 `pytest` 子命令的分工
 

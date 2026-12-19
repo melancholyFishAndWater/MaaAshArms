@@ -51,6 +51,52 @@ def test_ignore_and_cache_names_are_case_insensitive(tmp_path):
     assert pytest_cache.is_pytest_cache_name("Pytest-Cache-Files-abc")
 
 
+def test_cleanup_ignore_file_skips_files_and_directories(tmp_path):
+    root = tmp_path / "temp"
+    root.mkdir()
+    (root / ".cleanupignore").write_text(
+        "# keep these\nkeep.txt\nprotected/\n*.log\nsub/secret.bin\n",
+        encoding="utf-8",
+    )
+    kept = [
+        root / "sub" / "keep.txt",
+        root / "protected" / "old.bin",
+        root / "x.log",
+        root / "sub" / "y.log",
+        root / "sub" / "secret.bin",
+    ]
+    for path in kept:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("keep", encoding="utf-8")
+        _old(path)
+    removed = root / "old.bin"
+    removed.write_text("remove", encoding="utf-8")
+    _old(removed)
+
+    assert cli.main(["temp", "--root", str(root)]) == 0
+    assert all(path.exists() for path in kept)
+    assert not removed.exists()
+    assert (root / ".cleanupignore").exists()
+
+
+def test_ignore_file_missing_is_argument_error(tmp_path):
+    root = tmp_path / "temp"
+    root.mkdir()
+    assert (
+        cli.main(
+            [
+                "temp",
+                "--root",
+                str(root),
+                "--ignore-file",
+                str(tmp_path / "missing.cleanupignore"),
+                "--dry-run",
+            ]
+        )
+        == 2
+    )
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Windows junction-specific regression")
 def test_remove_tree_does_not_follow_junction(tmp_path):
     outside = tmp_path / "outside"

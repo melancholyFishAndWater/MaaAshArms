@@ -16,12 +16,14 @@ python tools/cleanup/cli.py pytest --root D:/repo  # 换扫描起点（默认仓
 python tools/cleanup/cli.py temp                   # 删 temp/ 下超过 7 天的文件 + 空目录
 python tools/cleanup/cli.py temp --dry-run
 python tools/cleanup/cli.py temp --days 3          # 换保留天数
-python tools/cleanup/cli.py temp --ignore logs     # 额外忽略一个目录名（可重复）
+python tools/cleanup/cli.py temp --ignore logs     # 额外忽略名称/路径模式（可重复）
+python tools/cleanup/cli.py temp --ignore-file temp/.cleanupignore
+python tools/cleanup/cli.py all --ignore-file temp/.cleanupignore
 
 python tools/cleanup/cli.py all                    # 先清 temp，再删 pytest 缓存（VS Code 自动任务用这个）
 ```
 
-`all` 只认 `tools/cleanup/config.json` 里的保留天数与忽略项，不接 `--days` / `--ignore`；需要细调时分开跑 `temp`。
+`all` 的保留天数与额外忽略项只从 `tools/cleanup/config.json` 与默认 `.cleanupignore` 取，不接 `--days` / `--ignore`；`--ignore-file` 可额外指定。需要细调时分开跑 `temp`。
 
 ## 配置
 
@@ -35,8 +37,26 @@ python tools/cleanup/cli.py all                    # 先清 temp，再删 pytest
 ```
 
 - `days`：`temp` 的文件保留天数，`--days` 可临时覆盖。
-- `ignore`：目录名（在 `temp/` 下任意层级按名字匹配），整棵子树都不进入。`--ignore NAME` 在它之上追加。
+- `ignore`：名称或相对路径模式。不含 `/` 的名称在 `temp/` 下任意层级匹配（旧的目录名语义不变）；含 `/` 的按相对路径 glob 匹配。`--ignore NAME` 在它之上追加。
 - 默认忽略的是"删了要重新下载/重登"的目录：`flow`（流程图产物）、`M9A` / `MaaFramework`（参考仓库副本）、`telemetry`（遥测工件缓存）、`sentry-cfg`（Sentry 凭据副本）、`uvcache` / `uvtools`（`uvx` 包缓存）。
+
+### 忽略文件
+
+在被清理目录根部放 `.cleanupignore`（`temp` 默认是 `temp/.cleanupignore`），或给 `--ignore-file PATH`（可重复）：
+
+```text
+# 每行一个模式；空行与 # 开头的行忽略
+keep.json
+logs/
+*.log
+sub/secret.bin
+flow/**
+```
+
+- 不含 `/` 的模式按**名字**匹配任意层级（`keep.json` 会命中 `temp/a/keep.json`）。
+- 含 `/` 的模式按相对路径做 glob（`sub/secret.bin`、`**/keep.txt`、`flow/**`）。
+- 末尾 `/` 只匹配目录；`flow/**` 会连 `flow` 目录本身一起跳过。
+- `.cleanupignore` 文件本身不会被清理；显式 `--ignore-file` 路径不存在时按参数错误返回 2。
 
 ## 行为
 
