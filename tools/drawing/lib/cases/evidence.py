@@ -331,6 +331,11 @@ def _evidence_task_id(case: Case, card: Any) -> tuple[int | None, int]:
        而 `--task-id` 还能靠失败事件的活动区间定位（实测 PYTHON-2P 的包只剩 5 个 task、
        失败那个不在里面，按清单里的 200000058 仍画出 45 步 9 轮）。卡片的 id 不做这一步：
        它属于卡片最新那次事件，不是这个包里的运行。
+    5. `failure_task_id` 为 null 时，用清单 `events[].task_id`（只认 `event.id` 对应的那条）；
+       MaaFwApp 的证据包常这样（实测 PYTHON-6M：`event.failure_task_id=null`，
+       `events[0].task_id=200000072`）。
+    6. 日志没有 `task start` / `node done` 时，用 `task end` 的 `entry` 匹配卡片 JSON 的 `label`
+       （实测 PYTHON-6M 的 `task end` 是 `entry=TaskFactory, task_id=200000072`）。
 
     都定位不到返回 `(None, 任务数)`，调用方在多于一个 task 时据此退概览卡。**任务数取日志里
     出现过的全部 task id**（node done、`Node.NextList`、task end 三处的并集）：只看 node done
@@ -342,11 +347,31 @@ def _evidence_task_id(case: Case, card: Any) -> tuple[int | None, int]:
     except (OSError, TypeError):
         tasks = []
     ids = {t.task_id for t in tasks}
-    event = _evidence_manifest(case).get("event") or {}
+    manifest = _evidence_manifest(case)
+    event = manifest.get("event") or {}
     pack_task = event.get("failure_task_id")
     if not isinstance(pack_task, int):
         pack_task = None
-    for wanted in (card.failure_task_id, pack_task):
+    # `failure_task_id` 只在部分客户端 / 事件里存在；MaaFwApp 的证据包经常把它留成 null，
+    # 但同一事件的 `events[].task_id` 仍然是有的（PYTHON-6M：event=null，events[0]=200000072）。
+    # 只取与清单 `event.id` 对应的那条，避免拿历史事件的 task 号。
+    event_tasks: list[int] = []
+    manifest_events = [
+        item for item in (manifest.get("events") or []) if isinstance(item, dict)
+    ]
+    event_id = str(event.get("id") or "")
+    matched_events = [
+        item
+        for item in manifest_events
+        if event_id and str(item.get("event_id") or "") == event_id
+    ]
+    if not matched_events and len(manifest_events) == 1:
+        matched_events = manifest_events
+    for item in matched_events:
+        tid = item.get("task_id")
+        if isinstance(tid, int):
+            event_tasks.append(tid)
+    for wanted in (card.failure_task_id, pack_task, *event_tasks):
         # 快路径：node done 的任务列表里就有它，不用再解析整份日志
         if wanted is not None and wanted in ids:
             return wanted, len(ids)
@@ -366,6 +391,9 @@ def _evidence_task_id(case: Case, card: Any) -> tuple[int | None, int]:
     )
 
     if parsed is not None:
+        for wanted in (card.failure_task_id, pack_task, *event_tasks):
+            if wanted is not None and wanted in known:
+                return wanted, task_count
         if card.node_name:
             hits = [
                 s.task_id
@@ -403,6 +431,16 @@ def _evidence_task_id(case: Case, card: Any) -> tuple[int | None, int]:
                     or datetime.min,
                 )
                 return best, task_count
+        if card.label:
+            # 没有 `task start` / node done 的截断包：`task end` 仍带 `entry`，用它认任务。
+            # PYTHON-6M 就是 0 条 node done、failure_task_id=null，只有 task end 200000072。
+            terminal_hits = [
+                (ts, tid)
+                for ts, entry, tid, _ret in parsed.task_ends
+                if (entry[4:] if entry.startswith("Task") else entry) == card.label
+            ]
+            if terminal_hits:
+                return max(terminal_hits, key=lambda item: item[0])[1], task_count
     if card.label:
         want = card.label
         for task in tasks:

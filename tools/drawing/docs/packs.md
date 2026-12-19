@@ -120,11 +120,14 @@ flowchart LR
   目录优先于归档）。
 - **只画失败的那个 task**：证据包尾部常连着同一次运行的多个 task
   （Train → Escort → Battle → Training），整段画会把它们接成一条链。定位顺序是卡片或包清单里的
-  `failure_task_id`（在日志的任务列表里时）→ 失败节点所在的 task → 任务入口名 → **包清单里的
-  `failure_task_id` 即便不在任务列表里也用它**（Sentry 只留日志尾部，`node done` 被截掉的那个 task
-  仍能靠失败事件的活动区间夹住，实测 PYTHON-2P 按 200000058 画出 45 步）；都定位不到、
-  且日志里多于一个 task 时退概览卡，不混画。**包里的日志根本没有这个 task 的记录时也退概览卡**：
-  这时整段日志属于别的运行（实测 `PYTHON-33/35/36` 的包只有 MFA 面板行，三张图会画成一模一样的
+  `failure_task_id`（在日志的任务列表里时）→ **清单当前 `event.id` 对应的 `events[].task_id`**
+  （MaaFwApp 的 `failure_task_id` 常为 null，实测 PYTHON-6M：`events[0].task_id=200000072`）→
+  失败节点所在的 task → 任务入口名（步骤 / `Node.NextList`）→ **`task end` 的 `entry` 匹配 title 里的
+  `label`**（日志没有 task start / node done 时的兜底）→ **包清单里的 `failure_task_id` 即便不在任务
+  列表里也用它**（Sentry 只留日志尾部，`node done` 被截掉的那个 task 仍能靠失败事件的活动区间夹住，
+  实测 PYTHON-2P 按 200000058 画出 45 步）；都定位不到、且日志里多于一个 task 时退概览卡，不混画。
+  **包里的日志根本没有这个 task 的记录时也退概览卡**：
+ 这时整段日志属于别的运行（实测 `PYTHON-33/35/36` 的包只有 MFA 面板行，三张图会画成一模一样的
   混合日志），不再把整段识别记录当成它的步骤。
 - **任务级失败按入口名认 task**：标题没有 `(节点/阶段)` 时（`Maa task failed: Replays`），
   用 `Task<label>` 去匹配步骤或 `Node.NextList` 派发者（`TaskReplays`）。一条 trace 里常挂着

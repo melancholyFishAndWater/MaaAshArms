@@ -1364,6 +1364,61 @@ def check_evidence_pack_gate() -> list[str]:
             (200000099, 2),
             "清单的 failure_task_id 不在任务列表里也要用来定范围",
         )
+
+        # PYTHON-6M：MaaFwApp 事件把 failure_task_id 留成 null，但 events[].task_id 有；
+        # 日志没有 node done / task start，只有 task end 的 entry 能认任务。
+        zw = tmp / "PYTHON-ZW"
+        (zw / "debug").mkdir(parents=True)
+        (zw / "debug" / "maafw.log").write_text(
+            "\n".join(
+                [
+                    raw(
+                        "08:00:03.000",
+                        'task end: [cb_detail={"entry":"TaskFactory","hash":"h",'
+                        '"task_id":200000072,"uuid":"u"}] [ret=false]',
+                    ),
+                    raw(
+                        "08:00:03.004",
+                        'task start: [cb_detail={"entry":"TaskTrain","hash":"h",'
+                        '"task_id":200000302,"uuid":"u"}]',
+                    ),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        zw_manifest = {
+            "schema": 1,
+            "kind": "sentry-evidence",
+            "event": {"id": "evt-zw", "received": "2026-11-08T00:00:03Z"},
+            "events": [
+                {"event_id": "evt-zw", "task_id": 200000072},
+                {"event_id": "evt-older", "task_id": 200000001},
+            ],
+        }
+        (zw / "evidence.json").write_text(
+            _json.dumps(zw_manifest, ensure_ascii=False), encoding="utf-8"
+        )
+        zw_case = load_case([str(zw / "debug")])
+        zw_card = IssueCard(
+            "PYTHON-ZW",
+            "Maa task failed: Factory at FactoryChooseNumber (recognition)",
+        )
+        _eq(
+            _evidence_task_id(zw_case, zw_card),
+            (200000072, 2),
+            "failure_task_id=null 时按事件 task_id 认任务",
+        )
+        # 没有 events[].task_id 时仍能靠 task end 的 entry（同一条日志）。
+        zw_manifest["events"] = []
+        (zw / "evidence.json").write_text(
+            _json.dumps(zw_manifest, ensure_ascii=False), encoding="utf-8"
+        )
+        _eq(
+            _evidence_task_id(zw_case, zw_card),
+            (200000072, 2),
+            "仅有 task end 时按 entry 认任务",
+        )
         _eq(
             _usable_evidence_case(
                 card, case, VersionFilter.parse([">=v1.0.0-beta.68"]), allow_fetch=False
@@ -1446,6 +1501,7 @@ def check_evidence_pack_gate() -> list[str]:
 
     return [
         "老包版本取日志「资源版本」/ 清单 release 优先 / 版本不符退包 / 截断包的失败 task 靠清单定位 / "
+        "failure_task_id=null 时按 events[].task_id 与 task end entry 定位 / "
         "任务级失败按 Task<label> 与失败时刻认任务 各有断言"
     ]
 
