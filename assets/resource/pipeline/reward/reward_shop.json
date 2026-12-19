@@ -228,7 +228,8 @@
             "ShopClickTap",
             "[JumpBack]ShopClickBuyBotton",
             "[JumpBack]BaseBranchError",
-            "ShopProbeBought" // INFO 防止点太快 购买和免费按钮位置重叠
+            "ShopProbeBought", // INFO 防止点太快 购买和免费按钮位置重叠
+            "ShopEnterBattleFree" // INFO 防止点太快 点掉模态窗口
         ]
     },
     "ShopClickBuyBotton": {
