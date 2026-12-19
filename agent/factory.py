@@ -689,12 +689,12 @@ class FactoryClickRewardEndAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-
         for i in _global_build_items.copy():
             # 从全局对象列表删除
             if not i.will_be_rewarded:
                 continue
             _global_build_items.remove(i)
+            break
         else:
             log.debug(f"{argv.node_name} 未找到将要领取奖励的建造对象")
-            return True
+        return True
