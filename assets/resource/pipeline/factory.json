@@ -114,7 +114,8 @@
     },
     /* -------------------- 动作-跳过 -------------------- */
     "FactoryClickSkip": {
-        "desc": "跳过建造等待 默认关闭",
+        "desc": "[max] 跳过建造等待 默认关闭",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "加速建造",
         "enabled": false,
@@ -128,7 +129,8 @@
         "post_wait_freezes": 500,
         "next": [
             "BaseClickConfirm",
-            "[JumpBack]BaseBranchError"
+            "[JumpBack]BaseBranchError",
+            "FactoryClickSkip"
         ]
     },
     // TODO 验证是否有多余生产许可
