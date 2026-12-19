@@ -293,6 +293,14 @@ class __BuildItemNow(__BuildItem):
     def box(self):
         return self._box
 
+    @property
+    def will_be_rewarded(self):
+        """
+        Raises:
+            AttributeError: 不允许访问
+        """
+        raise AttributeError("不允许访问 will_be_rewarded 属性")
+
 
 def _get_build_items_now(context: Context, image: ndarray) -> list[__BuildItemNow]:
     """
@@ -387,8 +395,18 @@ class FactoryClickRewardReco(CustomRecognition):
             return None
         log.debug(f"{argv.node_name} 找到可领取的建造对象: {item}")
 
+        global_item = next(
+            (i for i in _global_build_items if i.is_same_to(context, item)), None
+        )
+        if global_item is None:
+            log.debug(
+                f"{argv.node_name} 未在全局建造对象列表中找到对应的建造对象: {item}"
+            )
+            return None
+        log.debug(f"{argv.node_name} 找到全局建造对象: {global_item}")
+
         # 给 FactoryGetRewardNextAct 用
-        item.will_be_rewarded = True
+        global_item.will_be_rewarded = True
 
         return item.box
 
