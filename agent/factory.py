@@ -540,6 +540,9 @@ class FactoryClickCancelChooseReco(CustomRecognition):
         return item.box
 
 
+_choose_number_hit_box: Optional[tuple[int, int, int, int]] = None
+
+
 # 返回选择建造数 应该点击的位置
 @AgentServer.custom_recognition("FactoryChooseNumberReco")
 class FactoryChooseNumberReco(CustomRecognition):
@@ -557,8 +560,9 @@ class FactoryChooseNumberReco(CustomRecognition):
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> tuple[int, int, int, int] | None:
         # 获取变量
-        global _build_number
+        global _build_number, _choose_number_hit_box
         _build_number = self.get_build_number(argv)
+        _choose_number_hit_box = None
 
         # 2) 建造列表
         build_items = _get_build_items_now(context, argv.image)
@@ -580,40 +584,13 @@ class FactoryChooseNumberReco(CustomRecognition):
         # 4) 计算点击位置并返回
         OFFSET = ((_build_number - 1) * BUILD_NUMBER_INTERVAL + -900, 150, -13, -15)
         BOX = choose_build.box
-        return offset(BOX, OFFSET)
+        _choose_number_hit_box = offset(BOX, OFFSET)
+        return _choose_number_hit_box
 
 
 # 若满足条件 返回建造按钮区域
 @AgentServer.custom_recognition("FactoryClickStartReco")
 class FactoryClickStartReco(CustomRecognition):
-    def get_number_box(
-        self,
-        context: Context,
-        argv: CustomRecognition.AnalyzeArg,
-    ) -> Optional[Rect]:
-        """
-        获取建造数的 box
-
-        Args:
-            context (Context): 上下文
-            argv (CustomRecognition.AnalyzeArg): 分析参数
-
-        Returns:
-            Optional[Rect]: 建造数的 box, 若未找到则返回 None
-        """
-
-        number_detail = context.tasker.get_latest_node("FactoryChooseNumber")
-        if number_detail is None:
-            log.debug(f"{argv.node_name} 未点击建造数，无法点击建造按钮")
-            return None
-        elif number_detail.recognition is None:
-            log.debug(f"{argv.node_name} reco 结果为 None, 无法点击建造按钮")
-            return None
-        elif number_detail.recognition.box is None:
-            log.debug(f"{argv.node_name} 点击区域为 None, 无法点击建造按钮")
-            return None
-        return number_detail.recognition.box
-
     def build_template(
         self,
         context: Context,
@@ -648,7 +625,7 @@ class FactoryClickStartReco(CustomRecognition):
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> tuple[int, int, int, int] | None:
         # 1) 获取建造数
-        number_box = self.get_number_box(context, argv)
+        number_box = _choose_number_hit_box
         if number_box is None:
             return None
 
