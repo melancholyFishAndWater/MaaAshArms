@@ -6,7 +6,7 @@ from maa.context import Context, OCRResult
 from maa.pipeline import JOCR
 
 from agentlog import log
-from rect import DEFAULT_HIT_BOX, toTuple
+from rect import DEFAULT_HIT_BOX, to_tuple
 from direct import ocr
 
 # ---------- reco ----------
@@ -40,7 +40,7 @@ class GiftBranchFinishReco(CustomRecognition):
             context,
             jocr=JOCR(
                 [r"[xX]?\d+"],
-                roi=toTuple(d.recognition.box),
+                roi=to_tuple(d.recognition.box),
                 roi_offset=(-40, -40, 80, 80),
             ),
             image=argv.image,

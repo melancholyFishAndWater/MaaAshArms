@@ -15,7 +15,7 @@ from maa.pipeline import JActionType, JStopTask, JTemplateMatch, JOCR
 
 from agentlog import log
 from params import parse_attach, parse_params
-from rect import DEFAULT_HIT_BOX, toTuple
+from rect import DEFAULT_HIT_BOX, to_tuple
 
 # 总关卡名
 _all = ["战斗演习", "狩猎行动", "拓展训练", "资源筹备"]
@@ -77,7 +77,7 @@ class TrainingGetStatusReco(CustomRecognition):
                 JRecognitionType.OCR,
                 JOCR(
                     _all,
-                    roi=toTuple(i.box),
+                    roi=to_tuple(i.box),
                     roi_offset=(-63, -243, 172, 42),
                 ),
                 argv.image,
@@ -185,7 +185,7 @@ class TrainingEnterOneReco(CustomRecognition):
                     JRecognitionType.OCR,
                     JOCR(
                         expected,
-                        roi=toTuple(i.box),
+                        roi=to_tuple(i.box),
                         roi_offset=(-63, -243, 126, 42),
                     ),
                     argv.image,

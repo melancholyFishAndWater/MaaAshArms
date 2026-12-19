@@ -18,7 +18,7 @@ from maa.context import (
 from maa.pipeline import JStopTask, JTarget, JTemplateMatch, JOCR, JSwipe
 
 from agentlog import log
-from rect import DEFAULT_HIT_BOX, toTuple
+from rect import DEFAULT_HIT_BOX, to_tuple
 from params import parse_attach
 
 _TrainStatus = Literal["acceptable", "rewardable", "busy"]
@@ -347,7 +347,7 @@ class TrainProbeStatusReco(CustomRecognition):
             # 遍历添加列车
             for i in busy_result.filtered_results:
                 assert type(i) == TemplateMatchResult
-                self.append_train(context, argv.image, toTuple(i.box), "busy")
+                self.append_train(context, argv.image, to_tuple(i.box), "busy")
         else:
             log.debug(f"{node_name} 识别未抵达列车失败")
 
@@ -364,7 +364,7 @@ class TrainProbeStatusReco(CustomRecognition):
             # 遍历添加可领取列车
             for i in rewardable_result.filtered_results:
                 assert type(i) == TemplateMatchResult
-                self.append_train(context, argv.image, toTuple(i.box), "rewardable")
+                self.append_train(context, argv.image, to_tuple(i.box), "rewardable")
 
         else:
             log.debug(f"{node_name} 识别已抵达列车失败")
@@ -622,7 +622,7 @@ class TrainProbeAcceptInfoButtonReco(CustomRecognition):
                     JRecognitionType.TemplateMatch,
                     JTemplateMatch(
                         ["Train/ArrowDart.png", "Train/ArrowLight.png"],
-                        roi=toTuple(i.box),
+                        roi=to_tuple(i.box),
                         roi_offset=(127, -16, -40, 69),
                         method=10001,
                     ),
@@ -637,7 +637,7 @@ class TrainProbeAcceptInfoButtonReco(CustomRecognition):
                         JRecognitionType.TemplateMatch,
                         JTemplateMatch(
                             ["Train/ArrowLocked.png"],
-                            roi=toTuple(i.box),
+                            roi=to_tuple(i.box),
                             roi_offset=(127, -16, -40, 69),
                             method=10001,
                         ),

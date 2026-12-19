@@ -17,7 +17,7 @@ from maa.pipeline import JTemplateMatch, JOCR, JColorMatch
 from agentlog import log
 from direct import ocr, template
 from params import parse_params
-from rect import DEFAULT_HIT_BOX, offset, toTuple
+from rect import DEFAULT_HIT_BOX, offset, to_tuple
 
 # 建造数量间隔
 BUILD_NUMBER_INTERVAL = 75
@@ -84,7 +84,7 @@ class __BuildItem:
             context,
             JOCR(
                 [r"\d\d:\d\d"],
-                roi=toTuple(self._box),
+                roi=to_tuple(self._box),
                 roi_offset=(-628, 210, 60, 0),
                 only_rec=True,
             ),
@@ -121,7 +121,7 @@ class __BuildItem:
             JRecognitionType.TemplateMatch,
             JTemplateMatch(
                 [f"Factory/ChooseBuild/{template}.png"],
-                roi=toTuple(self._box),
+                roi=to_tuple(self._box),
                 roi_offset=(-129, 170, 85, -15),
             ),
             self._image,
@@ -173,7 +173,7 @@ class __BuildItem:
             JColorMatch(
                 lower=[[177, 93, 0]],
                 upper=[[237, 155, 43]],
-                roi=toTuple(self._box),
+                roi=to_tuple(self._box),
                 roi_offset=(-105, 178, 42, -26),
             ),
             self._image,

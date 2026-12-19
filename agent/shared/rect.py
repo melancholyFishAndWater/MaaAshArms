@@ -37,7 +37,7 @@ def offset(
     )
 
 
-def toTuple(arr: Rect | list[int]) -> tuple[int, int, int, int]:
+def to_tuple(arr: Rect | list[int]) -> tuple[int, int, int, int]:
     """
     将 Rect 或一段长度至少为 4 的列表转换为长度为 4 的元组。
 
