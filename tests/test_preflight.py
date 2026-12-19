@@ -8,8 +8,9 @@ def test_plan_contains_ci_and_extra_gates():
     steps = preflight.build_steps()
     assert len({step.name for step in steps}) == len(steps)
     commands = [" ".join(step.command) for step in steps]
-    for token in ("sync --locked", "npm", "export --locked", "check-python", "validate-schema", "validate-refs", "pytest -q tests", "ruff check tools", "check_pyright.mjs", "selftest", "check-sentry-offline", "diff --check"):
-        assert any(token in command for command in commands), token
+    names = {step.name for step in steps}
+    for token in ("sync --locked", "npm", "export --locked", "check-python", "validate-schema", "validate-refs", "pytest -q tests", "ruff check tools", "check_pyright.mjs", "perf-waits-selftest", "logs-selftest", "recognition-cost-selftest", "check-sentry-offline", "diff --check"):
+        assert token in names or any(token in command for command in commands), token
     assert sum(step.compare_requirements for step in steps) == 1
     for step in steps:
         assert all(any(prior.name == name for prior in steps[:steps.index(step)]) for name in step.requires)

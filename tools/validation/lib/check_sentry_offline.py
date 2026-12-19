@@ -11,8 +11,10 @@ release 双 @ 拼接解析、任务表与失败标记分流、Δpp 方向这些�
 
 from __future__ import annotations
 
+import argparse
 import io
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]   # tools/validation/ 上溯两级
@@ -52,8 +54,12 @@ def render_sample_reports() -> str:
     return buffer.getvalue()
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     _reconfigure_streams()
+    parser = argparse.ArgumentParser(
+        description="校验 tools/sentry 的纯逻辑部分：零网络、零凭证。"
+    )
+    parser.parse_args(argv)
     print("== tools/sentry 离线自检（不需要 Sentry 登录）==\n")
     code = selftest.run_selftest(print)
     if code != 0:

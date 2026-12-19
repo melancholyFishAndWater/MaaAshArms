@@ -94,7 +94,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     if entry is None:
         parser.error(f"未知子命令：{command}")
     _description, target = entry
-    return _dispatch(target, rest, f"{parser.prog} {command}")
+    try:
+        return _dispatch(target, rest, f"{parser.prog} {command}")
+    except ModuleNotFoundError as error:
+        # validate-schema 的 jsonschema 是可选安装组；直接用系统 Python 跑时
+        # 给出可执行的修法，而不是让调用者看一屏 import traceback。
+        print(
+            f"错误：缺少依赖模块 {error.name}。请从仓库根用 "
+            f"`uv run --locked python tools/validation/cli.py {command} ...` 重试。",
+            file=sys.stderr,
+        )
+        return 2
 
 
 if __name__ == "__main__":

@@ -147,6 +147,17 @@ def build_ctx(args) -> Ctx:
         "agent": [Path(p).resolve() for p in to_list(args.agent)],
         "image": [Path(p).resolve() for p in to_list(args.image)],
     }
+    # 显式路径是“只校验这些路径”的入口；路径拼错时不能静默返回 0。
+    for domain, prefix in (("pipeline", "A"), ("tasks", "B"), ("agent", "D"), ("image", "C")):
+        for path in ctx.explicit[domain]:
+            if not path.exists():
+                ctx.add(
+                    f"{prefix}0-path-missing",
+                    "error",
+                    path,
+                    None,
+                    f"--{domain} 指定的路径不存在：{path}",
+                )
     for extra in ctx.explicit["pipeline"]:
         pipeline_dirs.append(extra)
     for extra in ctx.explicit["tasks"]:

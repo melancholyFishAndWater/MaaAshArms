@@ -275,8 +275,8 @@ def main():
     parser.add_argument(
         "--schema-dir",
         type=str,
-        default="tools/schema",
-        help="Directory containing schema files (default: tools/schema)",
+        default="deps/tools",
+        help="Directory containing schema files (default: deps/tools)",
     )
     parser.add_argument(
         "--resource-dirs",
@@ -289,8 +289,8 @@ def main():
         "--exclude-dirs",
         type=str,
         nargs="*",
-        default=[],
-        help="Directories to exclude from pipeline validation (default: none)",
+        default=["assets/resource/announcement", "assets/resource/tasks"],
+        help="Directories to exclude from pipeline validation (default: announcement/tasks)",
     )
     parser.add_argument(
         "--interface-files",
@@ -303,8 +303,8 @@ def main():
         "--task-dirs",
         type=str,
         nargs="*",
-        default=[],
-        help="Directories containing task files to validate against interface_import.schema.json (default: none)",
+        default=["assets/resource/tasks"],
+        help="Directories containing task files to validate against interface_import.schema.json (default: assets/resource/tasks)",
     )
     parser.add_argument(
         "--default-pipeline-schema",
@@ -317,8 +317,22 @@ def main():
 
     all_valid = True
 
-    # 加载所有 schema 文件
     schema_dir = Path(args.schema_dir).resolve()
+    if not schema_dir.is_dir():
+        print(
+            f"ERROR: schema directory does not exist or is not a directory: {schema_dir}",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    pipeline_schema_path = schema_dir / "pipeline.schema.json"
+    if not pipeline_schema_path.is_file():
+        print(
+            f"ERROR: pipeline schema not found: {pipeline_schema_path}",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
+    # 加载所有 schema 文件
     schema_store = {}
 
     print("Loading schemas...")
@@ -337,7 +351,6 @@ def main():
             print(f"Warning: Failed to load schema {schema_file}: {e}")
 
     # 加载并创建 pipeline validator
-    pipeline_schema_path = schema_dir / "pipeline.schema.json"
     pipeline_schema = load_jsonc(pipeline_schema_path)
     pipeline_schema_uri = pipeline_schema_path.as_uri()
     schema_store[pipeline_schema_uri] = pipeline_schema
@@ -371,10 +384,12 @@ def main():
     # 验证 pipeline 资源文件
     for resource_dir in args.resource_dirs:
         resource_path = Path(resource_dir)
-        if not resource_path.exists():
+        if not resource_path.is_dir():
             print(
-                f"Warning: Resource directory {resource_dir} does not exist, skipping..."
+                f"ERROR: Resource directory {resource_dir} does not exist or is not a directory",
+                file=sys.stderr,
             )
+            all_valid = False
             continue
 
         for file_path in resource_path.rglob("*.json"):
@@ -430,13 +445,21 @@ def main():
 
         for interface_file in args.interface_files:
             interface_path = Path(interface_file)
-            if interface_path.exists():
+            if interface_path.is_file():
                 if not validate_file(interface_path, interface_validator):
                     all_valid = False
             else:
                 print(
-                    f"Warning: Interface file {interface_file} does not exist, skipping..."
+                    f"ERROR: Interface file {interface_file} does not exist or is not a file",
+                    file=sys.stderr,
                 )
+                all_valid = False
+    else:
+        print(
+            f"ERROR: Interface schema {interface_schema_path} does not exist",
+            file=sys.stderr,
+        )
+        all_valid = False
 
     # 验证 task 文件
     if args.task_dirs:
@@ -451,10 +474,12 @@ def main():
 
             for task_dir in args.task_dirs:
                 task_path = Path(task_dir)
-                if not task_path.exists():
+                if not task_path.is_dir():
                     print(
-                        f"Warning: Task directory {task_dir} does not exist, skipping..."
+                        f"ERROR: Task directory {task_dir} does not exist or is not a directory",
+                        file=sys.stderr,
                     )
+                    all_valid = False
                     continue
 
                 for file_path in task_path.rglob("*.json"):
@@ -466,8 +491,10 @@ def main():
                         all_valid = False
         else:
             print(
-                f"Warning: Task schema {task_schema_path} does not exist, skipping task validation..."
+                f"ERROR: Task schema {task_schema_path} does not exist",
+                file=sys.stderr,
             )
+            all_valid = False
 
     if all_valid:
         print("\n✅ All validations passed!")

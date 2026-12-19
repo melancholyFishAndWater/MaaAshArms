@@ -26,7 +26,7 @@ python tools/validation/cli.py preflight --list
 覆盖范围：
 
 - CI 的 requirements 导出一致性、全目录 Python 静态检查、maa-tools、JSON Schema、全量引用检查、**全部 pytest**。
-- 工具门禁：引用自检、锁定版本 ruff、pyright、Sentry 自检与离线检查、性能工具两套自检、绘图/日志入口帮助、Markdown 校验、`git diff --check`。
+- 工具门禁：引用自检、锁定版本 ruff、pyright、Sentry 自检与离线检查、性能工具三套自检、日志/识别成本自检、绘图/日志入口帮助、Markdown 校验、`git diff --check`。
 - requirements 导出到临时目录后比较，不覆盖仓库的依赖清单；没有过滤失败测试或仅检查修改文件的捷径。
 
 步骤顺序执行，失败后继续执行能够独立运行的检查，末尾汇总 PASS / FAIL / SKIP 与耗时。Python 静态检查和引用检查仅依赖标准库，使用启动工作流的解释器；pytest、Schema、ruff 与工具自检使用 `uv run --locked`。若希望所有 Python 检查都使用项目解释器，可用 `uv run --locked python tools/validation/cli.py preflight` 启动。依赖准备失败时，依赖它的步骤标 SKIP，**整体仍失败**；只有所有步骤通过才返回 0。不会执行 commit、push、Sentry 远端操作或设备任务。Markdown 检查仍按现有命令只覆盖根 `docs/**/*.md`。
@@ -60,6 +60,7 @@ python tools/validation/cli.py validate-schema \
     --schema-dir deps/tools --resource-dirs assets/resource \
     --exclude-dirs assets/resource/announcement assets/resource/tasks \
     --interface-files assets/interface.json --task-dirs assets/resource/tasks
+# 默认值已与上面一致，从仓库根直接跑 `validate-schema` 也会校验这些路径
 
 # 4. Sentry 遥测工具的离线自检（零网络、零凭证；没有参数，跑起来就是自检）
 python tools/validation/cli.py check-sentry-offline

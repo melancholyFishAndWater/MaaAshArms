@@ -27,6 +27,7 @@ import argparse
 import ast
 import re
 import sys
+import tokenize
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -45,13 +46,18 @@ SKIP_PREFIXES = (".python-runtime",)
 TEMP_SUFFIXES = (".new.py",)
 
 # 路径引用检查认这些扩展名（内联在下面的正则里），避免把 `python -m tools.sentry.cli`
-# 之类模块路径当文件。前面的 `(?<![\w/.])` 很关键：schema 快照放在 `deps/` 下的同名
+# 之类模块路径当文件。前面的 `(?<![\w/.-])` 很关键：schema 快照放在 `deps/` 下的同名
 # `tools/...` 子目录里，不排除会把那些引用误报成仓库自己的 tools/ 路径。
-PATH_REF_RE = re.compile(r"(?<![\w/.])tools/[A-Za-z0-9_./-]+\.(?:py|mjs|json|md|txt)")
+PATH_REF_RE = re.compile(
+    r"(?<![\w/.-])tools[/\\][A-Za-z0-9_./\\-]+\.(?:py|mjs|json|md|txt)"
+)
 # 说明性文字里的占位路径（例如本文件解释检查项时给的示例），不当引用检查
-PATH_REF_SKIP_RE = re.compile(r"tools/(?:<[^>]*>|\*)/")
+PATH_REF_SKIP_RE = re.compile(r"tools[/\\](?:<[^>]*>|\*)[/\\]")
 # 文本类文件才扫（二进制/大 JSON 不必）
 TEXT_EXT = (".py", ".md", ".yml", ".yaml", ".json", ".mjs", ".mts", ".txt")
+# 文本引用检查要覆盖仓库自己的文档与脚本；`docs` 不跳过（代码扫描仍跳过它）。
+TEXT_FOLDERS = ("tools", ".agents", ".github", "docs", "agent", "scripts", "tests")
+TEXT_SKIP_PARTS = tuple(part for part in SKIP_PARTS if part != "docs")
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -104,7 +110,7 @@ def iter_text_files() -> list[Path]:
     out: list[Path] = []
     for pattern in ("*.md", "*.json", "*.yml", "*.yaml"):
         out.extend(sorted(REPO_ROOT.glob(pattern)))
-    for folder in ("tools", ".agents", ".github", "docs/zh_cn/develop", "agent"):
+    for folder in TEXT_FOLDERS:
         base = REPO_ROOT / folder
         if not base.exists():
             continue
@@ -114,7 +120,9 @@ def iter_text_files() -> list[Path]:
             if path.name.endswith(TEMP_SUFFIXES):
                 continue
             rel_parts = path.relative_to(REPO_ROOT).parts
-            if any(part in SKIP_PARTS for part in rel_parts):
+            if rel_parts[:2] == (".agents", "skills"):
+                continue  # 外部技能的 vendored 文档，不是本仓库的路径引用
+            if any(part in TEXT_SKIP_PARTS for part in rel_parts):
                 continue
             out.append(path)
     return sorted(set(out))
@@ -123,11 +131,17 @@ def iter_text_files() -> list[Path]:
 # ---------------------------------------------------------------- 检查 1：语法
 
 
+def _read_python_source(path: Path) -> str:
+    """按 Python 自己的编码规则读源码：UTF-8 BOM 与 `# coding:` 声明都认。"""
+    with tokenize.open(path) as handle:
+        return handle.read()
+
+
 def check_syntax(files: list[Path], report: Report) -> None:
     for path in files:
         try:
-            source = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
+            source = _read_python_source(path)
+        except (OSError, UnicodeDecodeError, SyntaxError) as exc:
             report.add("error", "syntax", f"读不了：{exc}", path.relative_to(REPO_ROOT))
             continue
         try:
@@ -144,14 +158,14 @@ def check_path_refs(report: Report) -> None:
         rel = path.relative_to(REPO_ROOT).as_posix()
         try:
             text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+        except (OSError, UnicodeDecodeError, SyntaxError):
             continue
         for lineno, line in enumerate(text.splitlines(), 1):
             for match in PATH_REF_RE.finditer(line):
                 ref = match.group(0)
                 if PATH_REF_SKIP_RE.search(ref):
                     continue
-                if (REPO_ROOT / ref).exists():
+                if (REPO_ROOT / ref.replace("\\", "/")).exists():
                     continue
                 report.add(
                     "error", "tool-path",
@@ -166,7 +180,7 @@ def check_path_refs(report: Report) -> None:
 def check_doc_access(files: list[Path], report: Report) -> None:
     for path in files:
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            tree = ast.parse(_read_python_source(path), filename=str(path))
         except (SyntaxError, OSError, UnicodeDecodeError):
             continue   # 语法错已由检查 1 报过
         for node in ast.walk(tree):
@@ -214,8 +228,8 @@ def check_repo_root_depth(files: list[Path], report: Report) -> None:
     """
     for path in files:
         try:
-            source = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+            source = _read_python_source(path)
+        except (OSError, UnicodeDecodeError, SyntaxError):
             continue
         want = _depth_of(path)
         for lineno, line in enumerate(source.splitlines(), 1):
@@ -276,7 +290,23 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 stream.reconfigure(errors="replace")
 
     args = create_argument_parser(prog).parse_args(argv)
-    report = run(args.root or list(DEFAULT_ROOTS))
+    roots: list[str] = list(args.root) if args.root else list(DEFAULT_ROOTS)
+    invalid_roots: list[str] = []
+    for root in roots:
+        base = (REPO_ROOT / root).resolve()
+        try:
+            base.relative_to(REPO_ROOT.resolve())
+        except ValueError:
+            invalid_roots.append(f"{root}（不在仓库内）")
+            continue
+        if not base.is_dir():
+            invalid_roots.append(f"{root}（不存在或不是目录）")
+    if invalid_roots:
+        for root in invalid_roots:
+            print(f"[ERROR] --root 无效：{root}", file=sys.stderr)
+        return 2
+
+    report = run(roots)
 
     if args.format == "github":
         for finding in report.findings:
