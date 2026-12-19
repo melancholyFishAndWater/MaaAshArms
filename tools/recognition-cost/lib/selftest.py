@@ -1,28 +1,39 @@
-"""纯逻辑自检：不写文件、不连设备。"""
+"""纯逻辑自检：不写文件、不连设备、不 import matplotlib。"""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-from . import cost, plot_lines
+from . import chart_args, cost, roi_metrics
+
+
+def _assert_value_error(call, needle: str) -> None:
+    """调用必须抛 ValueError，且错误消息包含 needle。"""
+    try:
+        call()
+    except ValueError as exc:
+        assert needle in str(exc), f"错误消息缺少 {needle!r}：{exc}"
+    else:
+        raise AssertionError(f"应抛 ValueError：{call}")
 
 
 def run() -> int:
     checks = 0
 
-    assert plot_lines.wh("feature-default-128x720") == (128, 720)
+    assert roi_metrics.wh("feature-default-128x720") == (128, 720)
     checks += 1
 
-    assert plot_lines.det_input(1280, 720) == 960 * 544
-    assert plot_lines.det_input(960, 540) == 960 * 544
-    assert plot_lines.det_input(172, 59) == 192 * 64
+    assert roi_metrics.det_input(1280, 720) == 960 * 544
+    assert roi_metrics.det_input(960, 540) == 960 * 544
+    assert roi_metrics.det_input(172, 59) == 192 * 64
     checks += 3
 
-    merged = plot_lines.median_by_x([(1.0, 2.0), (1.0, 4.0), (2.0, 5.0)])
+    merged = roi_metrics.median_by_x([(1.0, 2.0), (1.0, 4.0), (2.0, 5.0)])
     assert merged == [(1.0, 3.0), (2.0, 5.0)]
     checks += 1
 
-    assert abs(plot_lines.MAX_ROI_AREA - 92.16) < 1e-9
+    assert abs(roi_metrics.MAX_ROI_AREA - 92.16) < 1e-9
     checks += 1
 
     assert cost.parse_roi("1280x720") == (1280, 720)
@@ -33,9 +44,10 @@ def run() -> int:
     assert cost.resolve_roi("1280x720") == [cost.RoiInput(1280, 720)]
     checks += 1
 
-    assert cost._path_candidates("foo") == [
-        Path("foo"), cost.REPO_ROOT / "foo", cost.IMAGE_ROOT / "foo"
-    ]
+    candidates = cost._path_candidates("foo")
+    assert candidates[0] == Path("foo")
+    assert candidates[-1] == cost.IMAGE_ROOT / "foo"
+    assert len(candidates) == len({p.resolve() for p in candidates})
     checks += 1
 
     assert cost._path_candidates("Base/HelpButton.png")[-1] == cost.IMAGE_ROOT / "Base/HelpButton.png"
@@ -48,8 +60,8 @@ def run() -> int:
     assert cost.resolve_type("FM") == "feature"
     checks += 4
 
-    assert cost.det_input(1280, 720) == plot_lines.det_input(1280, 720)
-    assert cost.det_input(172, 59) == plot_lines.det_input(172, 59)
+    assert cost.det_input(1280, 720) == roi_metrics.det_input(1280, 720)
+    assert cost.det_input(172, 59) == roi_metrics.det_input(172, 59)
     checks += 2
 
     tm = cost.estimate("tm", 1280, 720)[0]
@@ -87,6 +99,45 @@ def run() -> int:
     nn = cost.estimate("nn", 64, 64)
     assert len(nn) == 2
     checks += 1
+
+    # 错误分支：非法 ROI / 未知类型 / 选项只对特定识别类型有效
+    _assert_value_error(lambda: cost.parse_roi("not-a-size"), "宽x高")
+    _assert_value_error(lambda: cost.parse_roi("1280x0"), "正整数")
+    _assert_value_error(lambda: cost.resolve_type("bogus"), "未知识别类型")
+    _assert_value_error(lambda: cost.resolve_roi(""), "ROI 不能为空")
+    _assert_value_error(lambda: cost.resolve_roi("   "), "ROI 不能为空")
+    checks += 5
+
+    _assert_value_error(lambda: cost.validate_options("tm", 2, None), "--lines")
+    _assert_value_error(lambda: cost.validate_options("ocr", None, 2), "--templates")
+    cost.validate_options("ocr", 2, None)
+    cost.validate_options("tm", None, 2)
+    checks += 2
+
+    # charts 参数校验：空 --only / 未知组 / 重复组 / 数据目录与快照完整性
+    groups = {"lines": "lib.plot_lines", "counts": "lib.plot_counts"}
+    assert chart_args.parse_only("lines, counts", groups) == ["lines", "counts"]
+    assert chart_args.parse_only("lines,lines,counts", groups) == ["lines", "counts"]
+    _assert_value_error(lambda: chart_args.parse_only("", groups), "--only")
+    _assert_value_error(lambda: chart_args.parse_only("lines,bogus", groups), "未知图表组")
+    checks += 4
+
+    assert set(chart_args.DATA_FILES) == {"lines", "compare", "counts", "color", "feature", "nn"}
+    chart_args.check_data_dir(cost.DATA, list(chart_args.DATA_FILES))
+    _assert_value_error(
+        lambda: chart_args.check_data_dir(Path("no-such-dir-xyz"), ["lines"]), "不存在")
+    _assert_value_error(
+        lambda: chart_args.check_data_dir(Path(__file__).resolve().parent, ["lines"]), "缺少")
+    checks += 4
+
+    # --json 输出对象：字段齐全、ROI 面积正确、可序列化
+    payload = cost.estimate_to_dict(tm, source="1280x720")
+    assert payload["kind"] == "tm"
+    assert payload["roi"] == {"width": 1280, "height": 720, "area_px": 921600,
+                              "source": "1280x720"}
+    assert isinstance(payload["ms"], float)
+    assert json.loads(json.dumps(payload, ensure_ascii=False))["label"] == "TemplateMatch"
+    checks += 4
 
     print(f"selftest ok: {checks} checks")
     return 0

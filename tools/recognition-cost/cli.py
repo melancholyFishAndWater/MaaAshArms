@@ -21,6 +21,7 @@ ROI 宽×高估算单次识别成本（识别类型支持简写，ROI 支持 `12
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from collections.abc import Sequence
@@ -40,6 +41,8 @@ MODULES = {
     "feature": "lib.plot_feature",
     "nn": "lib.plot_nn",
 }
+
+from lib.chart_args import check_data_dir, parse_only
 
 
 def _load(name: str):
@@ -68,18 +71,27 @@ def render(data_dir: Path, out_dir: Path, only: Sequence[str]) -> int:
 
 
 def estimate_cost(recognition: str, roi: str, lines: int | None, templates: int | None,
-                  data_dir: Path) -> int:
-    os.environ["RECOGNITION_COST_DATA"] = str(data_dir.resolve())
-    from lib.cost import estimate, format_estimate, resolve_roi, resolve_type
+                  data_dir: Path, as_json: bool = False) -> int:
+    data_dir = data_dir.resolve()
+    if not data_dir.is_dir():
+        raise ValueError(f"数据目录不存在或不是目录：{data_dir}")
+    os.environ["RECOGNITION_COST_DATA"] = str(data_dir)
+    from lib.cost import (estimate, estimate_to_dict, format_estimate, resolve_roi,
+                          resolve_type, validate_options)
 
-    if not data_dir.exists():
-        raise ValueError(f"数据目录不存在：{data_dir}")
     kind = resolve_type(recognition)
-    if lines is not None and kind != "ocr":
-        raise ValueError("--lines / --words / --texts 只用于 OCR det+rec（ocr）")
-    if templates is not None and kind not in {"tm", "tm-green"}:
-        raise ValueError("--templates 只用于 TemplateMatch（tm / tm-green）")
+    validate_options(kind, lines, templates)
     roi_inputs = resolve_roi(roi)
+    if as_json:
+        results = []
+        for roi_input in roi_inputs:
+            for result in estimate(kind, roi_input.width, roi_input.height,
+                                   lines or 1, templates or 1):
+                results.append(estimate_to_dict(result, source=roi_input.label))
+        # 用 ASCII 转义：Windows 下重定向时控制台编码可能是 GBK，非 ASCII 字符会被替换。
+        print(json.dumps({"command": "cost", "recognition": kind, "results": results},
+                         ensure_ascii=True, indent=2))
+        return 0
     for roi_index, roi_input in enumerate(roi_inputs):
         if roi_index:
             print()
@@ -128,6 +140,8 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
                       help="TemplateMatch 的模板图片数（默认 1；多模板按 512×512 实测约 38 ms/张、按面积同比例）")
     cost.add_argument("--data-dir", type=Path, default=TOOL_DIR / "data",
                       help="JSON 快照目录（默认 tools/recognition-cost/data）")
+    cost.add_argument("--json", action="store_true",
+                      help="输出机器可读 JSON（results 数组；不打印文本说明）")
 
     sub.add_parser("selftest", help="纯逻辑自检", description="纯逻辑自检")
     return parser
@@ -137,15 +151,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = create_argument_parser()
     args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
     if args.command == "charts":
-        names = [name.strip() for name in args.only.split(",") if name.strip()]
-        unknown = [name for name in names if name not in MODULES]
-        if unknown:
-            parser.error(f"未知图表组：{','.join(unknown)}")
-        return render(args.data_dir.resolve(), args.out_dir.resolve(), names)
+        try:
+            names = parse_only(args.only, MODULES)
+            data_dir = args.data_dir.resolve()
+            check_data_dir(data_dir, names)
+        except ValueError as exc:
+            parser.error(str(exc))
+        return render(data_dir, args.out_dir.resolve(), names)
     if args.command in {"cost", "estimate"}:
         try:
             return estimate_cost(args.recognition, args.roi, args.lines, args.templates,
-                                 args.data_dir)
+                                 args.data_dir, args.json)
         except ValueError as exc:
             parser.error(str(exc))
     if args.command == "selftest":

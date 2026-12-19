@@ -16,12 +16,13 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 import re
 import statistics
 from dataclasses import dataclass
 from pathlib import Path
+
+from .roi_metrics import det_input, det_size
 
 HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("RECOGNITION_COST_DATA", str(HERE.parent / "data")))
@@ -81,6 +82,14 @@ def resolve_type(text: str) -> str:
         raise ValueError(f"未知识别类型：{text}（可用：{known}；支持常见简写）") from None
 
 
+def validate_options(kind: str, lines: int | None, templates: int | None) -> None:
+    """校验只对特定识别类型有效的选项；CLI 与 selftest 共用同一份判据。"""
+    if lines is not None and kind != "ocr":
+        raise ValueError("--lines / --words / --texts 只用于 OCR det+rec（ocr）")
+    if templates is not None and kind not in {"tm", "tm-green"}:
+        raise ValueError("--templates 只用于 TemplateMatch（tm / tm-green）")
+
+
 def parse_roi(text: str) -> tuple[int, int]:
     """解析 ROI 宽×高：支持 `1280x720` / `1280*720` / `1280×720`。"""
     match = ROI_PATTERN.match(text)
@@ -122,8 +131,13 @@ def _path_candidates(text: str) -> list[Path]:
     if parts and parts[0].lower() in {"image", "images"}:
         candidates.append(IMAGE_ROOT.joinpath(*parts[1:]))
     unique: list[Path] = []
+    seen: set[Path] = set()
     for candidate in candidates:
-        if candidate not in unique:
+        # 当前工作目录就是仓库根时，`Path(text)` 与 `REPO_ROOT / text` 指向同一处；
+        # 按解析后的路径去重，避免同一候选被查找/报错两次。
+        identity = candidate.resolve()
+        if identity not in seen:
+            seen.add(identity)
             unique.append(candidate)
     return unique
 
@@ -134,6 +148,8 @@ def resolve_roi(text: str) -> list[RoiInput]:
     相对路径先按当前工作目录、仓库根目录、`assets/resource/image` 依次找；
     `images/` / `image/` 前缀会去掉后按图片根目录找；绝对路径直接使用。
     """
+    if not text.strip():
+        raise ValueError("ROI 不能为空：请传 宽x高（例如 1280x720）或图片/图片文件夹路径")
     if ROI_PATTERN.match(text):
         width, height = parse_roi(text)
         return [RoiInput(width, height)]
@@ -160,18 +176,6 @@ def resolve_roi(text: str) -> list[RoiInput]:
         f"ROI 面积要写成 宽x高 或 宽*高（例如 1280x720 / 1280*720），"
         f"或传存在的图片/图片文件夹（相对路径按当前工作目录或仓库根目录）：{text}"
     )
-
-
-def _det_size(width: int, height: int) -> tuple[int, int]:
-    scale = min(1.0, 960.0 / max(width, height))
-    return (int(math.ceil(width * scale / 32)) * 32,
-            int(math.ceil(height * scale / 32)) * 32)
-
-
-def det_input(width: int, height: int) -> int:
-    """OCR det 的输入像素：等比缩到最大边 ≤960，再按 32 对齐。"""
-    det_w, det_h = _det_size(width, height)
-    return det_w * det_h
 
 
 @dataclass(frozen=True)
@@ -285,6 +289,24 @@ class Estimate:
     note: str = ""
 
 
+def estimate_to_dict(result: Estimate, source: str = "") -> dict:
+    """把一个 Estimate 转成 `--json` 输出里的结果对象。"""
+    return {
+        "kind": result.key,
+        "label": result.label,
+        "roi": {
+            "width": result.roi_w,
+            "height": result.roi_h,
+            "area_px": result.roi_w * result.roi_h,
+            "source": source,
+        },
+        "ms": round(result.ms, 3),
+        "note": result.note,
+        "detail": result.detail,
+        "model": result.model,
+    }
+
+
 def _clamp(ms: float) -> float:
     return max(0.0, ms)
 
@@ -315,7 +337,7 @@ def _tm_estimate(kind: str, width: int, height: int, templates: int = 1) -> Esti
 
 def _ocr_estimate(width: int, height: int, lines: int) -> Estimate:
     fit = _ocr_det_fit()
-    det_w, det_h = _det_size(width, height)
+    det_w, det_h = det_size(width, height)
     det_px = det_w * det_h
     ms = _clamp(fit.slope * det_px / 1e4 + fit.intercept + OCR_LINE_MS * (lines - 1))
     detail = (f"det 输入：{det_w}×{det_h} = {det_px:,} px^2（{det_px / 1e4:.2f} 万 px^2）\n"

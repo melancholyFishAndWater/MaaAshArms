@@ -18,6 +18,7 @@ python tools/recognition-cost/cli.py selftest
 
 # 按识别类型 + ROI 估算单次识别成本（ROI 支持 1280x720 与 1280*720）
 python tools/recognition-cost/cli.py cost tm 1280x720
+python tools/recognition-cost/cli.py cost tm 1280x720 --json
 python tools/recognition-cost/cli.py cost ocr 1280*720 --lines 1
 python tools/recognition-cost/cli.py cost tm 512x512 --templates 8
 python tools/recognition-cost/cli.py cost ocr 1280x720 --words 4
@@ -32,6 +33,7 @@ python tools/recognition-cost/cli.py cost tm D:/screenshots/
 ```
 
 `--only` 的组名：`lines` / `compare` / `counts` / `color` / `feature` / `nn`（默认全部）。
+空串或未知组会报参数错误；重复组按首次出现去重。`--data-dir` 不存在、不是目录或缺少所需 JSON 快照时也会给出明确错误。
 
 ## 按识别类型估算：`cost`
 
@@ -57,6 +59,10 @@ ROI 面积写 `宽x高` 或 `宽*高`（也认 `宽×高`），例如 `1280x720`
 相对路径按当前工作目录解析，找不到时再按仓库根目录；绝对路径直接使用。两种路径都支持图片和文件夹。
 此外也会按 `assets/resource/image`（MaaFW pipeline 的 `template` 根目录）解析，所以可直接写 pipeline 里的 `Base/HelpButton.png` 或文件夹 `Base`；`images/Base/...` / `image/Base/...` 前缀也会去掉后按该根目录找。
 OCR det+rec 默认按 1 行文字，`--lines N` / `--words N` / `--texts N` 每多 1 行或候选词加 20 ms。
+`--json` 输出机器可读结果：顶层 `command` / `recognition` / `results`，每个结果含
+`kind` / `label` / `roi`（`width` / `height` / `area_px` / `source`）/ `ms` / `note` / `detail` / `model`；
+多张图片、文件夹或 `nn` 的两类结果都会平铺在 `results` 数组里。JSON 用 ASCII 转义，
+Windows 下重定向到文件不会因控制台编码被替换成乱码。
 
 ### 多个模板 / 多行文字
 
@@ -119,8 +125,10 @@ tools/recognition-cost/
 │   ├── plot_color.py     # ColorMatch 图
 │   ├── plot_feature.py   # FeatureMatch 图
 │   ├── plot_nn.py        # NN 图
+│   ├── chart_args.py     # charts 的 --only / --data-dir 纯逻辑校验（不依赖 matplotlib）
 │   ├── cost.py           # `cost` 子命令：识别类型别名、ROI（尺寸/图片/文件夹）解析、成本拟合
-│   └── selftest.py       # 纯逻辑自检
+│   ├── roi_metrics.py    # 纯逻辑 ROI 度量：wh / det_size / det_input / median_by_x / 面积上限
+│   └── selftest.py       # 纯逻辑自检（只 import cost / roi_metrics / chart_args）
 ├── data/                 # 六份 JSON 快照
 ├── models/               # NN 基准用的最小 ONNX（tiny_cls / tiny_det）
 └── docs/methodology.md   # 口径与偏差

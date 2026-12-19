@@ -14,8 +14,6 @@ from __future__ import annotations
 
 import os
 import json
-import math
-import re
 from pathlib import Path
 
 import matplotlib
@@ -23,6 +21,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+from .roi_metrics import MAX_ROI_AREA, det_input, median_by_x, wh
 
 HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("RECOGNITION_COST_DATA", str(HERE.parent / "data")))
@@ -40,8 +40,6 @@ C_TM = "#1f77b4"
 C_OCR = "#d62728"
 C_ONLY = "#2ca02c"
 
-# 画面默认/上限 1280×720；ROI 不能超过整帧，所以面积轴封顶 92.16 万 px²。
-MAX_ROI_AREA = 1280 * 720 / 1e4
 AREA_LABEL = "ROI 面积（万 px²；上限 1280×720 = 92.16 万）"
 
 plt.rcParams.update({
@@ -56,13 +54,6 @@ plt.rcParams.update({
 })
 
 
-def wh(name: str) -> tuple[int, int]:
-    m = re.search(r"(\d+)x(\d+)$", name)
-    if not m:
-        raise ValueError(name)
-    return int(m.group(1)), int(m.group(2))
-
-
 def points(cases: dict) -> list[tuple[float, float]]:
     out = []
     for name, case in cases.items():
@@ -71,11 +62,6 @@ def points(cases: dict) -> list[tuple[float, float]]:
         w, h = wh(name)
         out.append((w * h / 1e4, float(case["cost"]["median"])))
     return sorted(out)
-
-
-def det_input(w: int, h: int) -> float:
-    r = min(1.0, 960.0 / max(w, h))
-    return (int(math.ceil(w * r / 32)) * 32) * (int(math.ceil(h * r / 32)) * 32)
 
 
 def cases(group: dict) -> list[dict]:
@@ -104,14 +90,6 @@ def xy(data) -> tuple[np.ndarray, np.ndarray]:
     xs = np.array([p[0] for p in data], dtype=float)
     ys = np.array([p[1] for p in data], dtype=float)
     return xs, ys
-
-
-def median_by_x(data) -> list[tuple[float, float]]:
-    """同一 x（面积/宽高比）有多个 ROI 时取中位，避免折线在重复 x 处锯齿。"""
-    buckets: dict[float, list[float]] = {}
-    for x, y in data:
-        buckets.setdefault(round(x, 3), []).append(y)
-    return sorted((x, float(np.median(v))) for x, v in buckets.items())
 
 
 def tm_area() -> None:
