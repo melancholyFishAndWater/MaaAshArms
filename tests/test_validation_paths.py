@@ -14,6 +14,39 @@ def test_check_python_rejects_missing_root(capsys):
     assert "--root 无效" in capsys.readouterr().err
 
 
+def test_check_python_skips_missing_default_roots(monkeypatch, capsys):
+    monkeypatch.setattr(check_python, "DEFAULT_ROOTS", ("tools", "no-such-default-root"))
+    scanned: list[list[str]] = []
+
+    def fake_run(roots):
+        scanned.append(list(roots))
+        return check_python.Report()
+
+    monkeypatch.setattr(check_python, "run", fake_run)
+    assert check_python.main(["--format", "github"]) == 0
+    assert "--root 无效" not in capsys.readouterr().err
+    assert scanned == [["tools"]]
+
+
+def test_check_python_rejects_root_outside_repo(capsys):
+    outside = check_python.REPO_ROOT.parent / "dsh-validation-path-outside-repo"
+    assert check_python.main(["--root", str(outside)]) == 2
+    assert "不在仓库内" in capsys.readouterr().err
+
+
+def test_iter_text_files_skips_agents_evidence(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    evidence = repo / ".agents" / "evidence" / "old-audit"
+    evidence.mkdir(parents=True)
+    (evidence / "report.md").write_text("tools/validation/lib/validate_refs.py", encoding="utf-8")
+    (repo / ".agents" / "project.md").write_text("tools/validation/cli.py", encoding="utf-8")
+    monkeypatch.setattr(check_python, "REPO_ROOT", repo)
+
+    rels = {path.relative_to(repo).as_posix() for path in check_python.iter_text_files()}
+    assert ".agents/evidence/old-audit/report.md" not in rels
+    assert ".agents/project.md" in rels
+
+
 def test_check_python_reads_bom_and_coding_cookie(tmp_path):
     bom = tmp_path / "bom.py"
     bom.write_bytes(b"\xef\xbb\xbfprint('ok')\n")

@@ -120,8 +120,8 @@ def iter_text_files() -> list[Path]:
             if path.name.endswith(TEMP_SUFFIXES):
                 continue
             rel_parts = path.relative_to(REPO_ROOT).parts
-            if rel_parts[:2] == (".agents", "skills"):
-                continue  # 外部技能的 vendored 文档，不是本仓库的路径引用
+            if rel_parts[:2] in ((".agents", "skills"), (".agents", "evidence")):
+                continue  # 外部技能的 vendored 文档 / 历史证据快照，不是本仓库的活路径引用
             if any(part in TEXT_SKIP_PARTS for part in rel_parts):
                 continue
             out.append(path)
@@ -276,10 +276,36 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument("--root", action="append", default=None,
-                    help=f"要扫描的目录，可重复（默认 {'/'.join(DEFAULT_ROOTS)}）")
+                    help=f"要扫描的目录，可重复（默认 {'/'.join(DEFAULT_ROOTS)}；"
+                         "默认根不存在时跳过，显式指定不存在或不在仓库内则报错）")
     ap.add_argument("--format", choices=("console", "github"), default="console",
                     help="输出格式（github = CI 注解）")
     return ap
+
+
+def _filter_roots(roots: list[str], *, explicit: bool) -> tuple[list[str], list[str]]:
+    """按输入来源过滤扫描根，返回 `(可用根, 无效根描述)`。
+
+    显式 `--root` 必须存在且位于仓库内，否则记入无效根；默认根里不存在的目录
+    直接跳过（`.gitignore` 掉 `scripts/` 的 CI 干净检出没有该目录），不报错。
+    """
+    valid: list[str] = []
+    invalid: list[str] = []
+    repo_root = REPO_ROOT.resolve()
+    for root in roots:
+        base = (REPO_ROOT / root).resolve()
+        try:
+            base.relative_to(repo_root)
+        except ValueError:
+            if explicit:
+                invalid.append(f"{root}（不在仓库内）")
+            continue
+        if not base.is_dir():
+            if explicit:
+                invalid.append(f"{root}（不存在或不是目录）")
+            continue
+        valid.append(root)
+    return valid, invalid
 
 
 def main(argv: list[str] | None = None, prog: str | None = None) -> int:
@@ -290,23 +316,15 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 stream.reconfigure(errors="replace")
 
     args = create_argument_parser(prog).parse_args(argv)
-    roots: list[str] = list(args.root) if args.root else list(DEFAULT_ROOTS)
-    invalid_roots: list[str] = []
-    for root in roots:
-        base = (REPO_ROOT / root).resolve()
-        try:
-            base.relative_to(REPO_ROOT.resolve())
-        except ValueError:
-            invalid_roots.append(f"{root}（不在仓库内）")
-            continue
-        if not base.is_dir():
-            invalid_roots.append(f"{root}（不存在或不是目录）")
+    explicit_roots = args.root is not None
+    roots: list[str] = list(args.root) if explicit_roots else list(DEFAULT_ROOTS)
+    valid_roots, invalid_roots = _filter_roots(roots, explicit=explicit_roots)
     if invalid_roots:
         for root in invalid_roots:
             print(f"[ERROR] --root 无效：{root}", file=sys.stderr)
         return 2
 
-    report = run(roots)
+    report = run(valid_roots)
 
     if args.format == "github":
         for finding in report.findings:

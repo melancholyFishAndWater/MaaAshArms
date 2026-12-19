@@ -41,9 +41,9 @@ python tools/validation/cli.py preflight --list
 
 ```bash
 # 1. 静态检查（零依赖、秒级）—— CI 里跑的就是它
-python tools/validation/cli.py check-python                     # 不传 --root 时扫 tools / agent / scripts / tests
+python tools/validation/cli.py check-python                     # 不传 --root 时扫 tools / agent / scripts / tests；不存在的默认根跳过
 python tools/validation/cli.py check-python --format github     # CI 注解格式
-python tools/validation/cli.py check-python --root agent        # 只查某个根（可重复）
+python tools/validation/cli.py check-python --root agent        # 只查某个根（可重复）；显式根缺失或不在仓库内报错 exit 2
 
 # 2. 跨文件名字与约定（纯标准库）—— 不传域参数就是全量
 python tools/validation/cli.py validate-refs

@@ -60,6 +60,10 @@ Pylance 是 VS Code 内的 LSP，没有命令行入口（`dist/server.bundle.js`
 
 ## 其他已知坑
 
+- **`.agents/evidence/` 是历史证据快照，不参与 `tool-path` 检查**（2026-12-20）：`iter_text_files()`
+  只把 `.agents/` 当活路径引用来源；`evidence/` 下的报告与工具输出保留的是当时状态，里面引用的
+  `tools/...` 路径可能已在重构中搬走，按当前仓库核对只会报 `tool-path` 假 error。跳过范围仅
+  `.agents/evidence/**`，`.agents/*.md`（项目记忆）仍照常扫描。
 - **`*.new.py` 临时拷贝会让全量校验假红，已跳过**（2026-11-11）：仓库约定改脚本要先拷成
   同目录的 `<原名>.new.py` 再改、验证通过后原子替换；改到一半时那份拷贝语法不全，而
   `check-python` 的 `rglob("*.py")` 与 pyright 的 `include` 都会扫到它，于是全量报
