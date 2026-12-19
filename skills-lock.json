@@ -1,36 +1,43 @@
 {
-  "version": 2,
   "skills": {
     "maafw-custom": {
-      "source": "Windsland52/MaaTutorial",
-      "sourceType": "github",
+      "computedHash": "835d096f3f1c7ef54c511819683f2593501022f1a74bd7dbcbc309070dfadf97",
       "skillPath": "skills/maafw-custom/SKILL.md",
-      "computedHash": "835d096f3f1c7ef54c511819683f2593501022f1a74bd7dbcbc309070dfadf97"
+      "source": "Windsland52/MaaTutorial",
+      "sourceType": "github"
     },
     "maafw-debug": {
-      "source": "Windsland52/MaaTutorial",
-      "sourceType": "github",
+      "computedHash": "86109f9adb69d04f8071deb06041a99e775763caff943e24e76bdb1c8103d61a",
       "skillPath": "skills/maafw-debug/SKILL.md",
-      "computedHash": "86109f9adb69d04f8071deb06041a99e775763caff943e24e76bdb1c8103d61a"
+      "source": "Windsland52/MaaTutorial",
+      "sourceType": "github"
     },
     "maafw-interface": {
-      "source": "Windsland52/MaaTutorial",
-      "sourceType": "github",
+      "computedHash": "4a02f13fd4444247f4d3adfd40f262aefad126e1ef7f0c7228cdbd0b6d8db1b0",
       "skillPath": "skills/maafw-interface/SKILL.md",
-      "computedHash": "4a02f13fd4444247f4d3adfd40f262aefad126e1ef7f0c7228cdbd0b6d8db1b0"
+      "source": "Windsland52/MaaTutorial",
+      "sourceType": "github"
     },
     "maafw-pipeline": {
-      "source": "Windsland52/MaaTutorial",
-      "sourceType": "github",
+      "computedHash": "52c8ea30395295440215a2a428ad25b7d29fe91e04c53f4ab375a495cf331e42",
       "skillPath": "skills/maafw-pipeline/SKILL.md",
-      "computedHash": "52c8ea30395295440215a2a428ad25b7d29fe91e04c53f4ab375a495cf331e42"
+      "source": "Windsland52/MaaTutorial",
+      "sourceType": "github"
+    },
+    "maallmwiki": {
+      "commit": "3be43c4829aef09e458492ceff7061602a130c89",
+      "computedHash": "3965d07e08c9e5ae7d18e24d913a5c9fc7a2435875325e20249e089f4f425686",
+      "skillPath": "skills/maallmwiki/SKILL.md",
+      "source": "Windsland52/MaaLLMWiki",
+      "sourceType": "github"
     },
     "sentry-cli": {
-      "source": "cli.sentry.dev",
-      "sourceUrl": "https://cli.sentry.dev",
-      "sourceType": "well-known",
       "computedHash": "68223d92c72c46d60c4af88a4d94483832f175f63115f321ee013ac679d8f91c",
+      "source": "cli.sentry.dev",
+      "sourceType": "well-known",
+      "sourceUrl": "https://cli.sentry.dev",
       "wellKnownDigest": "sha256:4f58eeb2804e095c500cc9ade9d362e4b10f9ccf50e8f50507a5794bb51d0adc"
     }
-  }
+  },
+  "version": 2
 }
