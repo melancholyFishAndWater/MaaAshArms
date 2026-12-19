@@ -52,7 +52,7 @@ python tools/drawing/cli.py flow <安装根>/debug/maafw.log --no-overlay
 | `--vision` | 识别帧目录，或导出包（zip / 多卷）、或它们的父目录（如 `debug/`）；**默认取日志同目录的 `vision/`**，不想要画面加 `--no-thumbs` |
 | `--on-error` | 失败现场图目录或导出包；**默认取日志同目录的 `on_error/`**（本地 `debug/maafw.log` 旁边就有），没有才退到 `--vision` 同级的那个 |
 | `--from` / `--to` | 时间窗；支持 `HH:MM:SS` 或完整时间戳 |
-| `--task-id` / `--pid` | 只看某个任务 / 某个进程（`Px<pid>`）；任务号在各进程内复用，定位唯一一段要两个一起给 |
+| `--task-id` / `--pid` | 只看某个任务 / 某个进程（`Px<pid>`）；任务号在各进程内复用，定位唯一一段要两个一起给。`--list-tasks` 同样按这两个参数过滤 |
 
 切分与折叠：
 
@@ -82,10 +82,10 @@ python tools/drawing/cli.py flow <安装根>/debug/maafw.log --no-overlay
 | 参数 | 说明 |
 | --- | --- |
 | `--keep-internal` | 保留 agent 内部识别（`recognition/OCR/<uuid>`） |
-| `--list` / `--list-tasks` / `--list-reco` | 只打印步骤 / 只列日志里的任务 / 只打印识别记录时间线（含 `best` 分数与同一条文本） |
+| `--list` / `--list-tasks` / `--list-reco` | 只打印步骤 / 只列日志里的任务 / 只打印识别记录时间线（含 `best` 分数与同一条文本）。这三种列表模式**默认不关联遥测**（不联网、也不读本地库）；要关联加 `--telemetry`（`--telemetry-offline` / `--telemetry-issue` 也算显式遥测意图），只给 `--telemetry-refresh` 会按参数错误退出。`--pid` / `--task-id` 在 `--list-tasks` 里也生效 |
 | `--mermaid` | 另出同名 `.mmd`（Mermaid 文本图） |
 | `--no-stale-check` / `--version` | 关掉「疑似过时」检查 / 手动给基线版本（`vX.Y.Z`） |
-| `--telemetry` `--no-telemetry` `--telemetry-offline` `--telemetry-issue` `--telemetry-days` `--telemetry-gap` `--telemetry-only` `--telemetry-max-age` `--telemetry-timeout` `--telemetry-refresh` | 遥测关联开关（默认 5 分钟内刷新过的库直接复用，不再起 sentry 子进程），见 [docs/telemetry.md](./docs/telemetry.md) |
+| `--telemetry` `--no-telemetry` `--telemetry-offline` `--telemetry-issue` `--telemetry-days` `--telemetry-gap` `--telemetry-only` `--telemetry-max-age` `--telemetry-timeout` `--telemetry-refresh` | 遥测关联开关（画图时默认开，列表类模式默认关；默认 5 分钟内刷新过的库直接复用，不再起 sentry 子进程），见 [docs/telemetry.md](./docs/telemetry.md) |
 | `--log-level` / `--log-file` | 工具日志（默认 `temp/logs/flow_from_log_<时间戳>_<pid>.log`；`none` = 只走控制台） |
 
 产物：`temp/flow/<日志名>_<时间戳>.png`；`--out` / `--outdir` 改路径。本次绘制实际贴上的

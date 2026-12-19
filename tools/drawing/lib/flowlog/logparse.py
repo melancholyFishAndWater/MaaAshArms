@@ -959,20 +959,22 @@ def scan_tasks(
     多进程日志里同一编号会出现在不同进程下，`--pid` + `--task-id` 才能唯一定位一个。
     """
     refs: dict[tuple[str, int], TaskRef] = {}
+    # 任务入口与窗口无关：`--from` 会切掉任务开始行，但入口名仍是这个任务的静态属性。
+    # 先全量记住，最后补到窗口内的任务上——否则 `--list-tasks --from` 的入口列会空着。
+    entries: dict[tuple[str, int], str] = {}
     stats = ParseStats()
     for raw in _read_lines(log, stats):
         m = LINE_RE.match(raw.rstrip("\n"))
         if not m:
             continue
         ts = parse_ts(m.group("ts"))
-        if t_from and ts < t_from:
-            continue
-        if t_to and ts > t_to:
-            continue
         px = m.group("px")
         msg = m.group("msg")
+        in_window = not ((t_from and ts < t_from) or (t_to and ts > t_to))
         md = NODE_DONE_RE.search(msg)
         if md:
+            if not in_window:
+                continue
             tid = int(md.group(2))
             ref = refs.get((px, tid))
             if ref is None:
@@ -988,6 +990,9 @@ def scan_tasks(
             except json.JSONDecodeError:
                 continue
             tid = int(d.get("task_id", 0))
+            entries[(px, tid)] = d.get("entry", "") or entries.get((px, tid), "")
+            if not in_window:
+                continue
             ref = refs.get((px, tid))
             if ref is None:
                 ref = refs[(px, tid)] = TaskRef(px=px, task_id=tid)
@@ -1001,6 +1006,9 @@ def scan_tasks(
             except json.JSONDecodeError:
                 continue
             tid = int(d.get("task_id", 0))
+            entries[(px, tid)] = d.get("entry", "") or entries.get((px, tid), "")
+            if not in_window:
+                continue
             ref = refs.get((px, tid))
             if ref is None:
                 ref = refs[(px, tid)] = TaskRef(px=px, task_id=tid)
@@ -1020,6 +1028,8 @@ def scan_tasks(
             tid = d.get("task_id")
             if not isinstance(tid, int):
                 continue
+            if not in_window:
+                continue
             ref = refs.get((px, tid))
             if ref is None:
                 ref = refs[(px, tid)] = TaskRef(px=px, task_id=tid)
@@ -1027,6 +1037,9 @@ def scan_tasks(
             ref.failure_ts = ts if ref.failure_ts is None else max(ref.failure_ts, ts)
             ref.failure = ref.failure or "Tasker 报告失败"
             continue
+    for ref in refs.values():
+        if not ref.entry:
+            ref.entry = entries.get((ref.px, ref.task_id), "")
     # 只留真有节点执行的：`MaaTaskerPostStop` 那种停止指令只有 task start、0 步，
     # 画不出图，列在表里只是噪音（本机实测 6 条）。
     return sorted(

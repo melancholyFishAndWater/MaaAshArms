@@ -80,7 +80,9 @@
   ```
 
   再 `--pid Px6448 --task-id 200000001`。不给 `--pid` 时保持旧行为（只按编号切，全文混合）。
-  `--list-tasks` 只列有节点执行的任务；`MaaTaskerPostStop` 那种 0 步的停止指令不列。
+  `--list-tasks` 同样按 `--pid` / `--task-id` 过滤；只列有节点执行的任务，
+  `MaaTaskerPostStop` 那种 0 步的停止指令与只有 `Tasker.Task.Failed`、没有 `node done` 的任务不列。
+  时间窗（`--from` / `--to`）切掉 `task start` 行时，入口名仍从全文补回，不显示空入口。
   `cases` 也接受 `--pid`（透传给 `FlowOptions.px`），产物名会带上 `_px<进程>`：
   实测 `maafw.bak.2026.11.02-08.57.51.341.log` 里 `200000003` 同时属于 `Px12748` 与 `Px3352`，
   不给 `--pid` 是 16 步、给 `--pid Px3352` 是 9 步。

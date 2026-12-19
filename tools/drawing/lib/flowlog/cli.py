@@ -332,8 +332,10 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "--telemetry",
         dest="telemetry",
         action="store_true",
+        default=None,
         help="画本地包时关联遥测问题（默认开）：按日志里的失败节点在本地遥测库里反查，"
-        "把问题号/次数/release 写进注记，并用那个 release 当「疑似过时」基线",
+        "把问题号/次数/release 写进注记，并用那个 release 当「疑似过时」基线。"
+        "`--list` / `--list-tasks` / `--list-reco` 默认不关联，要关联显式加本参数",
     )
     ap.add_argument(
         "--no-telemetry", dest="telemetry", action="store_false", help="不关联遥测（纯离线）"
@@ -406,7 +408,8 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "--list-tasks",
         action="store_true",
         help="只列出日志里的所有任务（进程 / task_id / 入口 / 起止 / 步数），不画图。"
-        "多进程日志里同一编号会出现在不同进程下，配 --pid + --task-id 才能唯一定位",
+        "多进程日志里同一编号会出现在不同进程下，配 --pid + --task-id 才能唯一定位；"
+        "这两个过滤在列表模式同样生效",
     )
     ap.add_argument(
         "--mermaid", action="store_true", help="额外输出同名 .mmd（Mermaid 文本流程图）"
@@ -424,7 +427,7 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "传 none / 空 只走控制台",
     )
     ap.set_defaults(
-        thumbs=True, parents=True, overlay=True, stale_check=True, telemetry=True
+        thumbs=True, parents=True, overlay=True, stale_check=True
     )
     return ap
 
@@ -438,6 +441,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = create_argument_parser()
     arguments = list(sys.argv[1:] if argv is None else argv)
     args = parser.parse_args(arguments)
+    supplied = {token.split("=", 1)[0] for token in arguments if token.startswith("--")}
+    list_mode = args.list or args.list_tasks or args.list_reco
+    explicit_telemetry = args.telemetry
+    if args.telemetry is None:
+        # 列表类模式只读日志、只打印，不画图；默认不碰遥测库——刷新一次要几秒到几分钟，
+        # 而列表结果（步骤 / 识别记录 / 任务清单）不依赖遥测。要关联就显式加 --telemetry。
+        # `--telemetry-offline` / `--telemetry-issue` 是显式遥测意图（offline 尤其承诺
+        # "读本地库、不联网"），保留它们生效；`--telemetry-refresh` 会联网刷新，见下面的冲突检查。
+        args.telemetry = (
+            bool(supplied & {"--telemetry-offline", "--telemetry-issue"})
+            if list_mode
+            else True
+        )
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
     from tools._cli_args import check_explicit_args
@@ -450,6 +466,13 @@ def main(argv: list[str] | None = None) -> int:
         ("--no-stale-check", "--version"),
         *(("--no-telemetry", flag) for flag in ("--telemetry-only", "--telemetry-issue", "--telemetry-refresh")),
     ))
+    if list_mode and explicit_telemetry is None and "--telemetry-refresh" in supplied:
+        # 刷新会联网并改写本地库；列表模式默认不关联遥测，单独给 --telemetry-refresh
+        # 说明用户以为它会生效。直接报错，别静默忽略或越权联网。
+        parser.error(
+            "--telemetry-refresh 会联网刷新遥测库，而 --list/--list-tasks/--list-reco "
+            "默认不关联遥测；要刷新并关联请显式加 --telemetry"
+        )
     from tools._logging import configure_tool_logging
 
     _, log_path = configure_tool_logging(
@@ -462,7 +485,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.telemetry_only and not args.telemetry:
         log.error("--telemetry-only 要开着遥测（别同时给 --no-telemetry）。")
         return 1
-    if args.telemetry and not args.list_reco:
+    if args.telemetry:
         try:
             if not apply_telemetry(args, options):
                 return 0
@@ -472,10 +495,22 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.list_tasks:
         tasks = scan_tasks(args.log, options.t_from, options.t_to)
+        # `--pid` / `--task-id` 在列表模式也要生效：帮助里让用户用这两个参数唯一定位，
+        # 之前只传给了 render_flow，`--list-tasks` 会静默列出别的进程/任务。
+        if options.px:
+            tasks = [task for task in tasks if task.px == options.px]
+        if options.task_id is not None:
+            tasks = [task for task in tasks if task.task_id == options.task_id]
         if not tasks:
-            log.error(
-                "日志里没有任何任务（没有 PipelineTask node done，也没有 task start）。"
-            )
+            if options.px or options.task_id is not None:
+                log.error(
+                    "没有匹配 --pid / --task-id 的任务（日志里至少要有该任务的 "
+                    "PipelineTask node done）。"
+                )
+            else:
+                log.error(
+                    "日志里没有任何任务（没有 PipelineTask node done，也没有 task start）。"
+                )
             return 1
         head = (
             f"{'进程':<9} {'task_id':>9}  {'步数':>4}  {'开始':<23} {'结束':<23} 入口"

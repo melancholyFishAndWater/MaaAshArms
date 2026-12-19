@@ -162,8 +162,10 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
         max(1, options.cols_per_band) if options.cols_per_band else len(columns)
     )
 
-    vision = VisionIndex(options.vision) if options.vision else None
-    on_err = OnErrorIndex(options.on_error) if options.on_error else None
+    # `--no-thumbs` 不贴图，就不要建图片索引：VisionIndex/OnErrorIndex 会遍历整个目录并逐条
+    # 解析文件名（本机 7062 张 vision 约 1 s，实测 10000 张 1.9 s），而 slot_h 为 0 时一行都用不到。
+    vision = VisionIndex(options.vision) if options.thumbs and options.vision else None
+    on_err = OnErrorIndex(options.on_error) if options.thumbs and options.on_error else None
     # (列, 行) -> (证据条目, 是否该节点自己的识别图, 角标文字)
     thumb_of: dict[tuple[int, int], tuple[MediaEntry, bool, str]] = {}
     # 贴图失败的记录与打印上限：读图失败要能看见，但不能刷满屏幕

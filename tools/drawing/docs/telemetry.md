@@ -1,4 +1,4 @@
-# 关联遥测问题（`--telemetry`，默认开）
+# 关联遥测问题（`--telemetry`，画图默认开、列表类模式默认关）
 
 画本地包时顺手在**本地遥测库**里反查这个包对应哪个线上问题（库怎么建、怎么清理见
 [`tools/sentry` 的「`telemetry`：本地遥测库与反查」](../../sentry/docs/evidence.md#telemetry本地遥测库与反查)）。
@@ -8,6 +8,15 @@
   `遥测失败：Maa task failed: Escort (BaseTaskStopError/action)`；
 - 产物文件名前缀用问题号（`PYTHON-2X_TaskEscort_task200001359_px33560.png`），比目录名可靠；
 - 拿它的 `release` 当「疑似过时」基线（省掉"日志里没有资源版本"那次跳过）。
+
+**列表类模式默认不关联遥测**：`flow --list` / `--list-tasks` / `--list-reco` 只读日志、只打印，
+结果不依赖遥测库，所以默认不加载遥测（连本地库也不读，省掉子进程与索引解析）。要在列表输出里
+带上遥测注记（`--list` 的提示、`--telemetry-issue` 指定的问题），显式加 `--telemetry`；
+`--telemetry-offline` / `--telemetry-issue` 是显式遥测意图（offline 保证只读本地库），单独给也会启用关联。
+`--telemetry-refresh` 会联网刷新库，列表模式下必须同时给 `--telemetry`，否则按参数错误退出
+（不会被静默忽略或越权联网）；其余修饰参数（`--telemetry-days` / `--telemetry-gap` /
+`--telemetry-max-age` / `--telemetry-timeout`）单独给不会启用遥测。画图与 `--telemetry-only`
+的默认行为不变。
 
 | 开关 | 作用 |
 | --- | --- |

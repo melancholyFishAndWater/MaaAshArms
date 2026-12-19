@@ -2238,6 +2238,13 @@ def check_latest_selection() -> list[str]:
                 end("10:00:02.000", "TaskEscort", 3, True, "Px2"),
                 start("10:40:00.000", "TaskGift", 4),
                 done("10:40:30.000", "GiftClick", 4),
+                # 0 步的停止指令与只有 Tasker.Task.Failed、没有 node done 的任务：
+                # 都不可绘制，`--list-tasks` 不应列出来。
+                start("06:00:00.000", "MaaTaskerPostStop", 6),
+                raw(
+                    "06:00:01.000",
+                    '[msg=Tasker.Task.Failed] [details={"entry":"TaskFactory","task_id":7}]',
+                ),
             ]
         )
         + "\n",
@@ -2274,6 +2281,54 @@ def check_latest_selection() -> list[str]:
         (None, "Tasker 报告失败"),
         "没有 task end 时 Tasker.Task.Failed 也记为失败",
     )
+    _eq(6 in refs, False, "只有 task start 的 0 步停止指令不列")
+    _eq(7 in refs, False, "只有 Tasker.Task.Failed、没有 node done 的任务不列")
+
+    # 时间窗只切执行行；任务入口是静态属性，`--from` 切掉 task start 后仍应补回。
+    from datetime import datetime as _datetime
+
+    windowed = scan_tasks(
+        str(main_log),
+        _datetime(2026, 1, 1, 10, 40, 1),
+        _datetime(2026, 1, 1, 10, 40, 31),
+    )
+    _eq([task.task_id for task in windowed], [4], "时间窗内只有任务的 node done 时仍列出")
+    _eq(windowed[0].entry, "TaskGift", "task start 在窗口外时仍补回入口名")
+
+    # 同一 task_id 在不同进程下是两次任务，不能合并成一行。
+    dupe_log = tmp / "dupe" / "maafw.log"
+    dupe_log.parent.mkdir(parents=True)
+    dupe_log.write_text(
+        "\n".join(
+            [
+                start("11:00:00.000", "TaskDup", 8, "Px3"),
+                done("11:00:01.000", "DupClick", 8, "Px3"),
+                start("11:10:00.000", "TaskDup", 8, "Px4"),
+                done("11:10:01.000", "DupClick", 8, "Px4"),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    _eq(
+        [(task.px, task.task_id) for task in scan_tasks(str(dupe_log))],
+        [("Px3", 8), ("Px4", 8)],
+        "同一 task_id 跨进程是两行",
+    )
+    import io as _io
+    from contextlib import redirect_stdout as _redirect_stdout
+
+    from tools.drawing.lib.flowlog import cli as _flow_cli
+
+    def _list_task_rows(argv: list[str]) -> tuple[int, list[str]]:
+        buf = _io.StringIO()
+        with _redirect_stdout(buf):
+            code = _flow_cli.main(argv + ["--log-file", "none"])
+        return code, [line for line in buf.getvalue().splitlines() if line.startswith("Px")]
+
+    code, rows = _list_task_rows([str(dupe_log), "--list-tasks", "--pid", "Px4"])
+    _eq((code, len(rows)), (0, 1), "--list-tasks --pid 只列该进程")
+    _eq(rows[0].split()[1], "8", "--list-tasks --pid 行里的 task_id")
 
     _eq(task_matches(refs[1], "每日赠礼"), True, "面板 label 匹配")
     _eq(task_matches(refs[1], "Gift"), True, "接口 name 匹配")
