@@ -625,7 +625,7 @@ class FactoryClickStartReco(CustomRecognition):
             return None
 
         # 3) 条件识别下一个位点
-        if built_times < 10:
+        if _build_number < 10:
             NEXT_OFFSET = (BUILD_NUMBER_INTERVAL, 0, 0, 0)
             NEXT_BOX = offset(FIRST_BOX, NEXT_OFFSET)
             next_result = self.build_template(context, argv, NEXT_BOX)
