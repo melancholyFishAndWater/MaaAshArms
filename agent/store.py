@@ -373,7 +373,7 @@ class FactoryStopDailyReco(CustomRecognition):
 
         # 若启用每日一次，则将今日建造次数写入
         if _factory.is_enable(argv):
-            factory.built_times += _factory.value
+            factory.built_times = _factory.value
         return r
 
 
