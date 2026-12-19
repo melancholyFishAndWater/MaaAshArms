@@ -20,6 +20,7 @@
     },
     "FactoryInit": {
         "desc": "[once][jp] 初始化 agent 变量",
+        "max_hit": 1,
         "action": "Custom",
         "custom_action": "FactoryInitAct"
     },
