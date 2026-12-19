@@ -18,7 +18,15 @@ TOOL_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = TOOL_ROOT / "config.json"
 
 DEFAULT_DAYS = 7
-DEFAULT_IGNORE = ["flow", "M9A", "telemetry", "sentry-cfg", "uvcache", "uvtools"]
+DEFAULT_IGNORE = [
+    "flow",
+    "M9A",
+    "MaaFramework",
+    "telemetry",
+    "sentry-cfg",
+    "uvcache",
+    "uvtools",
+]
 
 
 def load_config() -> tuple[int, list[str]]:
@@ -29,9 +37,11 @@ def load_config() -> tuple[int, list[str]]:
         data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return DEFAULT_DAYS, list(DEFAULT_IGNORE)
+    if not isinstance(data, dict):
+        return DEFAULT_DAYS, list(DEFAULT_IGNORE)
     days = data.get("days", DEFAULT_DAYS)
     ignore = data.get("ignore", DEFAULT_IGNORE)
-    if not isinstance(days, int) or days < 1:
+    if not isinstance(days, int) or isinstance(days, bool) or days < 1:
         days = DEFAULT_DAYS
     if not isinstance(ignore, list) or not all(isinstance(i, str) for i in ignore):
         ignore = DEFAULT_IGNORE

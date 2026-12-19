@@ -30,18 +30,18 @@ python tools/cleanup/cli.py all                    # 先清 temp，再删 pytest
 ```json
 {
     "days": 7,
-    "ignore": ["flow", "M9A", "telemetry", "sentry-cfg", "uvcache", "uvtools"]
+    "ignore": ["flow", "M9A", "MaaFramework", "telemetry", "sentry-cfg", "uvcache", "uvtools"]
 }
 ```
 
 - `days`：`temp` 的文件保留天数，`--days` 可临时覆盖。
 - `ignore`：目录名（在 `temp/` 下任意层级按名字匹配），整棵子树都不进入。`--ignore NAME` 在它之上追加。
-- 默认忽略的是"删了要重新下载/重登"的目录：`flow`（流程图产物）、`M9A`（参考仓库）、`telemetry`（遥测工件缓存）、`sentry-cfg`（Sentry 凭据副本）、`uvcache` / `uvtools`（`uvx` 包缓存）。
+- 默认忽略的是"删了要重新下载/重登"的目录：`flow`（流程图产物）、`M9A` / `MaaFramework`（参考仓库副本）、`telemetry`（遥测工件缓存）、`sentry-cfg`（Sentry 凭据副本）、`uvcache` / `uvtools`（`uvx` 包缓存）。
 
 ## 行为
 
 - `temp` 只删**文件**（mtime 早于保留期），然后自底向上删**空目录**；`temp/` 根目录本身不删。
-- 不跟随符号链接 / 目录联接；被忽略的子树整个跳过。
+- 不跟随符号链接 / 目录联接（`temp` 扫描直接跳过；`pytest` 只删链接本身）；被忽略的子树整个跳过。
 - 只读位的文件/目录会先清只读位再删；`拒绝访问`（ACL 不归当前用户）删不掉的会列出来并给提权修法。
 - `--dry-run` 只打印计划，不改磁盘。
 

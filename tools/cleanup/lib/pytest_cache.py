@@ -31,21 +31,35 @@ SKIP_DIR_NAMES = {
     ".ruff_cache",
 }
 SKIP_DIR_PREFIXES = (".python-runtime",)
+_CACHE_DIR_FOLDED = CACHE_DIR.casefold()
+_CACHE_TMP_PREFIX_FOLDED = CACHE_TMP_PREFIX.casefold()
+_SKIP_DIR_NAMES_FOLDED = frozenset(item.casefold() for item in SKIP_DIR_NAMES)
+_SKIP_DIR_PREFIXES_FOLDED = tuple(item.casefold() for item in SKIP_DIR_PREFIXES)
 
 
 def is_pytest_cache_name(name: str) -> bool:
     """目录名是不是 pytest 留下的缓存目录。"""
-    return name == CACHE_DIR or name.startswith(CACHE_TMP_PREFIX)
+    folded = name.casefold()
+    return folded == _CACHE_DIR_FOLDED or folded.startswith(_CACHE_TMP_PREFIX_FOLDED)
 
 
 def _skipped(name: str) -> bool:
-    return name in SKIP_DIR_NAMES or name.startswith(SKIP_DIR_PREFIXES)
+    folded = name.casefold()
+    return folded in _SKIP_DIR_NAMES_FOLDED or folded.startswith(
+        _SKIP_DIR_PREFIXES_FOLDED
+    )
 
 
-def find_pytest_caches(root: Path) -> list[Path]:
+def find_pytest_caches(
+    root: Path, errors: list[tuple[Path, OSError]] | None = None
+) -> list[Path]:
     """按名字找出 root 下所有 pytest 缓存目录，返回绝对路径，按路径排序。"""
     found: list[Path] = []
-    for dirpath, dirnames, _ in os.walk(root):
+    def on_error(exc: OSError) -> None:
+        if errors is not None:
+            errors.append((Path(exc.filename) if exc.filename else root, exc))
+
+    for dirpath, dirnames, _ in os.walk(root, topdown=True, onerror=on_error):
         keep: list[str] = []
         for name in dirnames:
             path = Path(dirpath) / name
@@ -61,7 +75,8 @@ def clean(root: Path, dry_run: bool) -> tuple[list[Path], list[tuple[Path, OSErr
     """删 root 下所有 pytest 缓存目录，返回 `(删掉的, 失败的)`；路径都是相对 root 的。"""
     removed: list[Path] = []
     failed: list[tuple[Path, OSError]] = []
-    for path in find_pytest_caches(root):
+    scan_errors: list[tuple[Path, OSError]] = []
+    for path in find_pytest_caches(root, scan_errors):
         rel = path.relative_to(root)
         if dry_run:
             removed.append(rel)
@@ -70,5 +85,14 @@ def clean(root: Path, dry_run: bool) -> tuple[list[Path], list[tuple[Path, OSErr
         if remove_tree(path, errors):
             removed.append(rel)
         else:
-            failed.append((rel, errors[0][1] if errors else OSError("未知原因")))
+            if errors:
+                failed.extend((rel, exc) for _path, exc in errors)
+            else:
+                failed.append((rel, OSError("未知原因")))
+    for path, exc in scan_errors:
+        try:
+            rel = path.relative_to(root)
+        except ValueError:
+            rel = path
+        failed.append((rel, exc))
     return removed, failed

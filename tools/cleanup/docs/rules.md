@@ -15,10 +15,10 @@ pytest 9 的 `_pytest/cacheprovider.py:_make_cachedir` 不是直接建 `.pytest_
 
 - 只按**文件 mtime** 判断：早于 `now - days` 的删。目录不按年龄删，只在清完文件后自底向上删空目录。
 - `temp/` 根目录本身永远不删；被忽略目录的整棵子树不进入（既不删文件，也不删空目录）。
-- 不跟随符号链接与 Windows junction：链接本身可以被删，指向的内容不动。
+- 不跟随符号链接与 Windows junction：`temp` 扫描直接跳过链接；`pytest` 删除缓存时只删链接本身，指向的内容不动。
 - 只读位先清再删；`拒绝访问`（ACL 不属于当前用户）会汇总提示 `takeown` / `icacls`，
   `文件被占用`（winerror 32）只提示关掉占用程序。
-- `--dry-run` 只打印计划：文件按当前 mtime 判定，空目录按当前状态判定，不落盘。
+- `--dry-run` 只打印计划：文件按当前 mtime 判定，空目录按“本次计划删掉过期文件/子目录后的状态”判定，不落盘。
 
 ## 忽略项的理由
 
@@ -28,6 +28,7 @@ pytest 9 的 `_pytest/cacheprovider.py:_make_cachedir` 不是直接建 `.pytest_
 | --- | --- | --- |
 | `flow` | `temp/flow/` 流程图产物与 `manifest.json` | 重画要重新解析证据包 |
 | `M9A` | 参考仓库副本 | 重新 clone / 解压 |
+| `MaaFramework` | 参考框架副本 | 重新 clone / 解压 |
 | `telemetry` | `temp/telemetry/` 遥测工件 | 重新落盘要联网 |
 | `sentry-cfg` | Sentry CLI 凭据副本（`cli.db`） | 重新 `sentry auth login` + 复制 |
 | `uvcache` / `uvtools` | `uvx` 包缓存与工具环境 | 下次 `uvx` 要重新下载 |

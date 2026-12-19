@@ -21,10 +21,10 @@ import sys
 from pathlib import Path
 
 try:  # 作为包导入（tools.cleanup.cli）
-    from .lib import config, pytest_cache, temp_clean
+    from .lib import config, fs, pytest_cache, temp_clean
 except ImportError:  # 直接跑脚本：python tools/cleanup/cli.py
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from lib import config, pytest_cache, temp_clean  # type: ignore[no-redef]
+    from lib import config, fs, pytest_cache, temp_clean  # type: ignore[no-redef]
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TEMP = REPO_ROOT / "temp"
@@ -54,8 +54,22 @@ def _print_failures(failed: list[tuple[Path, OSError]], total_ok: int) -> None:
         )
 
 
+def _root_or_error(raw_root: Path, label: str) -> Path | None:
+    """解析扫描起点，但先拒绝链接/目录联接：resolve() 会跟进去，删除范围会越界。"""
+    if fs.is_link(raw_root):
+        print(f"{label}是符号链接/目录联接，拒绝跟随：{raw_root}")
+        return None
+    return raw_root.resolve()
+
+
 def cmd_pytest(args: argparse.Namespace) -> int:
-    root = Path(args.root).expanduser().resolve() if args.root else REPO_ROOT
+    if args.root is not None and not args.root.strip():
+        print("--root 不能为空")
+        return 2
+    raw_root = Path(args.root).expanduser() if args.root else REPO_ROOT
+    root = _root_or_error(raw_root, "扫描起点")
+    if root is None:
+        return 2
     if not root.is_dir():
         print(f"扫描起点不是目录：{root}")
         return 2
@@ -76,13 +90,21 @@ def cmd_pytest(args: argparse.Namespace) -> int:
 
 
 def cmd_temp(args: argparse.Namespace) -> int:
-    root = Path(args.root).expanduser().resolve() if args.root else DEFAULT_TEMP
+    if args.root is not None and not args.root.strip():
+        print("--root 不能为空")
+        return 2
+    raw_root = Path(args.root).expanduser() if args.root else DEFAULT_TEMP
+    root = _root_or_error(raw_root, "要清理的目录")
+    if root is None:
+        return 2
     if not root.is_dir():
         print(f"要清理的目录不存在：{root}")
         return 2
     default_days, default_ignore = config.load_config()
     days = args.days if args.days is not None else default_days
-    ignore = set(default_ignore) | set(args.ignore)
+    ignore = {name for name in default_ignore if name.strip()} | {
+        name for name in args.ignore if name.strip()
+    }
     report = temp_clean.clean(root, days, ignore, args.dry_run)
     action = "将删除" if args.dry_run else "已删除"
     for rel in report.removed_files:
@@ -106,8 +128,9 @@ def cmd_all(args: argparse.Namespace) -> int:
     days, ignores = config.load_config()
     code = 0
     action = "将删除" if args.dry_run else "已删除"
-    if DEFAULT_TEMP.is_dir():
-        report = temp_clean.clean(DEFAULT_TEMP, days, set(ignores), args.dry_run)
+    temp_root = _root_or_error(DEFAULT_TEMP, "temp 目录")
+    if temp_root is not None and temp_root.is_dir():
+        report = temp_clean.clean(temp_root, days, set(ignores), args.dry_run)
         print(
             f"temp：{action} {len(report.removed_files)} 个文件（{report.freed_text}）、"
             f"{len(report.removed_dirs)} 个空目录"
@@ -115,6 +138,10 @@ def cmd_all(args: argparse.Namespace) -> int:
         if report.failed:
             _print_failures(report.failed, len(report.removed_files))
             code = 1
+    elif temp_root is not None:
+        print(f"temp 目录不存在，跳过：{temp_root}")
+    else:
+        code = 2
     removed, failed = pytest_cache.clean(REPO_ROOT, args.dry_run)
     print(f"pytest：{action} {len(removed)} 个缓存目录")
     if failed:
