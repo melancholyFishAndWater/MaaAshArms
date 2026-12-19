@@ -82,7 +82,7 @@ python tools/drawing/cli.py flow <安装根>/debug/maafw.log --no-overlay
 | 参数 | 说明 |
 | --- | --- |
 | `--keep-internal` | 保留 agent 内部识别（`recognition/OCR/<uuid>`） |
-| `--list` / `--list-tasks` / `--list-reco` | 只打印步骤 / 只列日志里的任务 / 只打印识别记录时间线（含 `best` 分数与同一条文本）。这三种列表模式**默认不关联遥测**（不联网、也不读本地库）；要关联加 `--telemetry`（`--telemetry-offline` / `--telemetry-issue` 也算显式遥测意图），只给 `--telemetry-refresh` 会按参数错误退出。`--pid` / `--task-id` 在 `--list-tasks` 里也生效 |
+| `--list` / `--list-tasks` / `--list-reco` | 只打印步骤 / 只列日志里的任务 / 只打印识别记录时间线（含 `best` 分数与同一条文本；日志没有 `reco [result=]` 时回退 `Node.Recognition.*` 事件，按 `(Px, reco_id)` 去重）。这三种列表模式**默认不关联遥测**（不联网、也不读本地库）；要关联加 `--telemetry`（`--telemetry-offline` / `--telemetry-issue` 也算显式遥测意图），只给 `--telemetry-refresh` 会按参数错误退出。`--pid` / `--task-id` 在 `--list-tasks` 里也生效 |
 | `--mermaid` | 另出同名 `.mmd`（Mermaid 文本图） |
 | `--no-stale-check` / `--version` | 关掉「疑似过时」检查 / 手动给基线版本（`vX.Y.Z`） |
 | `--telemetry` `--no-telemetry` `--telemetry-offline` `--telemetry-issue` `--telemetry-days` `--telemetry-gap` `--telemetry-only` `--telemetry-max-age` `--telemetry-timeout` `--telemetry-refresh` | 遥测关联开关（画图时默认开，列表类模式默认关；默认 5 分钟内刷新过的库直接复用，不再起 sentry 子进程），见 [docs/telemetry.md](./docs/telemetry.md) |

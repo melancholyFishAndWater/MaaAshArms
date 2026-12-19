@@ -328,6 +328,9 @@ class ParseStats:
 class ParsedLog:
     steps: list[Step] = field(default_factory=list)
     attempts: list[Step] = field(default_factory=list)  # 含未命中
+    # 从 `Node.Recognition.Succeeded/Failed` 事件总线还原的识别记录；只在 `attempts` 为空时
+    # 供 `--list-reco` 兜底，不并进 `attempts`（正常画图口径不变）。
+    reco_event_attempts: list[Step] = field(default_factory=list)
     events: list[Step] = field(default_factory=list)
     tasks: list[tuple[datetime, str, int, str]] = field(default_factory=list)  # start
     task_ends: list[tuple[datetime, str, int, bool]] = field(default_factory=list)
@@ -429,6 +432,15 @@ def _reco_leaf_fields(
     filtered_items = detail.get("filtered")
     all_count = len(all_items) if isinstance(all_items, list) else None
     filtered_count = len(filtered_items) if isinstance(filtered_items, list) else None
+    custom_empty = bool(
+        "custom" in algorithm.lower()
+        and isinstance(all_items, list)
+        and all_items
+        and all(
+            isinstance(item, dict) and not str(item.get("detail") or "").strip()
+            for item in all_items
+        )
+    )
     best = detail.get("best")
     chosen: dict | None = best if isinstance(best, dict) else None
     count_algorithm = "colormatch" in algorithm.lower() or "featurematch" in algorithm.lower()
@@ -479,7 +491,7 @@ def _reco_leaf_fields(
             text = nested_text.strip()
     extra = ""
     if not metric and not text:
-        if all_count == 0 and filtered_count == 0:
+        if custom_empty or (all_count == 0 and filtered_count == 0):
             extra = "(空)"
         else:
             extra = f"detail={_short_reco(detail)}"
@@ -560,47 +572,81 @@ def format_reco_lines(step: Step) -> list[str]:
 def format_reco_list(
     parsed: ParsedLog, task_id: int | None = None, px: str | None = None
 ) -> str:
-    """`flow --list-reco` 的整段文本；`task_id` 给定时只取该任务判定窗口内的记录。"""
-    attempts = list(parsed.attempts)
-    if task_id is not None:
-        if px is None:
-            seen_px = sorted(
-                {
-                    step.px
-                    for step in [*parsed.steps, *parsed.events]
-                    if step.task_id == task_id and step.px
-                }
+    """`flow --list-reco` 的整段文本；`task_id` 给定时只取该任务判定窗口内的记录。
+
+    正常以 `reco [result=]` 为准；过滤后一条都没有时才回退到 `Node.Recognition.*` 事件总线
+    （事件自带 `task_id`，不要求 `attempt_span`）。两条来源不混用，fallback 时第一行会标明来源。
+    """
+    if task_id is not None and px is None:
+        seen_px = sorted(
+            {
+                step.px
+                for step in [
+                    *parsed.steps,
+                    *parsed.events,
+                    *parsed.reco_event_attempts,
+                ]
+                if step.task_id == task_id and step.px
+            }
+        )
+        if len(seen_px) > 1:
+            return (
+                f"无法唯一归属 task {task_id}：日志里该 task_id 出现在 "
+                f"{'、'.join(seen_px)} 多个进程；请加 --pid <进程> 再查。"
             )
-            if len(seen_px) > 1:
-                return (
-                    f"无法唯一归属 task {task_id}：日志里该 task_id 出现在 "
-                    f"{'、'.join(seen_px)} 多个进程；请加 --pid <进程> 再查。"
-                )
-            if seen_px:
-                px = seen_px[0]
-        if px is not None:
-            attempts = [a for a in attempts if a.px == px]
-        if parsed.attempt_span is None:
+        if seen_px:
+            px = seen_px[0]
+
+    attempts = list(parsed.attempts)
+    if px is not None:
+        attempts = [a for a in attempts if a.px == px]
+    event_attempts = [
+        event
+        for event in parsed.reco_event_attempts
+        if (task_id is None or event.task_id == task_id)
+        and (px is None or event.px == px)
+    ]
+
+    fallback = False
+    if task_id is not None:
+        if parsed.attempt_span is not None:
+            lo, hi = parsed.attempt_span
+            attempts = [a for a in attempts if lo <= a.ts <= hi]
+        else:
+            attempts = []
+        if not attempts and event_attempts:
+            attempts = event_attempts
+            fallback = True
+        if parsed.attempt_span is None and not attempts:
             message = (
                 f"无法归属到 task {task_id}：日志里没有该 task 的起始/结束或 "
-                "Node.NextList 记录，未列出识别记录；用 --pid 或完整日志再试。"
+                "Node.NextList 记录，也没有可用的 Node.Recognition.* 事件；"
+                "用 --pid 或完整日志再试。"
             )
             if parsed.stats.reco_truncated_skipped:
                 message += (
                     f"\n另有 {parsed.stats.reco_truncated_skipped} 条识别记录被裁断未列出"
                 )
             return message
-        lo, hi = parsed.attempt_span
-        attempts = [a for a in attempts if lo <= a.ts <= hi]
+    elif not attempts and event_attempts:
+        attempts = event_attempts
+        fallback = True
+
     attempts.sort(key=lambda step: step.ts)
     lines: list[str] = []
+    if fallback:
+        header = "由 Node.Recognition.* 事件还原（日志里没有 reco [result=]）"
+        if task_id is not None:
+            header += f"；task_id={task_id}"
+        lines.append(header)
+    expanded = 0
     for step in attempts:
-        lines.extend(format_reco_lines(step))
+        rendered = format_reco_lines(step)
+        expanded += len(rendered)
+        lines.extend(rendered)
         if step.texts and not step.reco_detail:
-            # 无 detail 的历史/合成记录：至少把已抓到的文本带上，不猜分数。
             lines[-1] += "  text=" + short(step.texts)
-    expanded = len(lines)
-    if not lines:
+    if not attempts:
         lines.append("没有识别记录（reco [result=]）。")
     lines.append(
         f"共 {len(attempts)} 条顶层识别记录（展开后 {expanded} 行）"

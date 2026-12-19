@@ -59,8 +59,12 @@
   `filtered` 数。OCR / TemplateMatch 有 `detail.best` 时分数和文本只取 `best`；`best=null` 才从
   `detail.all` 取最高分的那一条，且分数和文本来自同一条——OCR 的 `all` 里常有同页无关的更高分文本。
   ColorMatch / FeatureMatch 用 `count`；`And` / `Or` 的嵌套 `detail` 递归输出子算法，不给顶层总分；
-  `Custom` / `DirectHit` 按实际 `detail` 显示，不猜。导出行尾被裁断的记录由
-  `ParseStats.truncated_skipped` 在末尾统一提示。
+  `Custom` / `DirectHit` 按实际 `detail` 显示，不猜。导出行尾被裁断的 `reco` 由
+  `ParseStats.reco_truncated_skipped` 在末尾提示；`--pid` 只统计本进程的裁断，不串别的进程。
+  日志里一条 `reco [result=]` 都没有时（agent 进程常见，只有事件总线）回退
+  `Node.Recognition.Succeeded/Failed`：只取终态，不取 `Starting` / `RecognitionNode.*`；
+  `!!!OnEventNotify!!!` 与 `ctx_event_sink` 的同一次识别按 `(Px, reco_id)` 去重、优先保留
+  `OnEventNotify` 版本；Custom 的 `detail.all[].detail` 为空时显示 `(空)`，不代表有实际识别内容。
 - **`--task-id` 严格过滤 + 任务判定窗口**：`steps` 与事件都按 `task_id` 过滤；框架级事件
   （`Task timeout` / `invalid node id` / `node not completed`，没有 `task_id`）改用**判定窗口**归属——
   下界是本任务第一步，上界优先取**它自己的 `task end`**（任务失败后框架不再为它记东西），

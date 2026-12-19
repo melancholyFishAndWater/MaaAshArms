@@ -80,6 +80,28 @@ def check_flow_diagnostics() -> list[str]:
             px=px,
         )
 
+    def event_reco(
+        ts: str,
+        status: str,
+        details: dict,
+        *,
+        px: str = "Px1",
+        ctx: bool = False,
+    ) -> str:
+        """构造一条终态 `Node.Recognition.*` 事件（OnEventNotify 或 ctx_event_sink）。"""
+        payload = json_module.dumps(details, ensure_ascii=False)
+        if ctx:
+            msg = (
+                f"ctx_event_sink [message=Node.Recognition.{status}] "
+                f"[details_json={payload}] [trans_arg=true]"
+            )
+        else:
+            msg = (
+                f"!!!OnEventNotify!!! [handle=true] "
+                f"[msg=Node.Recognition.{status}] [details={payload}]"
+            )
+        return raw(ts, msg, px=px)
+
     out: list[str] = []
 
     # 1) 时间戳回跳：行要按时间重排，两条都要在
@@ -653,6 +675,149 @@ def check_flow_diagnostics() -> list[str]:
         False,
         "list-reco 指定 --pid 时不用别的进程 task start 拉早窗口",
     )
+
+    # 事件总线 fallback：没有 reco 时读 Node.Recognition.Succeeded/Failed；OnEventNotify 与
+    # ctx_event_sink 同 (Px, reco_id) 只留 On 版本；--keep-internal 才保留内部识别。
+    event_log = "\n".join(
+        [
+            event_reco(
+                "00:50:01.000",
+                "Failed",
+                {
+                    "focus": None,
+                    "name": "FactoryChooseNumber",
+                    "reco_id": 9001,
+                    "task_id": 100,
+                    "reco_details": {
+                        "algorithm": "Custom",
+                        "box": None,
+                        "detail": {
+                            "all": [{"box": [0, 0, 0, 0], "detail": ""}],
+                            "best": None,
+                            "filtered": [],
+                        },
+                        "name": "FactoryChooseNumber",
+                        "reco_id": 9001,
+                    },
+                },
+            ),
+            event_reco(
+                "00:50:02.000",
+                "Succeeded",
+                {
+                    "focus": None,
+                    "name": "CustomSucceeded",
+                    "reco_id": 9002,
+                    "task_id": 100,
+                    "reco_details": {
+                        "algorithm": "Custom",
+                        "box": None,
+                        "detail": {"detail": "ok"},
+                        "name": "CustomSucceeded",
+                        "reco_id": 9002,
+                    },
+                },
+            ),
+            event_reco(
+                "00:50:01.000",
+                "Failed",
+                {
+                    "focus": None,
+                    "name": "CtxDuplicate",
+                    "reco_id": 9001,
+                    "task_id": 100,
+                    "reco_details": {
+                        "algorithm": "Custom",
+                        "box": None,
+                        "detail": None,
+                        "name": "CtxDuplicate",
+                        "reco_id": 9001,
+                    },
+                },
+                ctx=True,
+            ),
+            event_reco(
+                "00:50:03.000",
+                "Failed",
+                {
+                    "focus": None,
+                    "name": "recognition/OCR/abc",
+                    "reco_id": 9003,
+                    "task_id": 100,
+                    "reco_details": {
+                        "algorithm": "OCR",
+                        "box": None,
+                        "detail": {"all": [], "best": None, "filtered": []},
+                        "name": "recognition/OCR/abc",
+                        "reco_id": 9003,
+                    },
+                },
+            ),
+            event_reco(
+                "00:50:04.000",
+                "Failed",
+                {
+                    "focus": None,
+                    "name": "OtherPxEvent",
+                    "reco_id": 9004,
+                    "task_id": 100,
+                    "reco_details": {
+                        "algorithm": "Custom",
+                        "box": None,
+                        "detail": None,
+                        "name": "OtherPxEvent",
+                        "reco_id": 9004,
+                    },
+                },
+                px="Px2",
+            ),
+        ]
+    )
+    event_fallback = render_flow(
+        event_log,
+        options=FlowOptions(task_id=100, px="Px1"),
+        list_reco=True,
+    )
+    assert isinstance(event_fallback, str)
+    _contains(
+        event_fallback,
+        "由 Node.Recognition.* 事件还原",
+        "list-reco 无 reco 时回退事件总线",
+    )
+    _contains(event_fallback, "FactoryChooseNumber", "事件 fallback 列出 Failure")
+    _contains(event_fallback, "Custom", "事件 fallback 保留 Custom 算法")
+    _contains(event_fallback, "(空)", "事件 fallback 的 Custom 空 detail 显示 (空)")
+    _contains(event_fallback, "task_id=100", "事件 fallback 标注 task_id")
+    _eq("CtxDuplicate" in event_fallback, False, "OnEventNotify 与 ctx 同 reco_id 只留一条")
+    _eq(
+        "recognition/OCR/abc" in event_fallback,
+        False,
+        "事件 fallback 默认过滤内部识别",
+    )
+    _eq("OtherPxEvent" in event_fallback, False, "事件 fallback --pid 过滤别的进程")
+    keep_internal_events = render_flow(
+        event_log,
+        options=FlowOptions(task_id=100, px="Px1", keep_internal=True),
+        list_reco=True,
+    )
+    assert isinstance(keep_internal_events, str)
+    _contains(
+        keep_internal_events,
+        "recognition/OCR/abc",
+        "事件 fallback --keep-internal 保留内部识别",
+    )
+
+    bad_reco = raw("00:51:00.000", "reco [result={truncated", "Px2")
+    filtered_trunc = render_flow(
+        bad_reco, options=FlowOptions(px="Px1"), list_reco=True
+    )
+    assert isinstance(filtered_trunc, str)
+    _eq("裁断未列出" in filtered_trunc, False, "--pid 不串别的进程的 reco 截断统计")
+    own_trunc = render_flow(
+        bad_reco, options=FlowOptions(px="Px2"), list_reco=True
+    )
+    assert isinstance(own_trunc, str)
+    _contains(own_trunc, "裁断未列出", "本进程的 reco 截断仍提示")
 
     out.append(
         "  回跳重排 / 仅事件模式（4 条识别合成步骤）/ 派发链模式（只剩 Node.NextList）/ "

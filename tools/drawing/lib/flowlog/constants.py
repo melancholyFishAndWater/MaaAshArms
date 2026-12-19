@@ -141,6 +141,16 @@ TASKER_TASK_RE = re.compile(
 ACTION_FAILED_RE = re.compile(
     r"\[msg=Node\.Action\.Failed\]\s*\[details=(\{.*\})\]\s*$"
 )
+# 事件总线版识别结果（只在没有 `reco [result=]` 时兜底）：`!!!OnEventNotify!!!` 与 agent 客户端
+# `ctx_event_sink` 各一条。只取终态；`Node.RecognitionNode.*` 与 `Node.Recognition.Starting` 不取。
+# 同一次识别按 `(Px, reco_id)` 去重，优先保留字段更完整的 OnEventNotify 版本。
+RECO_EVENT_ON_RE = re.compile(
+    r"\[msg=Node\.Recognition\.(Succeeded|Failed)\]\s*\[details=(\{.*\})\]\s*$"
+)
+RECO_EVENT_CTX_RE = re.compile(
+    r"\[message=Node\.Recognition\.(Succeeded|Failed)\]\s*"
+    r"\[details_json=(\{.*\})\]\s*(?:\[[^\]]*\]\s*)?$"
+)
 ACTION_FAILED_DEDUP_SECONDS = 1.0
 # agent 缺位：Custom 回调没注册时框架打的两条 ERR。只在"引用了回调名但没人注册"时出现，
 # 所以有它就是硬证据；反过来没有它不代表 agent 在场（回调注册了但抛异常/返回 false 不打这两条）。

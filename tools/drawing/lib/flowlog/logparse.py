@@ -35,6 +35,8 @@ from .constants import (
     PIPE_FAILED_NAME_RE,
     PIPE_FAILED_TASK_FIELD_RE,
     RECO_RE,
+    RECO_EVENT_CTX_RE,
+    RECO_EVENT_ON_RE,
     TASKER_TASK_RE,
     TASK_END_RE,
     TASK_START_RE,
@@ -135,12 +137,16 @@ def _read_lines(source: Any, stats: ParseStats) -> list[str]:
     return lines
 
 
-def _count_truncated(msg: str, stats: ParseStats) -> None:
+def _count_truncated(
+    msg: str, stats: ParseStats, line_px: str, target_px: str | None
+) -> None:
     """行首对上了但整条对不上 → 导出按字节裁过，这条记录读不出来。"""
     for head, pattern in TRUNCATION_HEADS:
         if head in msg and not pattern.search(msg):
             stats.truncated_skipped += 1
-            if head == "reco [result=":
+            if head == "reco [result=" and (
+                target_px is None or line_px == target_px
+            ):
                 stats.reco_truncated_skipped += 1
             return
 
@@ -308,6 +314,10 @@ def parse_log(
     #   task_failed = 任务确实终止失败的时刻，元素是 (ts, task_id)。
     pipeline_failures: list[tuple[datetime, str, int | None, str]] = []
     task_failed: list[tuple[datetime, int | None]] = []
+    # `Node.Recognition.Succeeded/Failed` 事件总线记录：OnEventNotify 优先，ctx_event_sink 兜底。
+    # 只在 `--list-reco` 的 `reco [result=]` 为空时使用；正常画图不读这两份。
+    event_reco_on: list[Step] = []
+    event_reco_ctx: list[Step] = []
 
     def attach_parent(step: Step, px: str, *, allow_walk: bool = True) -> Step:
         """给一步贴上父节点与候选表；三层退回，取不到就留空（图上写"未记录"）。
@@ -398,6 +408,41 @@ def parse_log(
                 step.jumps = list(record.jumps)
                 step.parent_source = "nextlist"
         return step
+
+    def event_reco_step(
+        ts: datetime, status: str, details: dict, px: str
+    ) -> Step | None:
+        """一条终态识别事件 → `Step`；`reco_details` 提供算法、box 与 detail。"""
+        if not isinstance(details, dict):
+            return None
+        raw = details.get("reco_details")
+        if not isinstance(raw, dict):
+            return None
+        name = str(raw.get("name") or details.get("name") or "")
+        if INTERNAL_NAME_RE.match(name) and not keep_internal:
+            return None
+        rid = details.get("reco_id")
+        if not isinstance(rid, int):
+            rid = raw.get("reco_id")
+        rid = rid if isinstance(rid, int) else None
+        task = details.get("task_id")
+        task = task if isinstance(task, int) else None
+        detail = raw.get("detail")
+        texts: list[str] = []
+        collect_texts(detail, texts)
+        return Step(
+            ts=ts,
+            name=name,
+            completed=status == "Succeeded",
+            reco_id=rid,
+            task_id=task,
+            algorithm=str(raw.get("algorithm") or ""),
+            box=raw.get("box"),
+            texts=texts,
+            kind="hit" if status == "Succeeded" else "miss",
+            reco_detail=detail,
+            px=px,
+        )
 
     for raw in _read_lines(path, stats):
         m = LINE_RE.match(raw.rstrip("\n"))
@@ -620,6 +665,32 @@ def parse_log(
             )
             continue
 
+        # 事件总线版识别终态：`!!!OnEventNotify!!!` 优先，`ctx_event_sink` 兜底。
+        mo = RECO_EVENT_ON_RE.search(msg)
+        if mo:
+            if target_px is not None and line_px != target_px:
+                continue
+            try:
+                details = json.loads(mo.group(2))
+            except json.JSONDecodeError:
+                continue
+            step = event_reco_step(ts, mo.group(1), details, line_px)
+            if step is not None:
+                event_reco_on.append(step)
+            continue
+        mc = RECO_EVENT_CTX_RE.search(msg)
+        if mc:
+            if target_px is not None and line_px != target_px:
+                continue
+            try:
+                details = json.loads(mc.group(2))
+            except json.JSONDecodeError:
+                continue
+            step = event_reco_step(ts, mc.group(1), details, line_px)
+            if step is not None:
+                event_reco_ctx.append(step)
+            continue
+
         # 动作结果
         ma = ACTION_RE.search(msg)
         if ma:
@@ -769,7 +840,7 @@ def parse_log(
             continue
 
         # 上面全不匹配：可能是被导出裁断的记录
-        _count_truncated(msg, stats)
+        _count_truncated(msg, stats, line_px, target_px)
 
     if task_id is not None:
         # 严格过滤，不回退成"保留全部事件"：兜底会把别的任务的失败收尾画进单任务图里。
@@ -808,6 +879,23 @@ def parse_log(
                 dropped += 1
         stats.events_dropped = dropped
         out.events = kept
+
+    # 事件总线的同一识别在 OnEventNotify / ctx_event_sink 各有一条：按 (Px, reco_id) 去重，
+    # OnEventNotify 先入表，保留它更完整的字段；没有 reco_id 的退化成 (Px, name, ts)。
+    event_merged: list[Step] = []
+    event_seen: set[tuple] = set()
+    for step in [*event_reco_on, *event_reco_ctx]:
+        key = (
+            (step.px, step.reco_id)
+            if step.reco_id is not None
+            else (step.px, step.name, step.ts)
+        )
+        if key in event_seen:
+            continue
+        event_seen.add(key)
+        event_merged.append(step)
+    event_merged.sort(key=lambda step: step.ts)
+    out.reco_event_attempts = event_merged
 
     # `--task-id` 时识别记录没有自带归属，先在正常/仅事件任务判定窗口可用时记下；
     # `_synthesize_steps()` 如果自己又夹了更窄的窗口，会覆盖成实际过滤用的那一段。
