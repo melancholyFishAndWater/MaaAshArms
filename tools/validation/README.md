@@ -112,9 +112,11 @@ python tools/drawing/cli.py cases --help
 python tools/perf/cli.py bench --help
 python tools/perf/cli.py bench --selftest                     # 性能基准（合成）：18 项（不建资源）
 python tools/perf/cli.py rounds --help
-python tools/perf/cli.py rounds --selftest                    # 性能基准（真实日志）：25 项
+python tools/perf/cli.py rounds --selftest                    # 性能基准（真实日志）：30 项
 python tools/perf/cli.py waits --help
 python tools/perf/cli.py waits --selftest                     # 等待审计：57 项（不读日志、不碰 git）
+python tools/logs/cli.py selftest                            # 本地日志检索：35 项（不读真实日志、不写文件）
+python tools/recognition-cost/cli.py selftest                 # 识别成本：47 项（不写文件）
 ```
 
 **通过判据**  
