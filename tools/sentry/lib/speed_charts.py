@@ -178,8 +178,13 @@ def render_speed_chart(report: Any, out_path: str, *, min_panels: int = 2) -> tu
         base_y = HEADER + rows * (PANEL_H + PANEL_GAP)
         d.text((MARGIN, base_y), "版本轴对应表（保留完整 Release，不合并 GUI / CI 版本）", font=f_panel, fill=(26, 43, 74))
         for i, version in enumerate(report.versions):
-            cell = next(c for c in report.cells.values() if c.version == version)
-            d.text((MARGIN, base_y + 26 + i * 18), f"{axis_labels[i]}  {cell.release}", font=f_axis, fill=(96, 104, 122))
+            release = report.release_of(version) if hasattr(report, "release_of") else ""
+            d.text(
+                (MARGIN, base_y + 26 + i * 18),
+                f"{axis_labels[i]}  {release or version}",
+                font=f_axis,
+                fill=(96, 104, 122),
+            )
 
     d.text(
         (MARGIN, height - 26),

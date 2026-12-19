@@ -114,6 +114,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     command = arguments[0]
     if command == "selftest":
+        # selftest 没有自己的参数；把 --help/未知参数交给 argparse，避免
+        # `selftest --help` 直接跑完整自检（4–6 秒、还带临时文件副作用）。
+        if arguments[1:]:
+            parser.parse_args([command, *arguments[1:]])
         try:
             from .lib.selftest import run_selftest
         except ImportError:
@@ -129,6 +133,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if command == "context":
         # context 复用 task-failure 的报告体，只换默认排序：按运行量排，且不限行数。
         forwarded = [*CONTEXT_DEFAULTS, *forwarded]
+    if any(arg in {"-h", "--help"} for arg in forwarded):
+        # 帮助是纯本地输出，不应创建/竞争 report.lock，也不该被并发提示污染。
+        return report_main(forwarded, f"{parser.prog} {command}")
     try:
         with report_common.report_run_guard():
             return report_main(forwarded, f"{parser.prog} {command}")

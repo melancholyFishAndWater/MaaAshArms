@@ -224,7 +224,16 @@ def check_speed_report() -> list[str]:
     write_json(report, buffer)
     _contains(buffer.getvalue(), '"min_count"', "json 报告带门槛参数")
 
-    # 10) 毫秒/秒的人读格式
+    # 10) --task 过滤后版本轴里可能只剩空列：JSON 不能因 next(...) 抛 StopIteration
+    filtered_rows = rows + [row("Gift", rel("beta.3"), 50.0, 4)]
+    filtered = build_speed_report(filtered_rows, last=0, task_filter="Training")
+    buffer = _io.StringIO()
+    write_json(filtered, buffer)
+    filtered_json = buffer.getvalue()
+    _contains(filtered_json, '"version": "v1.0.0-beta.3"', "过滤后版本轴保留全局版本")
+    _contains(filtered_json, '"release": ""', "没有格子的版本轴项给空 Release")
+
+    # 11) 毫秒/秒的人读格式
     _eq(format_ms(801.1), "801.1ms", "亚秒级用 ms")
     _eq(format_ms(246134.0), "246.1s", "超秒级换算成 s")
 

@@ -253,6 +253,10 @@ def survey(
     没有批量接口（`sentry issue events --json` 是精简视图、没有 context），所以只能一个 issue 一次
     `issue view`——实测一次 ~7 s，12 个 issue 就是 ~90 s，进度必须打出来。
     """
+    if events and not issues:
+        # 历史事件只能按 issue + event 指定；在发起 issue list / issue view 前就拒绝，
+        # 否则用户要等完整轮询结束才看到这条参数错误。
+        raise ValueError("--event 需要同时给 --issue（例：--issue PYTHON-2H --event <id>）。")
     if issues:
         wanted = [i.strip().upper() for i in issues if i.strip()]
         event_ids = [e.strip() for e in (events or []) if e.strip()]
@@ -312,7 +316,4 @@ def survey(
             report_common.show_progress(f"[{index}/{len(rows)}] {short} …", quiet=False)
         found.append(survey_issue(sentry, short, verbose=verbose, timeout=timeout))
 
-    if events:
-        # 没给 --issue 时无法把事件 id 映射到 short_id（历史事件只能按 issue + event 指定）
-        raise ValueError("--event 需要同时给 --issue（例：--issue PYTHON-2H --event <id>）。")
     return found

@@ -688,7 +688,7 @@ def collect_report(
                     else "窗口内没有能解析出版本号的 release，检查 config.json 的 release_pattern。"
                 )
             )
-        return build_report(
+        report = build_report(
             {"task_total": totals, "task_status": statuses},
             versions=versions,
             period=artifact.period,
@@ -699,6 +699,26 @@ def collect_report(
             reverse=reverse,
             limit=limit,
             min_samples=min_samples,
+        )
+        # 与在线路径一致：discover_versions 多带一个更早版本作为 Δpp 基准，
+        # 但它不属于用户要求的展示窗口（--versions N）。
+        display_versions = versions[:versions_count]
+        return TrendReport(
+            versions=list(display_versions),
+            period=report.period,
+            rows=report.rows,
+            task_filter=report.task_filter,
+            detailed_task_stats=(
+                [
+                    stat
+                    for stat in report.detailed_task_stats
+                    if stat.version in set(display_versions)
+                ]
+                if report.detailed_task_stats
+                else None
+            ),
+            provenance=report.provenance,
+            min_samples=report.min_samples,
         )
 
     if sentry_command is None:

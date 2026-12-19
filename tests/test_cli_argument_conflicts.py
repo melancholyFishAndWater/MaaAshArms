@@ -2,6 +2,7 @@
 import pytest
 from tools.drawing.lib.cases import cli as cases
 from tools.drawing.lib.flowlog import cli as flow
+from tools.sentry import cli as sentry_cli
 from tools.sentry.lib.evidence_lib import cli as evidence
 
 
@@ -59,3 +60,10 @@ def test_no_log_allows_implicit_log_defaults(monkeypatch):
     monkeypatch.setattr(evidence.report_common, "resolve_sentry_command", stop)
     with pytest.raises(Reached):
         evidence.main(["--no-log"])
+
+
+def test_sentry_selftest_help_does_not_run_selftest(capsys):
+    with pytest.raises(SystemExit) as result:
+        sentry_cli.main(["selftest", "--help"])
+    assert result.value.code == 0
+    assert "零网络的纯逻辑自检" in capsys.readouterr().out
