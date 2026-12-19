@@ -345,7 +345,7 @@ def _get_build_items_now(context: Context, image: np.ndarray) -> list[__BuildIte
     # 3.2) 标记全局建造对象列是否已被使用
     temp_col_used = np.zeros(len(_global_build_items), dtype=np.bool_)
 
-    # 4) 反转行遍历 减少重复匹配的可能性
+    # 4.1) 反转行遍历 减少重复匹配的可能性
     for i, item in enumerate(reversed(build_items)):
         # 反转列遍历
         for j, old_item in enumerate(reversed(_global_build_items)):
@@ -359,6 +359,9 @@ def _get_build_items_now(context: Context, image: np.ndarray) -> list[__BuildIte
                 temp_table[i, j] = True
                 break  # 全局唯一 跳过剩余列遍历
 
+    # 4.2) 反转行列
+    temp_table = temp_table[::-1, ::-1]
+
     # 5) 更新全局对象列表 新对象优先
     for i, item in enumerate(build_items):
         # 若不存在 则追加
@@ -367,10 +370,11 @@ def _get_build_items_now(context: Context, image: np.ndarray) -> list[__BuildIte
         # 存在 更新新对象 保留特殊变量
         else:
             j = np.argmax(temp_table[i])
-            old_item = _global_build_items[j]
-            new_item = cast(__BuildItem, item)
-            new_item.will_be_rewarded = old_item.will_be_rewarded
-            _global_build_items[j] = new_item
+            # old_item = _global_build_items[j]
+            # new_item = cast(__BuildItem, item)
+            # new_item.will_be_rewarded = old_item.will_be_rewarded
+            # _global_build_items[j] = new_item
+            # BUG
 
     # 6) log
     log.debug("获取建造对象列表: " + ", ".join([f"{i}" for i in build_items]))
