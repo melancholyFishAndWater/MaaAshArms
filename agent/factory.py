@@ -1,7 +1,6 @@
+import numpy as np
 from re import search
-from typing import Any, Optional, Literal
-from maa.event_sink import NotificationType
-from numpy import ndarray
+from typing import Optional, Literal, cast
 from datetime import datetime, timedelta
 
 from maa.agent.agent_server import AgentServer
@@ -39,7 +38,7 @@ class __BuildItem:
     def __init__(
         self,
         box: Rect,
-        image: ndarray,
+        image: np.ndarray,
     ) -> None:
         """
         建造对象
@@ -48,17 +47,17 @@ class __BuildItem:
 
         Args:
             box (Rect): 红叉 box
-            image (ndarray): 当时图片
+            image (np.ndarray): 当时图片
         """
 
         # 常量
         self._box: Rect = box
-        self._image: ndarray = image
+        self._image: np.ndarray = image
         self._created_at: datetime = datetime.now()  # 创建时间戳
         # 惰性变量
-        self._dolls_image: Optional[ndarray] = None
+        self._dolls_image: Optional[np.ndarray] = None
         self._time: Optional[tuple[int, int]] = None
-        # 其他变量
+        # 特殊变量
         self.will_be_rewarded: bool = False  # 将被领取标志
 
     def __str__(self) -> str:
@@ -181,12 +180,12 @@ class __BuildItem:
         )
         return result is not None and result.hit
 
-    def __get_dolls_image(self) -> ndarray:
+    def __get_dolls_image(self) -> np.ndarray:
         """
         获取 dolls 图片
 
         Returns:
-            ndarray: dolls 图片
+            np.ndarray: dolls 图片
         """
         if self._dolls_image is not None:
             return self._dolls_image
@@ -274,11 +273,11 @@ class __BuildItemNow(__BuildItem):
     通过红叉位置获取建造对象的 dolls 图片和耗时显示的数字
     """
 
-    def __init__(self, box: Rect, image: ndarray) -> None:
+    def __init__(self, box: Rect, image: np.ndarray) -> None:
         """
         Args:
             box (Rect): 红叉 box
-            image (ndarray): 图片
+            image (np.ndarray): 图片
         """
 
         super().__init__(
@@ -302,7 +301,7 @@ class __BuildItemNow(__BuildItem):
         raise AttributeError("不允许访问 will_be_rewarded 属性")
 
 
-def _get_build_items_now(context: Context, image: ndarray) -> list[__BuildItemNow]:
+def _get_build_items_now(context: Context, image: np.ndarray) -> list[__BuildItemNow]:
     """
     惰性返回建造对象列表，可能为空列表（没有红叉）
 
@@ -310,13 +309,13 @@ def _get_build_items_now(context: Context, image: ndarray) -> list[__BuildItemNo
 
     Args:
         context (Context): 上下文
-        image (ndarray): 图片
+        image (np.ndarray): 图片
 
     Returns:
         list[__BuildItem]: 建造对象列表
     """
 
-    # 识别与校验
+    # 1) 识别与校验
     result = context.run_recognition_direct(
         JRecognitionType.TemplateMatch,
         JTemplateMatch(
@@ -331,46 +330,54 @@ def _get_build_items_now(context: Context, image: ndarray) -> list[__BuildItemNo
         log.debug("未识别到红叉，返回空建造对象列表")
         return []
 
-    # 初始化 动态建造对象列表
-    build_items = []
+    # 2) 初始化 动态建造对象列表
+    build_items: list[__BuildItemNow] = []
     for i in result.filtered_results:
         assert type(i) == TemplateMatchResult
         box = i.box
         build_items.append(__BuildItemNow(box=box, image=image))
 
-    # 更新 全局建造对象列表
-    for i in build_items:
-        if not any((j.is_same_to(context, i) for j in _global_build_items)):
-            log.debug(f"添加全局建造对象: {i}")
-            _global_build_items.append(i)
+    # 3.1) 初始化临时表 行为当前建造对象列表，列为全局建造对象列表
+    temp_table = np.zeros(
+        (len(build_items), len(_global_build_items)),
+        dtype=np.bool_,
+    )
+    # 3.2) 标记全局建造对象列是否已被使用
+    temp_col_used = np.zeros(len(_global_build_items), dtype=np.bool_)
 
-    # log
+    # 4) 反转行遍历 减少重复匹配的可能性
+    for i, item in enumerate(reversed(build_items)):
+        # 反转列遍历
+        for j, old_item in enumerate(reversed(_global_build_items)):
+            # 若当前列已有匹配，跳过
+            if temp_col_used[j]:
+                continue
+
+            # 若匹配成功，标记临时表并跳过剩余列遍历
+            if item.is_same_to(context, old_item):
+                temp_col_used[j] = True
+                temp_table[i, j] = True
+                break  # 全局唯一 跳过剩余列遍历
+
+    # 5) 更新全局对象列表 新对象优先
+    for i, item in enumerate(build_items):
+        # 若不存在 则追加
+        if not temp_table[i].any():
+            _global_build_items.append(item)
+        # 存在 更新新对象 保留特殊变量
+        else:
+            j = np.argmax(temp_table[i])
+            old_item = _global_build_items[j]
+            new_item = cast(__BuildItem, item)
+            new_item.will_be_rewarded = old_item.will_be_rewarded
+            _global_build_items[j] = new_item
+
+    # 6) log
     log.debug("获取建造对象列表: " + ", ".join([f"{i}" for i in build_items]))
     log.debug(
         "当前全局建造对象列表: " + ", ".join([f"{i}" for i in _global_build_items])
     )
     return build_items
-
-
-# ---------- sink ----------
-
-
-# # 注册 sink
-# # 每轮 FactoryBranchHome 都会清空动态建造对象列表，避免误操作
-# @AgentServer.context_sink()
-# class FactoryBranchHomeSink(ContextEventSink):
-#     def on_node_next_list(
-#         self,
-#         context: Context,
-#         noti_type: NotificationType,
-#         detail: ContextEventSink.NodeNextListDetail,
-#     ):
-#         if (
-#             detail.name == "FactoryBranchHome"
-#             and noti_type == NotificationType.Starting
-#         ):
-#             _build_items.clear()
-#             log.debug(f"{detail.name} 清空动态建造对象列表")
 
 
 # ---------- reco ----------
