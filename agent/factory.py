@@ -529,11 +529,13 @@ class FactoryChooseNumberReco(CustomRecognition):
             return None
 
         # 3) 建造对象
-        choose_build = next(
-            (i for i in build_items if i.get_state(context) == "choose_number"),
-            None,
-        )
-        if choose_build is None:
+        choose_build = None
+        for i in build_items:
+            state = i.get_state(context)
+            if state == "choose_number" or state == "build_button":
+                choose_build = i
+                break
+        else:
             log.debug(f"{argv.node_name} 没有找到处于选择建造数量的建造对象")
             return None
 
