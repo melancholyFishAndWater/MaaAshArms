@@ -9,6 +9,7 @@
         "desc": "订单工厂任务",
         "next": [
             "FactoryStopDaily",
+            "[JumpBack]FactoryInit",
             "[JumpBack]BaseProbeBlackPage",
             "FactoryBranchHome",
             "FactoryEnterHome",
@@ -16,6 +17,11 @@
             "[JumpBack]BaseReturnHome",
             "FactoryStopLocked"
         ]
+    },
+    "FactoryInit": {
+        "desc": "[once][jp] 初始化 agent 变量",
+        "action": "Custom",
+        "custom_action": "FactoryInitAct"
     },
     // 终止动作-每日
     "FactoryStopDaily": {

@@ -24,7 +24,7 @@ BUILD_NUMBER_INTERVAL = 75
 
 # 建造数
 _build_number: int = 1
-# 建造过的次数 本次任务+今日次数(启用每日一次时)
+# 本次任务建造过的次数/今日次数(启用每日一次时)
 built_times: int = 0
 # 总建造对象列表
 _global_build_items: list["__BuildItem"] = []
@@ -380,7 +380,22 @@ def _get_build_items_now(context: Context, image: np.ndarray) -> list[__BuildIte
     return build_items
 
 
-# ---------- reco ----------
+# ---------- Init ----------
+
+
+# 初始化变量
+@AgentServer.custom_action("FactoryInitAct")
+class FactoryInitAct(CustomAction):
+    def run(
+        self, context: Context, argv: CustomAction.RunArg
+    ) -> CustomAction.RunResult | bool:
+        global _build_number, _global_build_items
+        _build_number = 1
+        _global_build_items = []
+        return True
+
+
+# -------------------- reco --------------------
 
 
 # 是否可以领取
@@ -676,7 +691,7 @@ class FactoryClickStartReco(CustomRecognition):
         return offset(FINAL_BOX, FINAL_OFFSET)
 
 
-# ---------- action ----------
+# -------------------- action --------------------
 
 
 # 建造成功 建造数自增
