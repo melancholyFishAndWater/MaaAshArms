@@ -17,9 +17,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("inspect", help="日志概览、任务索引和原文检索（JSON）", add_help=False)
+    commands.add_parser("selftest", help="纯逻辑自检（不读日志、不写文件）", add_help=False)
     if not arguments or arguments[0] in {"-h", "--help"}:
         parser.print_help()
         return 0
+    if arguments[0] == "selftest":
+        from tools.logs.lib.selftest import main as selftest_main
+        return selftest_main(arguments[1:])
     if arguments[0] != "inspect":
         parser.error(f"未知子命令：{arguments[0]}")
     from tools.logs.lib.inspect import main as inspect_main

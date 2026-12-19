@@ -6,6 +6,7 @@ import json
 import re
 import sys
 from collections import Counter
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -61,75 +62,146 @@ def _pid(value: str) -> str:
     return value
 
 
-def _files(paths: Sequence[str]) -> list[Path]:
+def _dedupe_paths(paths: Iterable[Path]) -> list[Path]:
     found: dict[str, Path] = {}
-    for text in paths:
-        path = Path(text).expanduser().resolve(strict=True)
-        candidates = path.rglob("*.log") if path.is_dir() else [path]
-        for candidate in candidates:
-            if candidate.is_file():
-                resolved = candidate.resolve(strict=True)
-                found[str(resolved).casefold()] = resolved
+    for path in paths:
+        found.setdefault(str(path).casefold(), path)
     return sorted(found.values(), key=lambda path: str(path).casefold())
 
 
-def _lines(path: Path, warnings: list[str]) -> list[LogLine]:
-    rows: list[LogLine] = []
+def _files(paths: Sequence[str]) -> list[Path]:
+    candidates: list[Path] = []
+    for text in paths:
+        path = Path(text).expanduser().resolve(strict=True)
+        for candidate in path.rglob("*.log") if path.is_dir() else [path]:
+            if candidate.is_file():
+                candidates.append(candidate.resolve(strict=True))
+    return _dedupe_paths(candidates)
+
+
+def _iter_rows(texts: Iterable[str], warnings: list[str],
+               source: str | Path | None = None) -> Iterator[LogLine]:
     previous: datetime | None = None
     replacements = 0
+    for number, raw in enumerate(texts, 1):
+        text = raw.rstrip("\r\n")
+        replacements += text.count("\ufffd")
+        header = parse_header(text)
+        if header.format != "unknown":
+            previous = header.ts
+        yield LogLine(number, previous, header.level, header.pid, text,
+                      header.format, header.client, header.marker, header.channel)
+    if replacements and source is not None:
+        warnings.append(f"{source}: UTF-8 解码含 {replacements} 个替换字符（可能为原文字符）")
+
+
+def _lines(path: Path, warnings: list[str]) -> list[LogLine]:
     with path.open(encoding="utf-8-sig", errors="replace") as handle:
-        for number, raw in enumerate(handle, 1):
-            text = raw.rstrip("\r\n")
-            replacements += text.count("\ufffd")
-            header = parse_header(text)
-            if header.format != "unknown":
-                previous = header.ts
-            rows.append(LogLine(number, previous, header.level, header.pid, text,
-                                header.format, header.client, header.marker, header.channel))
-    if replacements:
-        warnings.append(f"{path}: UTF-8 解码含 {replacements} 个替换字符（可能为原文字符）")
-    return rows
+        return list(_iter_rows(handle, warnings, path))
 
 
 def _stamp(value: datetime | None) -> str | None:
     return value.isoformat(timespec="milliseconds") if value else None
 
 
-def _matches(row: LogLine, args: argparse.Namespace) -> bool:
+def _task_ids(text: str) -> set[int]:
+    return {int(match.group(1)) for match in _TASK.finditer(text)}
+
+
+def _compile_node(node: str | None) -> re.Pattern[str] | None:
+    return re.compile(r"(?<![\w])" + re.escape(node) + r"(?![\w])") if node else None
+
+
+def _matches(row: LogLine, args: argparse.Namespace,
+             node_re: re.Pattern[str] | None = None) -> bool:
     if args.t_from and (row.ts is None or row.ts < args.t_from):
         return False
     if args.t_to and (row.ts is None or row.ts > args.t_to):
         return False
     if args.pid and row.pid != args.pid:
         return False
-    if args.task_id is not None and args.task_id not in {int(m.group(1)) for m in _TASK.finditer(row.text)}:
-        return False
-    if args.node and not re.search(r"(?<![\w])" + re.escape(args.node) + r"(?![\w])", row.text):
+    if args.task_id is not None and ("task_id" not in row.text
+                                     or args.task_id not in _task_ids(row.text)):
         return False
     if args.contains is not None and args.contains not in row.text:
         return False
-    return not args.level or row.level in args.level
+    if args.level and row.level not in args.level:
+        return False
+    if args.node:
+        if args.node not in row.text:
+            return False
+        pattern = node_re if node_re is not None else _compile_node(args.node)
+        if pattern is None or not pattern.search(row.text):
+            return False
+    return True
 
 
 def _excerpt(row: LogLine, max_chars: int) -> dict[str, Any]:
     return {"line": row.line, "text": row.text[:max_chars], "truncated": len(row.text) > max_chars}
 
 
-def _inventory(path: Path, rows: list[LogLine]) -> dict[str, Any]:
-    stamps = [row.ts for row in rows if row.ts is not None]
-    clients = sorted({row.client for row in rows if row.client})
-    evidence = []
-    for client in clients:
-        row = next(row for row in rows if row.client == client)
-        evidence.append({"client": client, "line": row.line, "marker": row.marker})
+def _context_excerpts(rows: list[LogLine], index: int, row: LogLine,
+                      max_chars: int, context: int) -> list[dict[str, Any]]:
+    if context <= 0:
+        return []
+    nearby = rows[max(0, index - context):index + 1 + context]
+    return [_excerpt(candidate, max_chars) for candidate in nearby if candidate.line != row.line]
+
+
+def _inventory_stats(texts: Iterable[str], warnings: list[str],
+                     source: str | Path | None = None) -> dict[str, Any]:
+    formats: Counter[str] = Counter()
+    levels: Counter[str] = Counter()
+    client_evidence: dict[str, tuple[int, str | None]] = {}
+    previous: datetime | None = None
+    first_ts: datetime | None = None
+    last_ts: datetime | None = None
+    replacements = 0
+    line_count = 0
+    for number, raw in enumerate(texts, 1):
+        line_count = number
+        text = raw.rstrip("\r\n")
+        replacements += text.count("\ufffd")
+        header = parse_header(text)
+        if header.format != "unknown":
+            previous = header.ts
+        formats[header.format] += 1
+        if header.level:
+            levels[header.level] += 1
+        if previous is not None:
+            if first_ts is None:
+                first_ts = previous
+            last_ts = previous
+        if header.client and header.client not in client_evidence:
+            client_evidence[header.client] = (number, header.marker)
+    if replacements and source is not None:
+        warnings.append(f"{source}: UTF-8 解码含 {replacements} 个替换字符（可能为原文字符）")
+    clients = sorted(client_evidence)
     return {
-        "formats": dict(sorted(Counter(row.format for row in rows).items())),
+        "formats": dict(sorted(formats.items())),
         "client": clients[0] if len(clients) == 1 else "mixed" if clients else "unknown",
-        "client_evidence": evidence,
-        "path": str(path), "size": path.stat().st_size, "line_count": len(rows),
-        "first_ts": _stamp(stamps[0]) if stamps else None,
-        "last_ts": _stamp(stamps[-1]) if stamps else None,
-        "levels": dict(sorted(Counter(row.level for row in rows if row.level).items())),
+        "client_evidence": [
+            {"client": client, "line": client_evidence[client][0], "marker": client_evidence[client][1]}
+            for client in clients
+        ],
+        "line_count": line_count,
+        "first_ts": _stamp(first_ts),
+        "last_ts": _stamp(last_ts),
+        "levels": dict(sorted(levels.items())),
+    }
+
+
+def _inventory(path: Path, warnings: list[str]) -> dict[str, Any]:
+    with path.open(encoding="utf-8-sig", errors="replace") as handle:
+        stats = _inventory_stats(handle, warnings, path)
+    return {
+        "formats": stats["formats"],
+        "client": stats["client"],
+        "client_evidence": stats["client_evidence"],
+        "path": str(path), "size": path.stat().st_size, "line_count": stats["line_count"],
+        "first_ts": stats["first_ts"],
+        "last_ts": stats["last_ts"],
+        "levels": stats["levels"],
         "image_directories": [str(path.parent / name) for name in ("vision", "on_error") if (path.parent / name).is_dir()],
     }
 
@@ -226,17 +298,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     warnings: list[str] = []
     items: list[dict[str, Any]] = []
     search_total = 0
+    node_re = _compile_node(args.node)
     try:
         files = _files(args.paths)
         for path in files:
-            rows = _lines(path, warnings)
             if args.view == "inventory":
-                items.append(_inventory(path, rows))
-            elif args.view == "tasks":
+                items.append(_inventory(path, warnings))
+                continue
+            rows = _lines(path, warnings)
+            if args.view == "tasks":
                 items.extend(_tasks(path, rows, args, warnings))
             else:
                 for index, row in enumerate(rows):
-                    if not _matches(row, args):
+                    if not _matches(row, args, node_re):
                         continue
                     position = search_total
                     search_total += 1
@@ -245,11 +319,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     item = {"path": str(path), "ts": _stamp(row.ts), "level": row.level,
                             "pid": row.pid, "format": row.format, "client": row.client,
                             "channel": row.channel, **_excerpt(row, args.max_chars)}
-                    item["context"] = [
-                        _excerpt(r, args.max_chars)
-                        for r in rows[max(0, index - args.context):index + 1 + args.context]
-                        if r.line != row.line
-                    ]
+                    item["context"] = _context_excerpts(
+                        rows, index, row, args.max_chars, args.context)
                     items.append(item)
     except (OSError, ValueError) as error:
         parser.error(str(error))
