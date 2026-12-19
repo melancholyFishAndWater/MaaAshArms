@@ -471,7 +471,7 @@ class FactoryClickCharacterReco(CustomRecognition):
                 )
                 result2 = context.run_recognition_direct(
                     JRecognitionType.TemplateMatch,
-                    JTemplateMatch(["Factory/Busy.png"], roi=roi),
+                    JTemplateMatch(["Factory/ChooseCharacter/Busy.png"], roi=roi),
                     argv.image,
                 )
                 if not result2 or not result2.hit:
@@ -550,7 +550,7 @@ class FactoryChooseNumberReco(CustomRecognition):
         try:
             d = parse_params(argv.custom_recognition_param, "once_build_number")
             number = d["once_build_number"]
-            assert type(number) == int and number > 0
+            assert type(number) == int and number > 0 and number <= 10
         except Exception as e:
             log.warn(f"{argv.node_name} 解析参数失败: {e!r}, 使用默认建造数 1")
             number = 1
