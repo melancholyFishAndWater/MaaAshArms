@@ -463,17 +463,15 @@ class FactoryClickCharacterReco(CustomRecognition):
 # 即：满足建造次数 或 全忙碌则结束
 @AgentServer.custom_recognition("FactoryCheckTaskEndReco")
 class FactoryCheckTaskEndReco(CustomRecognition):
-    __max_build_times: Optional[int] = None
-
     def get_max_build_times(self, argv: CustomRecognition.AnalyzeArg) -> int:
         try:
             d = parse_params(argv.custom_recognition_param, "build_times")
-            self.__max_build_times = d["build_times"]
-            assert type(self.__max_build_times) == int and self.__max_build_times > 0
+            number = d["build_times"]
+            assert type(number) == int and number > 0
         except Exception as e:
             log.warn(f"{argv.node_name} 解析参数失败: {e!r}")
-            self.__max_build_times = 3
-        return self.__max_build_times
+            number = 3
+        return number
 
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
