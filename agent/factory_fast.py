@@ -88,7 +88,9 @@ class TaskFastFactoryAct(CustomAction):
         return context.override_pipeline(
             {
                 "FactoryClickSkip": {"enabled": True},
-                "FactoryChooseNumber": {"index": 9},  # 一次造10个(0~9)
+                "FactoryChooseNumber": {
+                    "custom_recognition_param": {"once_build_number": 10},  # 一次造10个
+                },
                 "FactoryClickCreateOrder": {
                     "roi": [560, 347, 255, 246]  # 调整roi 防止点到其他创建
                 },
