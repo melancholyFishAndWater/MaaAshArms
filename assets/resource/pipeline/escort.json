@@ -69,7 +69,7 @@
     /* -------------------- 通用探测 -------------------- */
     // 有防卫局名字
     "EscortProbeHomeName": {
-        "desc": "[end] 有防卫局名字 可能有获得一览页面",
+        "desc": "[end] 有防卫局主页标题 可能有获得一览页面",
         "recognition": "TemplateMatch",
         "template": "Escort/HomeName.png",
         "roi": [
@@ -148,7 +148,7 @@
     },
     // 有可交付任务
     "EscortProbeRewardable": {
-        "desc": "[end] 可领取奖励",
+        "desc": "[end] 有交付文字（reward 行可点）",
         "recognition": "TemplateMatch",
         "template": "Escort/Rewardable.png",
         "method": 10001,
