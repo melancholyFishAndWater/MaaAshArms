@@ -1,4 +1,4 @@
-"""武装押运路线一览页的"站号大数字"识别（试验模块，**未接入 `agent/main.py`**）。
+"""武装押运路线一览页的"站号大数字"识别（由 `agent/train.py` 的 `TrainEnterFormationReco.analyze` 局部导入，不需要在 `agent/main.py` 注册）。
 
 ## 目标
 
