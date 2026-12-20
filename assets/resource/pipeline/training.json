@@ -131,6 +131,7 @@
     /* -------------------- jp动作-返回 -------------------- */
     "TrainingClickBack": {
         "desc": "[jp] 从关卡内返回",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "TrainingProbeBack",
