@@ -220,7 +220,7 @@
             -40,
             -40
         ],
-        "post_delay": 1000, // INFO 点击领取后固定等待领奖结算/翻页；原值 2000 未实测
+        "post_delay": 2000, // INFO 工具 waits 结论 keep；日志实测 200 ms 与当前配置不符，不能据此缩短
         "next": [
             "TrainGetRewardSuccess",
             "TrainClickReward",
