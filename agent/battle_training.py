@@ -323,6 +323,14 @@ class TrainingInitAct(CustomAction):
             context.run_action_direct(JActionType.StopTask, JStopTask())
             return True
 
+        # INFO 直接 post_task 不走 interface 的面板覆写，在 task 级补胜利记录链
+        ov = context.override_pipeline(
+            {"BattleProbeWinEnd": {"next": ["TrainingUpdateBattleWin"]}}
+        )
+        if not ov:
+            log.error(f"{argv.node_name} 注入 BattleProbeWinEnd.next 失败")
+            return False
+
         return True
 
 
