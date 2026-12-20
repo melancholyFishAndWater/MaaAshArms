@@ -1,6 +1,6 @@
 {
     "option": {
-        "acticity_A": {
+        "activity_A": {
             "label": "A也暂停",
             "description": "启用后, 即使战斗胜利, 但取得A评价也结束任务",
             "type": "switch",
