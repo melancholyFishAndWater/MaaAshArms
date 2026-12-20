@@ -279,11 +279,12 @@ class TrainProbeStatusReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> Rect | None:
-        global _targets, _move_up
+        global _targets, _move_up, _can_not_enter_number
         # 提取变量
         node_name = argv.node_name
         _targets.clear()
         _move_up = True
+        _can_not_enter_number = None
 
         attach = {}
         try:
@@ -427,7 +428,9 @@ class TrainEnterFormationReco(CustomRecognition):
         import numpy as np
         from train_station import extract_station_digits
 
+        global _can_not_enter_number
         node_name = argv.node_name
+        _can_not_enter_number = None
         if (
             _targets
             and _current_info_name in _targets.keys()
@@ -524,7 +527,6 @@ class TrainEnterFormationReco(CustomRecognition):
                 continue
 
             # 9) 赋值
-            global _can_not_enter_number
             _can_not_enter_number = i_2 - 1
 
 
@@ -535,23 +537,32 @@ class TrainProbeEnterFailedReco(CustomRecognition):
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
         global _can_not_enter_number
-        if _can_not_enter_number is not None:
+        number = _can_not_enter_number
+        if number is None:
+            return
 
-            # 尝试移除
+        # INFO 先消费状态：即使 _targets 里没有可直接删除的项，也本节点命中，
+        # 否则 [JumpBack]TrainMoveUp 会无上限弹回 TrainBranchAcceptPage.next
+        _can_not_enter_number = None
+        bucket = _targets.get(_current_info_name)
+        if bucket is None:
+            log.warn(
+                f"{argv.node_name} {_current_info_name} 不在优先路线配置中，跳过移除"
+            )
+        elif len(bucket) > 1:
             try:
-                if len(_targets[_current_info_name]) > 1:
-                    _targets[_current_info_name].remove(_can_not_enter_number)
-                else:
-                    del _targets[_current_info_name]
-            except Exception as e:
-                log.error(
-                    f"{argv.node_name} 从 {_targets} 中移除 {_current_info_name} 站点 {_can_not_enter_number} 错误: {e!r}"
+                bucket.remove(number)
+                log.debug(f"{argv.node_name} 将站点 {number} 设置为不可发车")
+            except ValueError:
+                log.warn(
+                    f"{argv.node_name} 站点 {number} 不在 {_current_info_name} 的候选 {bucket} 中"
                 )
-                raise
-
-            log.debug(f"{argv.node_name} 将站点 {_can_not_enter_number} 设置为不可发车")
-            _can_not_enter_number = None
-            return DEFAULT_HIT_BOX
+        else:
+            _targets.pop(_current_info_name, None)
+            log.debug(
+                f"{argv.node_name} 移除 {_current_info_name} 的唯一候选站点 {number}"
+            )
+        return DEFAULT_HIT_BOX
 
 
 # ----- 领取 -----
