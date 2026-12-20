@@ -214,8 +214,8 @@
         "action": "Click",
         "rate_limit": 3000,
         "next": [
-            "EscortBranchNoPlus",
             "[JumpBack]BaseBranchError",
+            "EscortBranchNoPlus",
             "EscortProbeHomeName", // INFO 防止点到其他区域 窗口消失导致卡死
             "EscortChooseRecommend"
         ],
