@@ -108,6 +108,7 @@
     },
     /* -------------------- 动作-领取 -------------------- */
     // INFO 点蓝标标签
+    // INFO 蓝标模板 30×30；x-47 / y+53 / w+11 / h+9 把落点移到标签可点区
     "SikuClickBlueMark": {
         "desc": "点击有蓝色标记的标签",
         "recognition": "And",
@@ -130,6 +131,8 @@
         ]
     },
     // INFO 点领取按钮
+    // INFO ColorMatch 只判左侧橙色奖励角标，[1036,566] 是右侧详情栏固定领取按钮，不从 ColorMatch 框取点
+    // INFO 2026-12-16 01:49:17 日志 ColorMatch box=[18,141,87,97] → point=[1036,566] 成功
     "SikuClickRewardButton": {
         "desc": "[end] 点击领取按钮区域",
         "recognition": "ColorMatch", // INFO 颜色匹配是否切换页面成功
