@@ -10,7 +10,7 @@
         "next": [
             "FeiduBranchHome",
             "[JumpBack]FeiduEnterHome",
-            "FeiduProbeEnterLoading",
+            "[JumpBack]FeiduProbeEnterLoading",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseReturnHome",
             "FeiduStopLocked"
