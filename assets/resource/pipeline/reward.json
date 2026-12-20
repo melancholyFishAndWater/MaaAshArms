@@ -47,15 +47,14 @@
             "MissionStopUnrewardable"
         ]
     },
-    // 终止动作-没有任务奖励
+    // end动作-没有任务奖励
     "MissionStopUnrewardable": {
         "desc": "[end] 没有任务奖励",
         "recognition": "And",
         "all_of": [
             "MissionProbeRewardable"
         ],
-        "inverse": true,
-        "action": "StopTask"
+        "inverse": true
     },
     /* -------------------- 动作-进入主页 -------------------- */
     "MissionEnterHome": {
