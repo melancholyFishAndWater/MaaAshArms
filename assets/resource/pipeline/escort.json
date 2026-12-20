@@ -253,6 +253,7 @@
             73
         ],
         "action": "Click",
+        "post_wait_freezes": 1000, // INFO 等确认弹窗关闭、主页标题稳定；max_hit 保持 10
         "timeout": 30000, // 低配机适应
         "rate_limit": 3000,
         "next": [
