@@ -293,14 +293,17 @@ class TrainingInitAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        global battle_targets
+        global battle_targets, selected_level_name
         try:
             attach = parse_attach(context, argv)
         except Exception as e:
             log.error(f"{argv.node_name} 参数解析失败: {e}")
             return False
 
+        # INFO agent 进程跨 task 常驻，每次任务初始化必须复位上一轮完成状态
         battle_targets.clear()
+        _done_targets.clear()
+        selected_level_name = ""
         battle_targets.update({k: v for k, v in attach.items() if v != "不进行"})
         if len(battle_targets) == 0:
             log.info(f"{argv.node_name} 未选择任何训练所关卡，任务结束")
