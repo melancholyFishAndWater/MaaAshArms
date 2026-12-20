@@ -27,10 +27,10 @@ _build_number: int = 1
 # 本次任务建造过的次数/今日次数(启用每日一次时) 在 store 中初始化
 built_times: int = 0
 # 总建造对象列表
-_global_build_items: list["__BuildItem"] = []
+_global_build_items: list["_BuildItem"] = []
 
 
-class __BuildItem:
+class _BuildItem:
     """
     建造对象 所有变量只与创建瞬间有关
     """
@@ -60,7 +60,8 @@ class __BuildItem:
         self._dolls_image: Optional[np.ndarray] = None
         self._time: Optional[tuple[int, int]] = None
         # 特殊变量
-        self.will_be_rewarded: bool = False  # 将被领取标志
+        if type(self) is _BuildItem:
+            self.will_be_rewarded: bool = False  # 将被领取标志
 
     def __str__(self) -> str:
         return f"__BuildItem(id={id(self)}, created_at={self._created_at})"
@@ -201,7 +202,7 @@ class __BuildItem:
         self._dolls_image = self._image[y : y + h, x : x + w]
         return self._dolls_image
 
-    def update(self, item: "__BuildItem") -> None:
+    def update(self, item: "_BuildItem") -> None:
         """
         将调用对象的成员，更新两个对象共有的成员
 
@@ -211,7 +212,7 @@ class __BuildItem:
         for i in self.__dict__.keys() & item.__dict__.keys():
             self.__dict__[i] = item.__dict__[i]
 
-    def is_same_to(self, context: Context, to: "__BuildItem") -> bool:
+    def is_same_to(self, context: Context, to: "_BuildItem") -> bool:
         """
         判断当前建造对象是否与给定的建造对象相同
 
@@ -278,7 +279,7 @@ class __BuildItem:
             return "rewardable"
 
 
-class __BuildItemNow(__BuildItem):
+class _BuildItemNow(_BuildItem):
     """
     此刻图片中的建造对象
 
@@ -317,7 +318,7 @@ class __BuildItemNow(__BuildItem):
         raise AttributeError("不允许访问 will_be_rewarded 属性")
 
 
-def _get_build_items_now(context: Context, image: np.ndarray) -> list[__BuildItemNow]:
+def _get_build_items_now(context: Context, image: np.ndarray) -> list[_BuildItemNow]:
     """
     惰性返回建造对象列表，可能为空列表（没有红叉）
 
@@ -347,11 +348,11 @@ def _get_build_items_now(context: Context, image: np.ndarray) -> list[__BuildIte
         return []
 
     # 2) 初始化 动态建造对象列表
-    build_items: list[__BuildItemNow] = []
+    build_items: list[_BuildItemNow] = []
     for i in result.filtered_results:
         assert type(i) == TemplateMatchResult
         box = i.box
-        build_items.append(__BuildItemNow(box=box, image=image))
+        build_items.append(_BuildItemNow(box=box, image=image))
 
     # 3.1) 初始化临时表 行为当前建造对象列表，列为全局建造对象列表
     temp_table = np.zeros(
@@ -382,7 +383,7 @@ def _get_build_items_now(context: Context, image: np.ndarray) -> list[__BuildIte
     for i, item in enumerate(build_items):
         # 若不存在 则追加
         if not temp_table[i].any():
-            new_item = __BuildItem(item.box, item.image)
+            new_item = _BuildItem(item.box, item.image)
             new_item.update(item)
             _global_build_items.append(new_item)
         # 存在 更新新对象 保留特殊变量
