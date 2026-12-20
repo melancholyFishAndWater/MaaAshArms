@@ -118,6 +118,7 @@
     //     "recognition": "",
     //     "roi": []
     // },
+    // INFO 无识别；仅在 ShopProbeHome 命中后点击左侧固定导航位 (153,576)
     "ShopEnterBattle": {
         "desc": "[once][jp] 进入作战企划室",
         "max_hit": 1,
@@ -135,6 +136,7 @@
     },
     "ShopClickBattleBox": {
         "desc": "[jp] 点击进入作战企划室区域",
+        "max_hit": 2, // INFO 与 ShopEnterBattle 同一落点的兜底，限次防连点
         "target": [
             153,
             576
@@ -262,6 +264,7 @@
     },
     "ShopClickTapBox": {
         "desc": "[jp] 点击tap区域",
+        "max_hit": 30, // INFO 与 BaseClickTapBox 一致；无识别兜底点击空白区，限次防连点
         "action": "Click",
         "target": [
             640,
