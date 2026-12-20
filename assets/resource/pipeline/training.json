@@ -183,11 +183,11 @@
         "max_hit": 10,
         "recognition": "Custom",
         "custom_recognition": "TrainingEnterFormationReco",
-        "custom_recognition_param": {
-            "level": "六"
-        },
         "action": "Click",
         "post_delay": 2000,
+        "focus": {
+            "Node.PipelineNode.Failed": "训练所难度参数缺失 任务失败"
+        },
         "next": [
             "TaskReplay",
             "[JumpBack]BaseBranchError",
