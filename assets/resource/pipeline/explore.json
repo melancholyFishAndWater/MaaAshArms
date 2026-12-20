@@ -58,6 +58,7 @@
     "ExploreProbeNoTimes": {
         "desc": "[end] 没有探索次数",
         "recognition": "OCR",
+        // TODO 待截取「0/7」或「无次数」模板后改用 TemplateMatch，避免数字子串误判
         "expected": "0",
         "replace": [
             [
