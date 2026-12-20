@@ -112,7 +112,7 @@
     },
     /* -------------------- 工作-作战企划室 -------------------- */
     // INFO 进入作战企划室
-    // TODO
+    // TODO 改用 TemplateMatch
     // "ShopProbeBattleDaily": {
     //     "desc": "[end] 检测作战企划室每日一次",
     //     "recognition": "",
@@ -156,6 +156,7 @@
         ]
     },
     // 点击免费礼包
+    // TODO 文字位置不定，改用 TemplateMatch
     "ShopProbeBattleFreeText": {
         "desc": "[end] 有免费文字",
         "recognition": "OCR",
