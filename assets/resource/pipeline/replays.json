@@ -168,9 +168,9 @@
             "[JumpBack]BaseBranchError"
         ]
     },
-    /* -------------------- 结束分支-金属不足 -------------------- */
+    /* -------------------- 结束分支-体力不足 -------------------- */
     "ReplaysBranchMetalFinish": {
-        "desc": "金属不足结束",
+        "desc": "体力不足结束",
         "recognition": "OCR",
         "expected": "体力不足",
         "roi": [
@@ -187,16 +187,16 @@
             "[JumpBack]BaseBranchError"
         ]
     },
-    // 金属不足 任务结束
+    // 体力不足 任务结束
     "ReplaysStopMetalFinish": {
-        "desc": "[end] 金属不足 任务结束",
+        "desc": "[end] 体力不足 任务结束",
         "recognition": "And",
         "all_of": [
             "BattleProbeFormation"
         ],
         "action": "StopTask",
         "focus": {
-            "Node.Action.Succeeded": "金属不足，任务结束"
+            "Node.Action.Succeeded": "体力不足，任务结束"
         }
     },
     /* -------------------- 分支-正常结束 -------------------- */
