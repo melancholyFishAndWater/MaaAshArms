@@ -91,6 +91,7 @@
             "FeiduProbeHomeButtom"
         ],
         "action": "Click",
+        // INFO 点击「进入废都」后等主页退出、加载页出现：原 post_wait_freezes: 2000 在改为 jp 动作时换成固定 2.5s（0.5s 低配余量）；加载页由 FeiduProbeEnterLoading 继续等待
         "post_delay": 2500
     },
     /* -------------------- 分支-废都主页 -------------------- */
