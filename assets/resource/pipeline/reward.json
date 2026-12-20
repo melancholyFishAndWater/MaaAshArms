@@ -44,11 +44,11 @@
         "next": [
             "MissionEnterHome",
             "[JumpBack]BaseBranchError",
-            "MissionStopUnrewardable"
+            "MissionProbeUnrewardable"
         ]
     },
     // end动作-没有任务奖励
-    "MissionStopUnrewardable": {
+    "MissionProbeUnrewardable": {
         "desc": "[end] 没有任务奖励",
         "recognition": "And",
         "all_of": [
