@@ -34,6 +34,7 @@
     "TrainingInit": {
         "desc": "[once][jp] 训练所初始化",
         "max_hit": 1,
+        /*
         // INFO 调试默认值
         "attach": {
             "战斗演习": "不进行",
@@ -41,6 +42,7 @@
             "拓展训练": "六",
             "资源筹备": "六"
         },
+        */
         "action": "Custom",
         "custom_action": "TrainingInitAct"
     },
