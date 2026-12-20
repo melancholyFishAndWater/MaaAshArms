@@ -196,7 +196,10 @@
         ]
     },
     /* -------------------- 动作-战斗胜利 -------------------- 
-    INFO 战斗失败，直接结束任务，我感觉没问题 见 BattleStopLoseEnd
+    INFO 训练所胜利记录链：TrainingUpdateBattleWin -> TrainingDailyUpdate
+    INFO 入口由 TrainingInitAct 在 TaskTraining 内覆写 BattleProbeWinEnd.next 注入
+    INFO 无 recognition（DirectHit），不是全局战斗胜利钩子
+    INFO 战斗失败，直接结束任务，见 BattleStopLoseEnd
     */
     "TrainingUpdateBattleWin": {
         "desc": "训练所战斗胜利",
