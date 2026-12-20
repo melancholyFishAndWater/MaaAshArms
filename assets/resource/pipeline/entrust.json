@@ -273,10 +273,10 @@
         "recognition": "Custom",
         "custom_recognition": "EntrustChooseLevelReco",
         "target_offset": [
-            -64,
-            87,
-            -64,
-            2
+            -94,
+            90,
+            -10,
+            0
         ],
         "action": "Click",
         "post_wait_freezes": 1000,
