@@ -141,6 +141,15 @@ class TrainingStopTaskEndReco(CustomRecognition):
             if all((i in _done_targets for i in battle_targets)):
                 return DEFAULT_HIT_BOX
 
+        # INFO TrainingEnterOne 的 max_hit 是命中次数；用尽后按今日无可练收口。
+        # 必须放在常规完成校验之后，避免覆盖正常的 _done_targets 判定。
+        if len(battle_targets) > 0 and context.get_hit_count("TrainingEnterOne") >= 4:
+            missing = [i for i in battle_targets if i not in _done_targets]
+            log.warn(
+                f"{argv.node_name} TrainingEnterOne 已用尽 max_hit=4，按今日无可练结束；未完成目标: {missing}"
+            )
+            return DEFAULT_HIT_BOX
+
 
 # 识别关卡名 返回还有挑战次数的关卡名字box
 @AgentServer.custom_recognition("TrainingEnterOneReco")
