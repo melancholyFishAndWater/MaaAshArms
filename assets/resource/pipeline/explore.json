@@ -11,8 +11,8 @@
             "ExploreBranchHome",
             "ExploreEnterHome",
             "[JumpBack]BattleEnterHome",
-            "[JumpBack]BaseReturnHome",
-            "[JumpBack]BaseBranchError"
+            "[JumpBack]BaseBranchError",
+            "[JumpBack]BaseReturnHome"
         ]
     },
     /* -------------------- 动作-探索主页 -------------------- */
