@@ -18,6 +18,7 @@ from maa.context import (
 from maa.pipeline import JStopTask, JTarget, JTemplateMatch, JOCR, JSwipe
 
 from agentlog import log
+from direct import ocr
 from rect import DEFAULT_HIT_BOX, to_tuple
 from params import parse_attach
 
@@ -264,14 +265,16 @@ class TrainProbeStatusReco(CustomRecognition):
             stutus (_TrainStatus): 列车状态
         """
 
-        name_result = context.run_recognition_direct(
-            JRecognitionType.OCR,
+        name_result = ocr(
+            context,
             JOCR(_ROUTE_LIST, roi=roi, roi_offset=(-150, -5, 57, 45)),
             image,
         )
-        assert name_result and name_result.hit
-        assert name_result.best_result and type(name_result.best_result) == OCRResult
-        _train_list.append(_Train(stutus, name_result.best_result.text))
+        if name_result is None:
+            log.warn(f"路线名识别失败，按 unknow 记录该 {stutus} 列车")
+            _train_list.append(_Train(stutus, "unknow"))
+            return
+        _train_list.append(_Train(stutus, name_result.text.replace("路线", "")))
 
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
