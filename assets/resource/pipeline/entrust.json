@@ -220,6 +220,7 @@
         "max_hit": 10,
         "recognition": "Custom",
         "custom_recognition": "EntrustEnterStageReco",
+        // INFO target 缺省 true（Self）= 本节点 OCR 返回的大关名文本框中心；实测 box [611,288,91,25] → point (633,303) 可进入大关页
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
