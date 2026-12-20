@@ -118,6 +118,7 @@
             63
         ],
         "next": [
+            "TrainStopStatusError",
             "TrainStopAllBusy",
             "[JumpBack]TrainBranchRewardable",
             "[JumpBack]TrainBranchAcceptable",
@@ -132,6 +133,17 @@
         "action": "StopTask",
         "focus": {
             "Node.Action.Succeeded": "全部列车忙碌 任务结束"
+        }
+    },
+    // 终止动作-列车状态读取失败
+    "TrainStopStatusError": {
+        "desc": "[end] 列车状态读取失败",
+        "recognition": "Custom",
+        "custom_recognition": "TrainStopStatusErrorReco",
+        "action": "Custom",
+        "custom_action": "BaseTaskStopErrorAct",
+        "focus": {
+            "Node.Action.Failed": "列车状态读取失败 任务结束"
         }
     },
     /* -------------------- 1-分支-领取奖励 -------------------- */
