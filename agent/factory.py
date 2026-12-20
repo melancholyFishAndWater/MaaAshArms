@@ -1,6 +1,6 @@
 import numpy as np
 from re import search
-from typing import Optional, Literal, cast
+from typing import Optional, Literal
 from datetime import datetime, timedelta
 
 from maa.agent.agent_server import AgentServer
@@ -28,6 +28,10 @@ _build_number: int = 1
 built_times: int = 0
 # 总建造对象列表
 _global_build_items: list["_BuildItem"] = []
+# 将被领取的对象
+_will_be_rewarded_item: Optional["_BuildItem"] = None
+# 最新选择建造数量 的命中框
+_choose_number_hit_box: Optional[tuple[int, int, int, int]] = None
 
 
 class _BuildItem:
@@ -59,9 +63,6 @@ class _BuildItem:
         # 惰性变量
         self._dolls_image: Optional[np.ndarray] = None
         self._time: Optional[tuple[int, int]] = None
-        # 特殊变量
-        if type(self) is _BuildItem:
-            self.will_be_rewarded: bool = False  # 将被领取标志
 
     def __str__(self) -> str:
         return f"__BuildItem(id={id(self)}, created_at={self._created_at})"
@@ -306,14 +307,6 @@ class _BuildItemNow(_BuildItem):
     def image(self):
         return self._image
 
-    @property
-    def will_be_rewarded(self):
-        """
-        Raises:
-            AttributeError: 不允许访问
-        """
-        raise AttributeError("不允许访问 will_be_rewarded 属性")
-
 
 def _get_build_items_now(context: Context, image: np.ndarray) -> list[_BuildItemNow]:
     """
@@ -387,9 +380,7 @@ def _get_build_items_now(context: Context, image: np.ndarray) -> list[_BuildItem
         else:
             j = np.argmax(temp_table[i])
             global_item = _global_build_items[j]
-            temp_bool = global_item.will_be_rewarded
             global_item.update(item)
-            global_item.will_be_rewarded = temp_bool
 
     # 6) log
     log.debug("获取建造对象列表: " + ", ".join([f"{i}" for i in build_items]))
@@ -408,10 +399,11 @@ class FactoryInitAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        global _build_number, _global_build_items, _choose_number_hit_box
+        global _build_number, _global_build_items, _choose_number_hit_box, _will_be_rewarded_item
         _build_number = 1
         _global_build_items.clear()
         _choose_number_hit_box = None
+        _will_be_rewarded_item = None
         return True
 
 
@@ -448,7 +440,8 @@ class FactoryClickRewardReco(CustomRecognition):
         log.debug(f"{argv.node_name} 找到全局建造对象: {global_item}")
 
         # 给 FactoryGetRewardNextAct 用
-        global_item.will_be_rewarded = True
+        global _will_be_rewarded_item
+        _will_be_rewarded_item = global_item
 
         return item.box
 
@@ -558,9 +551,6 @@ class FactoryClickCancelChooseReco(CustomRecognition):
 
         # 3) 返回
         return item.box
-
-
-_choose_number_hit_box: Optional[tuple[int, int, int, int]] = None
 
 
 # 返回选择建造数 应该点击的位置
@@ -709,12 +699,10 @@ class FactoryClickRewardEndAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        for i in _global_build_items.copy():
-            # 从全局对象列表删除
-            if not i.will_be_rewarded:
-                continue
-            _global_build_items.remove(i)
-            break
+        global _will_be_rewarded_item
+        if _will_be_rewarded_item is not None:
+            _global_build_items.remove(_will_be_rewarded_item)
+            _will_be_rewarded_item = None
         else:
-            log.debug(f"{argv.node_name} 未找到将要领取奖励的建造对象")
+            log.debug(f"{argv.node_name} 没有要领取的建造对象")
         return True
