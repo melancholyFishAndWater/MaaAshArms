@@ -128,8 +128,8 @@
             222
         ],
         "count": 300,
-        "target": "ActivityClickDifficulty",
-        "target_offset": [
+        "roi": "ActivityClickDifficulty",
+        "roi_offset": [
             -15,
             -15,
             30,
