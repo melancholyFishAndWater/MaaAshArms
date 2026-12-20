@@ -701,13 +701,21 @@ class TrainProbeAcceptInfoButtonReco(CustomRecognition):
             log.debug(f"{node_name} 候选词充足，跳过使用备选候选词")
             return
 
+        # 有未识别状态的路线且不在列表底部：先让父节点继续滚动扫描
+        unknown_routes = [
+            i for i in reversed(_ROUTE.keys()) if i not in self.route_status
+        ]
+        if unknown_routes and not _in_info_bottom(context, argv.image):
+            log.debug(f"{node_name} 路线状态未知，先滚动扫描: {unknown_routes}")
+            return None
+
         # 依次匹配备选关卡
         for i in reversed(_ROUTE.keys()):
 
-            # 未获得该路线状态 匹配结束
+            # 未获得该路线状态 匹配下一个
             if i not in self.route_status.keys():
-                log.debug(f"{node_name} 未获得路线 {i} 状态，跳过返回")
-                break
+                log.debug(f"{node_name} 未获得路线 {i} 状态，跳过")
+                continue
 
             # 路线未解锁 匹配下一个
             if not self.route_status[i]:
