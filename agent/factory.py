@@ -240,9 +240,7 @@ class _BuildItem:
 
     def get_state(
         self, context: Context
-    ) -> Literal[
-        "busy", "rewardable", "unknown", "choose_number", "building", "build_button"
-    ]:
+    ) -> Literal["rewardable", "unknown", "choose_number", "building", "build_button"]:
         """
         与现在相比，获取建造对象状态
 
@@ -250,8 +248,7 @@ class _BuildItem:
             context (Context): 上下文
 
         Returns:
-            Literal["busy", "rewardable", "unknown", "choose_number", "building", "build_button"]: 建造对象的状态
-                - busy: 正在建造中
+            Literal["rewardable", "unknown", "choose_number", "building", "build_button"]: 建造对象的状态
                 - rewardable: 可领取
                 - unknown: 未知状态
                 - build_button: 有建造按钮
@@ -274,7 +271,7 @@ class _BuildItem:
         elif datetime.now() < self._created_at + timedelta(
             minutes=time_[0], seconds=time_[1]
         ):
-            return "busy"
+            return "building"
         else:
             return "rewardable"
 
@@ -531,7 +528,7 @@ class FactoryCheckTaskEndReco(CustomRecognition):
 
         # 全部忙碌 结束
         if len(_global_build_items) >= 3:
-            if all((i.get_state(context) == "busy" for i in _global_build_items)):
+            if all((i.get_state(context) == "building" for i in _global_build_items)):
                 log.info(f"全部建造槽位处于忙碌，任务结束")
                 return DEFAULT_HIT_BOX
 
