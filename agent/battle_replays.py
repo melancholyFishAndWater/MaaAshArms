@@ -10,7 +10,7 @@ from rect import DEFAULT_HIT_BOX
 # 自律完成次数
 _finish_count = 0
 # 最大完成次数
-_max_count = 5
+_max_count = 0
 
 
 # ---------- Reco ----------
@@ -39,14 +39,14 @@ class ReplaysInitAct(CustomAction):
     ) -> CustomAction.RunResult | bool:
         global _finish_count, _max_count
         _finish_count = 0
-        _max_count = 5
+        _max_count = 0
 
         try:
             p = parse_params(argv.custom_action_param, "times")
             _max_count = p["times"]
             log.debug(f"{argv.node_name} 设置 _max_count为{_max_count}")
         except Exception as e:
-            log.warn(f"{argv.node_name} 解析param失败: {e}")
+            log.warn(f"{argv.node_name} 解析param失败: {e}，按默认 0（不限次）")
 
         log.info(f"代理次数: {_max_count}")
 
