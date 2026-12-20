@@ -269,12 +269,16 @@ class TrainingEnterFormationReco(CustomRecognition):
     ):
         # 提取变量
         node_name = argv.node_name
-        level = "六"
+        level = ""
         try:
             p = parse_params(argv.custom_recognition_param, "level")
-            level: str = p["level"]
+            level = str(p["level"]).strip()
         except Exception as e:
-            log.warn(f"{node_name} 解析param失败: {e}")
+            log.error(f"{node_name} 解析param失败: {e}")
+            return
+        if level not in {"一", "二", "三", "四", "五", "六"}:
+            log.error(f"{node_name} 非法难度参数: {level!r}")
+            return
 
         # 识别难度
         result = context.run_recognition_direct(
