@@ -541,7 +541,8 @@
     // 移动路线列表
     "TrainMoveUp": {
         // INFO 滑动起点落在物品上会滑不动
-        "desc": "列车页面上滑",
+        "desc": "[max] 列车页面上滑",
+        "max_hit": 10,
         "action": "Swipe",
         "begin": [
             350,
