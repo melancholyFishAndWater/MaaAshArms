@@ -24,7 +24,7 @@ BUILD_NUMBER_INTERVAL = 75
 
 # 建造数
 _build_number: int = 1
-# 本次任务建造过的次数/今日次数(启用每日一次时)
+# 本次任务建造过的次数/今日次数(启用每日一次时) 在 store 中初始化
 built_times: int = 0
 # 总建造对象列表
 _global_build_items: list["__BuildItem"] = []
@@ -410,9 +410,10 @@ class FactoryInitAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        global _build_number, _global_build_items
+        global _build_number, _global_build_items, _choose_number_hit_box
         _build_number = 1
-        _global_build_items = []
+        _global_build_items.clear()
+        _choose_number_hit_box = None
         return True
 
 
