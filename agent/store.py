@@ -394,6 +394,13 @@ def _training_func(x: list[str]) -> bool:
     return len(x) > 0 and all(i in x for i in battle_training.battle_targets.keys())
 
 
+def _training_targets_from_init(context: Context) -> dict[str, str]:
+    """读取 TrainingInit 当前 attach，避免用上一轮 battle_targets 判每日门控。"""
+    data = context.get_node_data("TrainingInit") or {}
+    attach = data.get("attach", {})
+    return {k: v for k, v in attach.items() if v != "不进行"}
+
+
 _training = Daily[list[str]]("daily_training.json", default=[])
 
 
@@ -402,6 +409,12 @@ class TrainingStopDailyReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
+        targets = _training_targets_from_init(context)
+        if not targets:
+            # 未配置目标时不按空集合做全称判断，避免误停
+            return None
+        battle_training.battle_targets.clear()
+        battle_training.battle_targets.update(targets)
         return _training.reco(context, argv, func=_training_func)
 
 
