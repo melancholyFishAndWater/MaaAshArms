@@ -155,6 +155,17 @@ class TrainStopAllBusyReco(CustomRecognition):
             return DEFAULT_HIT_BOX
 
 
+# 列车状态列表为空 显式失败，避免在 TrainBranchHome 空转
+@AgentServer.custom_recognition("TrainStopStatusErrorReco")
+class TrainStopStatusErrorReco(CustomRecognition):
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> list[int] | None:
+        if len(_train_list) == 0:
+            log.error(f"{argv.node_name} 列车状态列表为空，无法判断是否全部忙碌")
+            return DEFAULT_HIT_BOX
+
+
 # 若合金不足 返回box
 @AgentServer.custom_recognition("TrainStopNoMetalReco")
 class TrainStopNoMetalReco(CustomRecognition):
