@@ -58,11 +58,7 @@
         "focus": {
             "Node.PipelineNode.Failed": {
                 "content": "使用图标启动游戏失败",
-                "display": [
-                    "log",
-                    "notification",
-                    "modal"
-                ]
+                "display": ["modal"] // INFO 只有 modal 阻塞任务队列；log/notification 不阻塞
             }
         }
     },
@@ -83,11 +79,7 @@
         "focus": {
             "Node.PipelineNode.Failed": {
                 "content": "使用安装包启动游戏失败",
-                "display": [
-                    "log",
-                    "notification",
-                    "modal"
-                ]
+                "display": ["modal"] // INFO 只有 modal 阻塞任务队列；log/notification 不阻塞
             }
         }
     },
