@@ -97,6 +97,11 @@
     // jp动作-点击进入武装押运主界面
     "TrainClickHomeButton": {
         "desc": "[jp] 点击进入武装押运主界面",
+        "max_hit": 10,
+        "recognition": "And",
+        "all_of": [
+            "TrainProbeOverview"
+        ],
         "target": "TrainProbeStatus", // INFO 低风险高性能
         "action": "Click",
         "post_wait_freezes": 1000
