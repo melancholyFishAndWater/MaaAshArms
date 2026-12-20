@@ -103,7 +103,7 @@
             149
         ],
         "action": "Click",
-        "post_wait_freezes": 3000,
+        "post_wait_freezes": 3000, // INFO 现有 waits 日志无该节点窗口，暂保留 3000；页面是否切换由 StartUpBranchLoading / StartUpEnterLogin 轮询判断
         "focus": {
             "Node.Recognition.Succeeded": "点击同意隐私策略"
         }
