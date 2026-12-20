@@ -109,7 +109,7 @@
             320
         ], // 上一页
         "action": "Click",
-        "post_wait_freezes": 1000
+        "post_delay": 1000
     },
     /* -------------------- 动作-开始探索 -------------------- */
     "ExploreClickStart": {
