@@ -584,6 +584,8 @@ class TrainBranchAcceptableReco(CustomRecognition):
 class TrainProbeAcceptInfoButtonReco(CustomRecognition):
     # 路线解锁状态
     route_status: dict[str, bool] = {}
+    # 当前解锁状态所属任务；换 task 时清空，避免复用旧值
+    _route_status_task_id: int = -1
 
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
@@ -593,6 +595,11 @@ class TrainProbeAcceptInfoButtonReco(CustomRecognition):
         # 提取变量
         global _current_info_name
         node_name = argv.node_name
+        task_id = argv.task_detail.task_id
+        if task_id != self._route_status_task_id:
+            self._route_status_task_id = task_id
+            self.route_status.clear()
+            log.debug(f"{node_name} 新任务 {task_id}，清空路线解锁状态缓存")
 
         # 文字匹配
         r = context.run_recognition_direct(
