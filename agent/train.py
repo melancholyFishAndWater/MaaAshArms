@@ -276,10 +276,11 @@ class TrainProbeStatusReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> Rect | None:
-        global _targets
+        global _targets, _move_up
         # 提取变量
         node_name = argv.node_name
         _targets.clear()
+        _move_up = True
 
         attach = {}
         try:
