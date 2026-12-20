@@ -31,8 +31,8 @@ selected_level_name: str = ""
 
 
 # 识别所有已完成关卡的关卡名
-@AgentServer.custom_recognition("TrainingGetStatusReco")
-class TrainingGetStatusReco(CustomRecognition):
+@AgentServer.custom_recognition("TrainingProbeStatusReco")
+class TrainingProbeStatusReco(CustomRecognition):
 
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg

@@ -210,7 +210,7 @@ TaskX            入口：门控、初始化、选择"去哪"
 | 类型 | 特征 | 位置与命名 |
 | --- | --- | --- |
 | 真初始化 | 写全局变量、读参数、清计数（`TrainingInitAct` 读 `attach`、`ReplaysInitAct` 写 `_max_count`） | 放 `Task.next` 前段（`ProbeDaily` 之后）合理，`max_hit: 1` 也是对的 |
-| 取状态再初始化 | 先识别一次状态再写全局（`TrainingGetStatusReco`、`TrainInitReco`） | **本质是探测**，按 `...Probe...` 命名；位置交给调用它的 `Branch` 决定，不要顶在 `Task.next` 第一位挡住后面候选 |
+| 取状态再初始化 | 先识别一次状态再写全局（`TrainingProbeStatusReco`、`TrainInitReco`） | **本质是探测**，按 `...Probe...` 命名；位置交给调用它的 `Branch` 决定，不要顶在 `Task.next` 第一位挡住后面候选 |
 
 这条只能人工判：一个动作节点到底"只是初始化"还是"顺便取状态"，工具看不出来。落到校验器上的只有 `A4-shadowed-candidate`——它报的是**必然命中且没有 `max_hit`** 的候选：那种每一轮都命中，后面的候选永远轮不到。两类**不报**：**`*Init`**（v3.4，「真初始化」本来就该顶在前段挡一轮）与**带 `max_hit` 的**（v3.7，额度用尽即让位，`EntrustDelegatingReward` 这种 `[jp][once]` 一次性动作就是靠它排在前段先做一次）。
 

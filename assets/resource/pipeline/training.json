@@ -106,7 +106,7 @@
         "all_of": [
             "TrainingProbeHomeName",
             "BaseProbeHelpButton",
-            "TrainingGetStatus" // INFO 读取完成状态
+            "TrainingProbeStatus" // INFO 读取完成状态
         ],
         "next": [
             "TrainingStopTaskEnd",
@@ -116,11 +116,10 @@
         ]
     },
     // 读取完成状态
-    // TODO 改成符合规范
-    "TrainingGetStatus": {
-        "desc": "获取关卡完成状态",
+    "TrainingProbeStatus": {
+        "desc": "[end] 获取关卡完成状态",
         "recognition": "Custom",
-        "custom_recognition": "TrainingGetStatusReco"
+        "custom_recognition": "TrainingProbeStatusReco"
     },
     // 终止动作-已无战斗次数
     "TrainingStopTaskEnd": {
