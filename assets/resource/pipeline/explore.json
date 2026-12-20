@@ -49,8 +49,8 @@
         "next": [
             "ExploreProbeNoTimes",
             "ExploreClickStart",
-            "ExploreStopStartDart",
             "[JumpBack]BaseBranchError",
+            "ExploreStopStartDart",
             "[JumpBack]ExploreClickSwitchLevel"
         ]
     },
