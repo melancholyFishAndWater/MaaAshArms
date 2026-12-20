@@ -149,7 +149,7 @@
         ],
         "box_index": 1,
         "action": "Click",
-        "post_wait_freezes": 1000, // INFO 点击出击后进入战斗加载页（黑色页面）的过渡
+        "post_wait_freezes": 2000, // INFO 点击出击后进入战斗加载页（黑色页面）的过渡；现有 waits 只有 1 个窗口且无逐帧 score，暂保留
         "next": [
             "BattleStopNoProps",
             "ReplaysBranchBattle",
