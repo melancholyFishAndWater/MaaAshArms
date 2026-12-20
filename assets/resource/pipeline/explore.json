@@ -245,6 +245,8 @@
             249,
             67
         ],
+        // INFO 识别框只作状态判据：OCR 匹配「探索中止」标题，不取框落点
+        // INFO target [640,620] 是底部 tap 区域，与 BattleClickWinTap / BattleClickTap 同约定（1280×720 基准）
         "target": [
             640,
             620
