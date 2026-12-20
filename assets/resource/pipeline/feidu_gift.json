@@ -392,7 +392,10 @@
             1022,
             26
         ],
+        // Length = OCR 文本长度降序（OCRer.cpp:382-383）；正整数下越长数量越大，index 0 取第一个
         "order_by": "Length",
+        "index": 0,
+        // 数量文字框上移 31px 落到礼物卡片；宽高保持 OCR 框尺寸
         "target_offset": [
             6,
             -31,
