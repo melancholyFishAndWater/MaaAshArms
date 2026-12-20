@@ -16,7 +16,7 @@
     },
     // 终止动作-不在获得界面
     "ActivityStopNoActivity": {
-        "desc": "不在活动页面",
+        "desc": "[end] 不在活动页面",
         "recognition": "And",
         "all_of": [
             "ActivityProbeDifficultyText"
