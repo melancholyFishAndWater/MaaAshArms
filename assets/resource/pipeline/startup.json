@@ -103,7 +103,7 @@
             149
         ],
         "action": "Click",
-        "post_wait_freezes": 3000,
+        "post_wait_freezes": 1000, // INFO 默认 1s；页面是否切换由 StartUpBranchLoading / StartUpEnterLogin 轮询判断
         "focus": {
             "Node.Recognition.Succeeded": "点击同意隐私策略"
         }
