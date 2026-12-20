@@ -437,7 +437,7 @@
             "TrainClickGoButtonLight",
             "[JumpBack]TrainBranchOverride",
             "[JumpBack]TrainBranchReset",
-            "[JumpBack]BaseClick"
+            "[JumpBack]TrainProbeGoButtonMissing"
         ]
     },
     // 点击出发按钮
@@ -459,8 +459,23 @@
             "TrainClickGoButtonSuccess",
             "[JumpBack]BaseBranchError",
             "TrainClickGoButtonLight",
-            "[JumpBack]BaseClick"
+            "[JumpBack]TrainProbeGoButtonMissing"
         ]
+    },
+    // 等待发车结算刷新：出发按钮不可见时命中，限次等待，不再盲点屏幕中心
+    "TrainProbeGoButtonMissing": {
+        "desc": "[max] 出发按钮已消失 等待结算",
+        "max_hit": 15,
+        "recognition": "TemplateMatch",
+        "template": "Train/GoTrainLight.png",
+        "roi": [
+            951,
+            603,
+            262,
+            99
+        ],
+        "inverse": true,
+        "post_delay": 1000
     },
     // 发车成功
     "TrainClickGoButtonSuccess": {
