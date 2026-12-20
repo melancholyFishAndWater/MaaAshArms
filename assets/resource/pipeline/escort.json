@@ -188,6 +188,7 @@
         "order_by": "Horizontal",
         "index": -1,
         "action": "Click",
+        "post_wait_freezes": 1000, // INFO 等接取页面稳定
         "rate_limit": 2000,
         "next": [
             "EscortChooseRecommend",
@@ -212,7 +213,8 @@
             35
         ],
         "action": "Click",
-        "rate_limit": 3000,
+        "post_wait_freezes": 1000, // INFO 等一键推荐填充队伍槽位
+        "rate_limit": 2000,
         "next": [
             "[JumpBack]BaseBranchError",
             "EscortBranchNoPlus",
