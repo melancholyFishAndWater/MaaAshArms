@@ -67,7 +67,7 @@
             45
         ]
     },
-    // 有问号
+    // 有进入废都按钮
     "FeiduProbeHomeButtom": {
         "desc": "[end] 有进入废都按钮",
         "recognition": "TemplateMatch",
