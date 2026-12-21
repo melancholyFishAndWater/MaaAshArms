@@ -220,7 +220,7 @@
         ],
         "action": "StopTask",
         "focus": {
-            "Node.PipelineNode.Succeeded": "无可战斗关卡 任务结束"
+            "Node.Action.Succeeded": "无可战斗关卡 任务结束"
         }
     },
     /* -------------------- 1-动作-进入编队 -------------------- */

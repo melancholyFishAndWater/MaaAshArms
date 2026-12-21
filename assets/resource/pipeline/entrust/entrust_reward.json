@@ -116,7 +116,7 @@
         ],
         "inverse": true,
         "focus": {
-            "Node.PipelineNode.Succeeded": "领取委派奖励成功"
+            "Node.Recognition.Succeeded": "领取委派奖励成功"
         }
     },
     "EntrustProbeFinishButton": {

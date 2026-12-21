@@ -93,7 +93,7 @@
         ],
         "action": "StopTask",
         "focus": {
-            "Node.PipelineNode.Succeeded": "单次代理指挥 请增加游戏中代理次数"
+            "Node.Action.Succeeded": "单次代理指挥 请增加游戏中代理次数"
         }
     },
     /* -------------------- 终止动作-需要建造 -------------------- */
@@ -119,7 +119,7 @@
         ],
         "action": "StopTask",
         "focus": {
-            "Node.PipelineNode.Succeeded": "DOLLS不足 需要建造 任务结束"
+            "Node.Action.Succeeded": "DOLLS不足 需要建造 任务结束"
         }
     },
     /* -------------------- 终止动作-未开启代理作战 -------------------- */

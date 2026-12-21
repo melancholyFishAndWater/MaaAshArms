@@ -43,7 +43,7 @@
         ],
         "action": "StopTask",
         "focus": {
-            "Node.PipelineNode.Succeeded": "功能锁定 任务结束"
+            "Node.Action.Succeeded": "功能锁定 任务结束"
         }
     },
     /* -------------------- 通用探测-在废都页面 -------------------- */

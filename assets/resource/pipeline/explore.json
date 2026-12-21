@@ -189,7 +189,7 @@
         ],
         "action": "StopTask",
         "focus": {
-            "Node.PipelineNode.Succeeded": "无法进行探索"
+            "Node.Action.Succeeded": "无法进行探索"
         }
     },
     // 开始探索按钮是关卡列表页的固定页脚：亮/暗任一存在才允许翻页，避免加载/黑屏帧用 inverse 误点上一页
