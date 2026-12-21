@@ -222,14 +222,15 @@ class TrainingEnterOneReco(CustomRecognition):
                 if name in _done_targets:
                     continue
 
-                selected_level_name = name
+                # 识别到关卡没有剩余次数
+                if "0" in i.text:
+                    log.debug(
+                        f"{node_name} 识别到的关卡没有剩余次数: name={name} text={i.text}"
+                    )
+                    _done_targets.add(name)
+                    continue
 
-            # 识别到关卡没有剩余次数
-            if "0" in i.text:
-                log.debug(f"{node_name} 识别到的关卡没有剩余次数: {i.text}")
-                _done_targets.add(selected_level_name)
-                selected_level_name = ""
-                continue
+                selected_level_name = name
 
         # 条件返回和覆写
         if selected_level_name != "":
