@@ -479,10 +479,9 @@
             "[JumpBack]TrainProbeGoButtonMissing"
         ]
     },
-    // 等待发车结算刷新：出发按钮不可见时命中，限次等待，不再盲点屏幕中心
+    // 等待发车结算刷新：出发按钮不可见时命中，不再盲点屏幕中心
     "TrainProbeGoButtonMissing": {
-        "desc": "[max] 出发按钮已消失 等待结算",
-        "max_hit": 15,
+        "desc": "出发按钮已消失 等待结算",
         "recognition": "TemplateMatch",
         "template": "Train/GoTrainLight.png",
         "roi": [
