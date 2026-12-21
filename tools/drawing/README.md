@@ -3,7 +3,12 @@
 把**一次运行**的日志（外加可选的识别帧、失败现场图）还原成一张「横向 = 轮次、纵向 = 轮内顺序」的
 PNG；也能把白板目录里的图片统一成 png 并改写引用。
 
-只读本地证据：不联网、不驱动设备、不改日志与图片。产物默认落在**仓库根的 `temp/flow/`**。
+只读本地证据：不联网、不驱动设备、不改日志与输入图片。产物默认落在**仓库根的 `temp/flow/`**。
+`flow` 使用默认产出目录时，每次绘制前会先尝试清空目录里的旧绘图产物（`png` / `mmd` /
+`manifest.json` 与 `images/` 下的 `png`；`explore-csv` 落在同目录的 `.log` 与其它文件保留；
+清不掉的单个文件只警告，不阻断绘制）；显式给 `--out` 或指向别处的 `--outdir` 时不清空
+（`--outdir` 仍指向 `temp/flow` 就按默认目录处理）。`cases` / `latest` 的默认目录也是这里，但它们靠
+`manifest.json` 做增量，**不会**自动清空。
 
 入口只有一个：
 
@@ -88,9 +93,9 @@ python tools/drawing/cli.py flow <安装根>/debug/maafw.log --no-overlay
 | `--telemetry` `--no-telemetry` `--telemetry-offline` `--telemetry-issue` `--telemetry-days` `--telemetry-gap` `--telemetry-only` `--telemetry-max-age` `--telemetry-timeout` `--telemetry-refresh` | 遥测关联开关（画图时默认开，列表类模式默认关；默认 5 分钟内刷新过的库直接复用，不再起 sentry 子进程），见 [docs/telemetry.md](./docs/telemetry.md) |
 | `--log-level` / `--log-file` | 工具日志（默认 `temp/logs/flow_from_log_<时间戳>_<pid>.log`；`none` = 只走控制台） |
 
-产物：`temp/flow/<日志名>_<时间戳>.png`；`--out` / `--outdir` 改路径。本次绘制实际贴上的
-失败现场图会复制到 PNG 同目录的 `images/`（`<PNG stem>[_<时刻>].png`）；`--no-thumbs` 不贴图，
-`flow` 不导。版面与端口规则见
+产物：`temp/flow/<日志名>_<时间戳>.png`（使用默认目录时绘制前先清空旧绘图产物）；`--out` /
+`--outdir` 改路径；`--out` 或指向别处的 `--outdir` 不清空旧产物。本次绘制实际贴上的失败现场图会复制到 PNG 同目录的
+`images/`（`<PNG stem>[_<时刻>].png`）；`--no-thumbs` 不贴图，`flow` 不导。版面与端口规则见
 [docs/layout.md](./docs/layout.md)；读图前该知道的口径见 [docs/parsing.md](./docs/parsing.md)；完整入口→解析→绘制→落盘流程见 [docs/flow.md](./docs/flow.md)。
 
 ## `cases`：证据包 → 图（带 manifest 幂等）
@@ -131,7 +136,7 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 | --- | --- |
 | `--case`（可多个） | 一个 `debug` 目录、一组归档（多卷一起给），或一份日志文件；`--telemetry-bulk` 时可选 |
 | `--vision` / `--on-error` | 同 `flow`，默认取 `<case>/vision`、`<case>/on_error`（单份日志时取日志所在目录） |
-| `--outdir` | 产出目录，默认 `temp/flow` |
+| `--outdir` | 产出目录，默认 `temp/flow`；`cases` 靠 manifest 增量，默认不会自动清空（`flow` 使用默认目录时会，见上） |
 | `--from` / `--to` / `--task-id` / `--pid` | 同 `flow`；`--all-tasks` / `--telemetry-bulk` 时 `--pid` 只画该进程的任务 |
 | `--cut-on` / `--max-rounds` / `--collapse` | 同 `flow` |
 | `--no-thumbs` / `--no-parents` / `--no-overlay` / `--overlay-min` / `--mermaid` | 同 `flow` |

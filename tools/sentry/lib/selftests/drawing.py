@@ -843,6 +843,7 @@ def check_overview_render() -> list[str]:
         prune_artifacts,
         save_manifest,
     )
+    from tools.drawing.lib.flowlog.paths import DEFAULT_OUTDIR, is_default_outdir
     from tools.sentry.lib import telemetry_index as ti
 
     tmp = _os.path.join(str(root), "temp", "flow", "_selftest_overview")
@@ -953,6 +954,9 @@ def check_overview_render() -> list[str]:
         _eq(_os.path.isfile(keep_log), True, "清理不动 .log")
         _eq(_os.path.isdir(keep_dir), True, "清理不动子目录")
         _eq(clear_artifacts(tmp), 0, "再清一次没有可删的")
+        _eq(is_default_outdir(None), True, "默认目录判定：没给按默认")
+        _eq(is_default_outdir(DEFAULT_OUTDIR), True, "默认目录判定：绝对路径命中")
+        _eq(is_default_outdir(tmp), False, "默认目录判定：子目录不算默认")
 
         # 4) 增量清理：只动 manifest 里记着的产物，按 issue 归属与"本次是否保留"判定
         pdir = _os.path.join(tmp, "prune")

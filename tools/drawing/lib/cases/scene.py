@@ -33,7 +33,8 @@ from typing import Any
 
 from tools.drawing.lib.flow_from_log import MediaEntry, MediaResolver
 
-from .output import SCENE_DIR, _safe_part, artifact_issue
+from ..flowlog.paths import SCENE_DIR
+from .output import _safe_part, artifact_issue
 
 log = logging.getLogger("tools.flow_cases")
 

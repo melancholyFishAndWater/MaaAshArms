@@ -11,6 +11,10 @@
 - **产出目录靠上溯级数算**：`REPO_ROOT` 在 `lib/flowlog/paths.py`，是 `tools/drawing/lib/flowlog/`
   上溯四级。再改目录层级必须同步改，否则图会静默落到 `tools/drawing/lib/flowlog/temp/flow/`。
   `tools/validation/cli.py check-python` 的 `repo-root` 检查拦这个。
+- **`flow` 默认目录会先清空旧绘图产物**：`temp/flow` 是所有子命令共用的临时目录，清空会连带删掉
+  同目录的 `manifest.json`、`cases` 产出的 png/mmd 与 `images/` 里的现场图（`explore-csv` 的
+  `.log` 与其它文件保留）。要保留旧图用 `--out` 或指向别处的 `--outdir`；`cases --telemetry-bulk` 不走这条，
+  仍按 manifest 增量。
 - **`--no-thumbs` 只影响"贴不贴图"，不改变框高**（`slot_h` 与 `thumbs` 无关，
   `box_height_for` 只看该框有没有图）。别拿产物尺寸判断贴图是否生效——用 sha256 或直接看图。
 - **贴图失败会打警告，但有上限**：一次几百张图读不了时只打前 5 条 + 一条汇总。读不出来的

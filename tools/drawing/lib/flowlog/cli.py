@@ -21,7 +21,12 @@ from .model import _fmt_ts
 
 from .notes import stale_summary
 
-from .paths import DEFAULT_OUTDIR, REPO_ROOT
+from .paths import (
+    DEFAULT_OUTDIR,
+    REPO_ROOT,
+    clear_artifacts,
+    is_default_outdir,
+)
 
 from .render import FlowOptions, FlowResult, _pick_subdir, render_flow
 
@@ -60,6 +65,13 @@ def parse_time(s: str | None) -> datetime | None:
 def default_output_dir() -> str:
     """默认输出目录：仓库根的 temp/flow。"""
     return DEFAULT_OUTDIR
+
+
+def _uses_default_outdir(args: argparse.Namespace) -> bool:
+    """这次绘制是否落进默认产出目录：显式 `--out` 永远不算，`--outdir` 按路径判断。"""
+    if args.out:
+        return False
+    return is_default_outdir(args.outdir)
 
 
 def _default_vision(args: argparse.Namespace) -> str | None:
@@ -218,10 +230,13 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     ap.add_argument(
         "--out",
         default=None,
-        help=f"输出 PNG（默认 {DEFAULT_OUTDIR}/<日志名>_<时间戳>.png）",
+        help=f"输出 PNG（默认 {DEFAULT_OUTDIR}/<日志名>_<时间戳>.png，默认目录绘制前会先清空旧绘图产物；"
+        "显式指定 --out 时不清空）",
     )
     ap.add_argument(
-        "--outdir", default=None, help=f"只改输出目录（默认 {DEFAULT_OUTDIR}）"
+        "--outdir",
+        default=None,
+        help=f"只改输出目录（默认 {DEFAULT_OUTDIR}；指向默认目录时仍先清空，指向别处不清空）",
     )
     ap.add_argument(
         "--from",
@@ -527,6 +542,14 @@ def main(argv: list[str] | None = None) -> int:
             f"用 `--pid <进程> --task-id <编号>` 唯一定位一个。"
         )
         return 0
+
+    if not list_mode and _uses_default_outdir(args):
+        removed = clear_artifacts(DEFAULT_OUTDIR)
+        log.info(
+            "默认输出目录 %s：绘制前已尝试清空（%d 个旧绘图产物）",
+            DEFAULT_OUTDIR,
+            removed,
+        )
 
     try:
         result = render_flow(

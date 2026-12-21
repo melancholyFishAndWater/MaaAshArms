@@ -48,7 +48,11 @@ flowchart TD
    轮合并；`build_notes()` 生成诊断提示。
 6. 绘制层：`draw_flow()` 建立 Vision/OnError 索引，贴缩略图，计算框、端口、连线、
    父节点分组、角标和图例；写临时 PNG 后 `os.replace()`。
-7. 输出层：返回 `FlowResult`，输出步骤/框/轮次/尺寸和注记；`--list` 只输出解析结果。
+7. 输出层：使用默认目录 `temp/flow`（没给 `--out` / `--outdir`，或 `--outdir` 就指向它）时，
+   先尝试清空目录里的旧绘图产物（`png` / `mmd` / `manifest.json` 与 `images/` 下的 `png`，
+   `explore-csv` 的 `.log` 保留；删不掉的只警告），再写新图；显式 `--out` 或别的 `--outdir`
+   不清空（`--outdir` 仍指向 `temp/flow` 就按默认目录处理）。随后返回 `FlowResult`，
+   输出步骤/框/轮次/尺寸和注记；`--list` 只输出解析结果。
 
 ## cases
 
