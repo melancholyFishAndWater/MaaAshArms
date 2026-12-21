@@ -94,9 +94,10 @@ Android 构建改为 MaaFwApp APK，不再将 Android 原生库 ZIP 当作可安
 ### UI 支持
 
 - [MXU](https://github.com/MaaXYZ/MXU)：MaaFramework 的通用 GUI；当前桌面发布包唯一图形界面。MXU 按 AGPL-3.0 分发，授权文本与对应源码见包内 `MXU-LICENSE` / `MXU-NOTICE`
-- [MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia)：基于 Avalonia 的 MAAFramework 通用 GUI 项目（可选/历史） | A universal GUI project for MAAFramework based on Avalonia (optional/legacy)
 - [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp)  
   MaaFramework 的通用 Android GUI | A general-purpose Android GUI for MaaFramework  
+- ~~[MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia)~~  
+  ~~基于 Avalonia 的 MAAFramework 通用 GUI 项目 | A universal GUI project for MAAFramework based on Avalonia~~
 
 ### 项目借鉴
 
