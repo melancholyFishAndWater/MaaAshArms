@@ -15,13 +15,7 @@
             "ReplaysBranchMetalFinish",
             "[JumpBack]BaseBranchError",
             "ReplaysStopNotFormation"
-        ],
-        "focus": {
-            "Node.PipelineNode.Failed": {
-                "content": "请阅读此任务详情 确保没有在错误的地方运行",
-                "trace": false
-            }
-        }
+        ]
     },
     // 初始化
     "ReplaysInit": {

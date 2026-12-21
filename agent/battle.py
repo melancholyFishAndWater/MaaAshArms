@@ -28,7 +28,7 @@ class BattleStopNoMetalReco(CustomRecognition):
         # 1) 识别需要合金数量
         need_d = ocr(
             context,
-            jocr=JOCR([r"^\d$"], roi=(768, 630, 42, 40)),
+            jocr=JOCR([r"^\d+$"], roi=(768, 630, 42, 40)),
             image=argv.image,
         )
         if need_d is None:
@@ -38,7 +38,7 @@ class BattleStopNoMetalReco(CustomRecognition):
         # 2) 识别已有合金数量
         have_d = ocr(
             context,
-            jocr=JOCR([r"^\d$"], roi=(965, 20, 99, 28)),
+            jocr=JOCR([r"^\d+$"], roi=(965, 20, 99, 28)),
             image=argv.image,
         )
         if have_d is None:

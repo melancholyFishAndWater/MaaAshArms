@@ -316,10 +316,11 @@
         }
     },
     // 终止动作-没有自律和代理
+    // INFO Or + 顶层 inverse = 自律/代理的四个探针都不存在；And + inverse 是德摩根的错误展开（几乎恒真）
     "BattleStopNoReplayAuto": {
         "desc": "没有自律和代理",
-        "recognition": "And",
-        "all_of": [
+        "recognition": "Or",
+        "any_of": [
             "BattleProbeAutoLight",
             "BattleProbeAutoDart",
             "BattleProbeReplayLight",
@@ -431,6 +432,7 @@
             }
         }
     },
+    // TODO 后续改成 TemplateMatch，避免 only_rec 的整块 roi 随机落点
     "BattleClickFinish": {
         "desc": "[jp] 点击完成按钮",
         "recognition": "OCR",
@@ -460,7 +462,6 @@
         ],
         "post_wait_freezes": 500
     },
-    // TODO 战败
     /* -------------------- 动作-失败tap -------------------- */
     "BattleClickLoseTap": {
         "desc": "[max] 点击战斗失败的tap区域",
