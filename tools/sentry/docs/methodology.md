@@ -13,7 +13,7 @@ README 只讲怎么用；本文件是**口径与数据形状**：数字怎么算
 3. **失败节点标记**：只在失败时上报的内部 span（如 `HomeFlag`、`BaseReturnHome`）与系统级失败
    （控制器初始化失败、连接失败等）。它们没有成功样本，**只计触发次数，不参与失败率计算**；
    混进失败率排名会得出错误结论。
-4. **运行失败率**：umbrella span（`mfa.task_run`）的失败占比，即「一次完整运行失败的概率」。
+4. **运行失败率**：umbrella span（`mfa.task_run` / `maafwapp.task_run` / `mxu.task_run`）的失败占比，即「一次完整运行失败的概率」。
    按 release 原文分组显示，因为同一资源版本下可能有多条渠道 release。
 5. **环比用百分点 Δpp**：格式 `10.0% (+7.5pp)` 表示相对更早一个版本上升 7.5 个百分点。
    **先看样本量**：`--min-latest-runs` 门槛以下的任务不进大表，进了表的也可能标着「样本不足」——
@@ -35,16 +35,17 @@ python -m tools.sentry.cli task-failure --min-samples 60
 
 ## 数据源与字段映射
 
-MFA（MFAAvalonia）的实现在 `MFAAvalonia/Helper/TelemetryService.cs`，本工具依赖的 span 形状：
+MFA（MFAAvalonia）、MaaFwApp 与 MXU 的 span 形状一致，只是前缀不同：
 
 | span | 含义 | 关键列 |
 | --- | --- | --- |
-| `mfa.task_run` | 一次完整运行的根 span（op `mfa.run`） | `release` |
-| `mfa.task` | 单个顶层任务，description = `interface.json` 里的任务 **`name`**（如 `Train`；**不是**面板上的 `label` 如 `武装押运`） | `span.description`、`span.status`（`ok` / `internal_error` / `cancelled`） |
-| `mfa.node` | 失败节点标记，只在失败时上报 | `span.description` |
+| `mfa.task_run` / `maafwapp.task_run` / `mxu.task_run` | 一次完整运行的根 span（op 分别是 `mfa.run` / `maafwapp.run` / `mxu.run`） | `release` |
+| `mfa.task` / `maafwapp.task` / `mxu.task` | 单个顶层任务，description = `interface.json` 里的任务 **`name`**（如 `Train`；**不是**面板上的 `label` 如 `武装押运`） | `span.description`、`span.status`（`ok` / `internal_error` / `cancelled`） |
+| `mfa.node` / `maafwapp.node` / `mxu.node` | 失败节点标记，只在失败时上报 | `span.description` |
 
-`config.json` 的 `ignored_prefixes: ["mfa."]` 把 `mfa.task_run` 与 `mfa.node` 从任务表里排掉，
-任务表只留 `mfa.task`；任务 label 不以 `mfa.` 开头，不会误伤。
+`config.json` 的 `ignored_prefixes: ["mfa.", "maafwapp.", "mxu."]` 把各客户端的
+`*.task_run` 与 `*.node` 从任务表里排掉，任务表只留 `*.task`；任务 label 不以这些前缀开头，
+不会误伤。`task_run_spans` 同步列出三个 umbrella span，`fetch` 的运行量查询才不会漏客户端。
 
 **任务筛选认三种写法**：`--task Train`（遥测里的 `name`）、`--task 武装押运`（面板 `label`）、
 `--task TaskTrain`（`entry`）等价，由 `report_common.task_alias_map()` 从 `assets/interface.json`
@@ -118,8 +119,8 @@ sentry issue view <SHORT-ID>
 | `target` | Sentry 的 `<org>/<project>`。当前 `5e4d413b64a7/python` |
 | `project_prefix` | 项目名，用于自动构造 release 正则（本仓库配了 `release_pattern`，此项仅作提示） |
 | `release_pattern` | 自定义 release 正则，**必须恰好 5 个捕获组**（major, minor, patch, prerelease, prerelease_number）。刻意不带 `^`/`$` 锚点 |
-| `task_run_spans` | umbrella span 名称，当前 `["mfa.task_run"]` |
-| `ignored_prefixes` | 任务表里忽略的 span 前缀，当前 `["mfa."]` |
+| `task_run_spans` | umbrella span 名称，当前 `["mfa.task_run", "maafwapp.task_run", "mxu.task_run"]` |
+| `ignored_prefixes` | 任务表里忽略的 span 前缀，当前 `["mfa.", "maafwapp.", "mxu."]` |
 | `ignored_suffixes` | 任务表里忽略的 span 后缀，当前 `[".task_run"]` |
 | `ignored_descriptions` | 按描述名忽略的 span，当前 `["connection_failed","controller_initialization_failed"]` |
 | `system_labels` | 系统级/框架内部 span 描述 → 可读标签（`{原名: 显示名}`）。当前排掉 `连接`/`开始前脚本`/`性能基准`/`结束后脚本` |
@@ -180,6 +181,9 @@ python -m tools.sentry.cli fetch --name task_speed_op --period 30d \
 - `span.op:mfa.task`：否则 55 个内部节点 span（TaskGift / TrainEnsureHome…）混进任务表；
 - `span.status:ok`：`mfa.task` 的 `internal_error` 是毫秒级"快速失败"，混进 p50 会把正常耗时压低；
 - `span.duration:<1800000`：排除"挂着不动几小时再继续"的运行（见 `pitfalls.md` 的 `avg`）。
+
+MXU 的同一查询把 `span.op:mfa.task` 换成 `span.op:mxu.task`（MaaFwApp 换成
+`span.op:maafwapp.task`）；任务表过滤与 `ignored_prefixes` 已按客户端统一。
 
 三个关键设计，每条都对应一个实测事实（数据来自 30 天窗口、按上面的命令取到的 588 行 / 39 个版本，
 去掉系统伪任务后 25 个业务任务共 434 个格子）：

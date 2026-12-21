@@ -73,20 +73,20 @@ def safe_members(names: Sequence[str]) -> list[str]:
 
 
 def parse_task_id(attachment_name: str) -> int | None:
-    """从附件名里抠出 task_id（`<mfa|maafwapp>-task-failure-<run>-<task>-screenshots.zip`）。
+    """从附件名里抠出 task_id（`<mfa|maafwapp|mxu>-task-failure-<run>-<task>-screenshots.zip`）。
 
     run 段可能是 32 位无连字符 hex（`mfa-` 前缀），也可能是带连字符的 UUID
-    （`maafwapp-` 前缀，MaaFwApp 0.2.3-alpha.112 起）；两种前缀都要认。
+    （`maafwapp-` 前缀，MaaFwApp 0.2.3-alpha.112 起；`mxu-` 前缀，MXU 2.12.3 起）；三种前缀都要认。
     """
     match = ATTACHMENT_NAME_RE.match(attachment_name.strip())
     return int(match.group(2)) if match else None
 
 
 def parse_run_id(attachment_name: str) -> str | None:
-    """从附件名里抠出 run_id（`<mfa|maafwapp>-task-failure-<run>-<task>-screenshots.zip`）。
+    """从附件名里抠出 run_id（`<mfa|maafwapp|mxu>-task-failure-<run>-<task>-screenshots.zip`）。
 
     run 段可能是 32 位无连字符 hex（`mfa-` 前缀），也可能是带连字符的 UUID
-    （`maafwapp-` 前缀）；认不出就被调用方当"不是现场图"丢掉，所以两种都要认。
+    （`maafwapp-` / `mxu-` 前缀）；认不出就被调用方当"不是现场图"丢掉，所以三种都要认。
     run_id 是"哪次运行"的现场图。一个 issue 常有多次失败、各一份图，按 run_id 分目录落盘，
     多次失败的现场图才不会互相覆盖，也不会只剩最旧的那一份。
     """

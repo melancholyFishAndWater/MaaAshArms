@@ -103,8 +103,8 @@ def collect_image_attachments(
     """枚举该 issue 最近若干失败事件，取每个事件挂着现场图的附件。
 
     返回 `[{event_id, received, run_id, task_id, attachment_id, name}]`。`run_id` 从附件名取
-    （`<mfa|maafwapp>-task-failure-<run_id>-<task_id>-screenshots.zip`；`maafwapp-` 前缀的
-    run 段是带连字符的 UUID），就是"哪次运行"的现场图。
+    （`<mfa|maafwapp|mxu>-task-failure-<run_id>-<task_id>-screenshots.zip`；`maafwapp-` /
+    `mxu-` 前缀的 run 段是带连字符的 UUID），就是"哪次运行"的现场图。
 
     为什么逐个事件查：一个 issue 的多次失败各有一份 on_error 包，而 `issue view` 只回一个事件，
     只查它就永远只有那一份（实测 3 份、其中同一任务 `200000003` 在不同运行里失败了两次）。

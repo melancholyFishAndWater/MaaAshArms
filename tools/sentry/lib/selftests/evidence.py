@@ -68,6 +68,14 @@ def check_evidence() -> list[str]:
         None,
         "run 段不是十六进制时不算附件名",
     )
+    # MXU 2.12.3 的附件名：前缀 `mxu-`、run 段是 Sentry random_uuid 的带连字符 UUID。
+    _eq(
+        ev.parse_task_id(
+            "mxu-task-failure-123e4567-e89b-12d3-a456-426614174000-200000004-screenshots.zip"
+        ),
+        200000004,
+        "mxu 前缀 + 带连字符 UUID 的附件名里的 task_id",
+    )
     _eq(ev.parse_task_id("log_20261014-part01.zip"), None, "非附件名不瞎猜")
 
     # 2b) 附件名 → run_id（现场图按 run 分目录的键），以及"已下过哪些 run / 事件索引"
@@ -91,6 +99,13 @@ def check_evidence() -> list[str]:
         ),
         None,
         "脏附件名没有 run_id",
+    )
+    _eq(
+        ev.parse_run_id(
+            "mxu-task-failure-123e4567-e89b-12d3-a456-426614174000-200000004-screenshots.zip"
+        ),
+        "123e4567-e89b-12d3-a456-426614174000",
+        "mxu 前缀 + 带连字符 UUID 的 run_id",
     )
     _eq(ev.parse_run_id("log_20261014-part01.zip"), None, "非附件名没有 run_id")
     _eq(

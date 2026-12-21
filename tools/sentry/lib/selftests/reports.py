@@ -56,6 +56,10 @@ def check_speed_report() -> list[str]:
         row("开始前脚本", rel("beta.1"), 9.7, 50),
         # mfa. 前缀同样是系统伪任务
         row("mfa.task_run", rel("beta.1"), 44385.0, 50),
+        # MXU / MaaFwApp 的私有 span 也不进任务表
+        row("mxu.task_run", rel("beta.1"), 44385.0, 50),
+        row("mxu.node", rel("beta.1"), 120.0, 50),
+        row("maafwapp.task_run", rel("beta.1"), 44385.0, 50),
     ]
 
     report = build_speed_report(rows, last=0, min_count=2)
@@ -107,7 +111,7 @@ def check_speed_report() -> list[str]:
     _eq(
         report.tasks,
         ("Training",),
-        "mfa.* 与 config.system_labels 里的伪任务不进任务表",
+        "mfa.* / mxu.* / maafwapp.* 与 config.system_labels 里的伪任务不进任务表",
     )
 
     # 3) 样本量门槛：n=1 的格子不算够样本

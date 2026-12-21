@@ -26,13 +26,14 @@ temp/evidence/PYTHON-14/
   debug/maafw.log                        ← sentry trace logs 拼出来的那次运行日志（`issue view` 的最新事件；
                                              `--event <id>` 时是指定的那个历史事件）
   debug/on_error/<run_id>/<时间>_<节点>.png  ← **按失败事件分目录**：一个 issue 常有多次失败，
-                                            每次一份 `<mfa|maafwapp>-task-failure-<run_id>-<task_id>-screenshots.zip`
-                                            （`mfa-` 的 run 是 32 位无连字符 hex，`maafwapp-` 的 run 是带连字符的
-                                            UUID，2026-12 MaaFwApp 0.2.3-alpha.112 起），各存进自己的 `run_id/`，
+                                            每次一份 `<mfa|maafwapp|mxu>-task-failure-<run_id>-<task_id>-screenshots.zip`
+                                            （`mfa-` 的 run 是 32 位无连字符 hex，`maafwapp-` / `mxu-` 的 run 是带连字符的
+                                            UUID；后两者分别在 MaaFwApp 0.2.3-alpha.112、MXU 2.12.3 起），各存进自己的 `run_id/`，
                                             互不覆盖
   evidence.json                          ← 账目：两道闸门的状态、失败字段、重复行数、写了什么、可复制命令；
                                             其中 `event.release`（Sentry 那次运行的版本，形如
-                                            `MFA@v2.16.1+MaaAshArms@v1.0.0-beta.61`）会被 `flow --case` 直接
+                                            `MFA@v2.16.1+MaaAshArms@v1.0.0-beta.61` 或
+                                            `MXU@2.12.3+MaaAshArms@1.0.0-beta.110`）会被 `flow --case` 直接
                                             当作「疑似过时」的版本基线——原生 maafw.log 没有「资源版本」那行，
                                             同装 MFA 界面日志也不会被下载，所以这是遥测图唯一可靠的版本来源；
                                             `events[]` 逐条记 run_id / event.id / received / task_id / 图

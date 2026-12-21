@@ -7,8 +7,10 @@
 
 四处改动，每一处都是照抄会静默出错或直接跑不动的地方：
 
-1. **release 解析取「最后一个匹配」。** 本仓库的 release 是双 `@` 拼接
-   `MFA@v2.16.1+MaaAshArms@v1.0.0-beta.38`。M9A 的 `search()` 取第一个匹配，
+1. **release 解析取「最后一个匹配」。** 本仓库的 release 是双 `@` 拼接：
+   旧客户端是 `MFA@v2.16.1+MaaAshArms@v1.0.0-beta.38`，MXU 2.12.3 起是
+   `MXU@2.12.3+MaaAshArms@1.0.0-beta.110`（资源版本不带 `v`，解析后仍统一成 `v1.0.0-beta.110`）。
+   M9A 的 `search()` 取第一个匹配，
    在 `project_prefix: "MFA"` 下会解析成 **MFA 版本 2.16.1**，于是同一资源版本被按客户端版本切碎，
    趋势全是假的。`report_common.release_match()` 改用 `finditer` 取最后一个匹配——
    拼接格式下它永远是资源版本，裸 release 下也是唯一匹配。

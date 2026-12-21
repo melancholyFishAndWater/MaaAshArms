@@ -183,8 +183,9 @@ def _is_system_row(task: str) -> bool:
 
     `task-failure` 用 `config.json` 的 `system_labels` 排掉同一批名字，这里复用同一份配置，
     免得两处口径分叉（它们耗时恒为毫秒级，混进任务表会把"哪个任务变慢了"读错）。
+    私有 span 前缀也读 `ignored_prefixes`，MFA / MaaFwApp / MXU 换客户端时只改配置。
     """
-    if task.startswith("mfa."):
+    if any(task.startswith(prefix) for prefix in CONFIG.ignored_prefixes):
         return True
     return task in CONFIG.system_labels or task in CONFIG.ignored_descriptions
 

@@ -10,7 +10,7 @@
     temp/evidence/<SHORT-ID>/
       debug/maafw.log                          ← `sentry trace logs` 拼出来的那次运行日志
       debug/on_error/<run_id>/<时间戳>_<节点名>.png  ← **按失败事件分目录**：一个 issue 常有多次失败，
-                                                  每次一份 `<mfa|maafwapp>-task-failure-<run_id>-<task_id>-screenshots.zip`
+                                                  每次一份 `<mfa|maafwapp|mxu>-task-failure-<run_id>-<task_id>-screenshots.zip`
       evidence.json                            ← 账目：两道闸门的状态、失败字段、重复行数、写了什么、每个事件的图
 
 ## 现场图按失败事件逐个取（不是只取一个事件）

@@ -3,10 +3,14 @@
     "project_prefix": "MaaAshArms",
     "release_pattern": "MaaAshArms@v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-(alpha|beta|rc)\\.(\\d+))?",
     "task_run_spans": [
-        "mfa.task_run"
+        "mfa.task_run",
+        "maafwapp.task_run",
+        "mxu.task_run"
     ],
     "ignored_prefixes": [
-        "mfa."
+        "mfa.",
+        "maafwapp.",
+        "mxu."
     ],
     "ignored_suffixes": [
         ".task_run"
