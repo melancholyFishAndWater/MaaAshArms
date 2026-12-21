@@ -378,6 +378,41 @@ def check_flow_diagnostics() -> list[str]:
         "合成节点有独立注记",
     )
 
+    # 13b) MXU 没有 MFA 面板日志 / 「资源版本」行：从同装 interface.json 的 version 取；
+    #      interface 的 mtime 晚于日志末尾时说明安装是事后更新的，不能拿来当那次运行的版本。
+    import os
+    import shutil
+    import time
+    from datetime import datetime as _datetime
+
+    from tools.drawing.lib.flowlog.stale import _log_version_of
+
+    scratch = root / "temp" / "_selftest_mxu_install"
+    try:
+        (scratch / "debug").mkdir(parents=True, exist_ok=True)
+        interface = scratch / "interface.json"
+        interface.write_text('{"version": "1.0.0-beta.110"}', encoding="utf-8")
+        log_file = scratch / "debug" / "maafw.log"
+        log_file.write_text("synthetic\n", encoding="utf-8")
+        before = time.mktime(_datetime(2026, 12, 21, 9, 0).timetuple())
+        after = time.mktime(_datetime(2026, 12, 21, 11, 0).timetuple())
+        os.utime(interface, (before, before))
+        _eq(
+            _log_version_of(str(log_file), None),
+            ("v1.0.0-beta.110", "interface.json"),
+            "MXU 安装根 interface.json 的版本兜底",
+        )
+        os.utime(interface, (after, after))
+        _eq(
+            _log_version_of(
+                log_file, _datetime(2026, 12, 21, 10, 0, 0)
+            ),
+            None,
+            "interface.json mtime 晚于日志末尾时不用",
+        )
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
     # 14) 识别记录时间线：OCR 的 best 与 all 不能混配、TemplateMatch best=null 取 all 最高分、
     #     ColorMatch 用 count、Custom 原样显示、And/Or 递归子算法、--pid 过滤、--task-id 窗口、
     #     被裁断的 reco 末尾提示。

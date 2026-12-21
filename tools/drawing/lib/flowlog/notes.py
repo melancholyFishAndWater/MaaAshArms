@@ -12,7 +12,12 @@ from typing import Any
 
 from .model import Note, _fmt_ts
 
-from .stale import VERSION_SOURCE_CLI, VERSION_SOURCE_MFA_LOG, VERSION_SOURCE_TELEMETRY
+from .stale import (
+    VERSION_SOURCE_CLI,
+    VERSION_SOURCE_INTERFACE,
+    VERSION_SOURCE_MFA_LOG,
+    VERSION_SOURCE_TELEMETRY,
+)
 
 from typing import TYPE_CHECKING
 
@@ -247,6 +252,8 @@ def stale_notes(check: StaleCheck | None) -> list[Note]:
     src = (
         "（取自 MFA 日志 logs/log-*.log）"
         if check.source == VERSION_SOURCE_MFA_LOG
+        else "（取自安装根 interface.json 的当前版本）"
+        if check.source == VERSION_SOURCE_INTERFACE
         else "（取自遥测：evidence.json 或本地遥测库的 release）"
         if check.source == VERSION_SOURCE_TELEMETRY
         else "（手动指定）"

@@ -341,7 +341,8 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "--version",
         default=None,
         help="手动指定资源版本（vX.Y.Z）作为「疑似过时」的基线；不传时优先取日志里的"
-        "「资源版本：vX.Y.Z」，再到同装 MFA 日志，再到遥测证据包 evidence.json 的 release",
+        "「资源版本：vX.Y.Z」，再到同装 MFA 日志、安装根 interface.json，最后到遥测证据包 "
+        "evidence.json 的 release",
     )
     ap.add_argument(
         "--telemetry",

@@ -1,5 +1,5 @@
-"""「疑似过时」检查：按日志的资源版本（取不到再借同装 MFA 日志）确定基线修订，
-再逐节点比较「那一版的定义」和「现在的定义」。
+"""「疑似过时」检查：按日志的资源版本（取不到再借同装 MFA 日志或安装根 interface.json）
+确定基线修订，再逐节点比较「那一版的定义」和「现在的定义」。
 
 git / JSONC / 节点定义全部来自 `tools/_pipeline_state.py`，本模块只负责"选哪个基线、
 哪些节点算改过"以及文案。判不出来时 `reason` 写清原因，不当成"没过时"。"""
@@ -19,6 +19,7 @@ from typing import Any
 from tools._pipeline_state import (
     definition_changed as _definition_changed,
     git as _git,
+    interface_version_mark as _interface_version_mark,
     node_definitions as _node_definitions,
     strip_jsonc as _strip_jsonc,
     main_last_commit,
@@ -46,6 +47,9 @@ MFA_LOG_NAME_RE = re.compile(r"^log-\d{8}\.log$", re.IGNORECASE)
 # 版本从哪来：日志自己写的 / 同装 MFA 界面日志里借的（后者要在图注里说明，读图的人才不疑惑）
 VERSION_SOURCE_LOG = "日志"
 VERSION_SOURCE_MFA_LOG = "MFA日志"
+# 安装根 interface.json 的当前版本。MXU 没有 MFA 面板日志、maafw.log 也不写「资源版本」，
+# 只能拿它当兜底；注记必须写明来源，且 mtime 晚于这段日志末尾时不用（那是事后更新）。
+VERSION_SOURCE_INTERFACE = "interface.json"
 # 遥测来的版本：可以是 `evidence.json` 的 `event.release`，也可以是本地遥测库里那张卡片
 # （`--telemetry` 反查到的 issue）。两者都不是从 maafw.log 抠的。
 VERSION_SOURCE_TELEMETRY = "遥测"
@@ -79,7 +83,7 @@ class StaleCheck:
     # 与 `missing`（真的改名/删除了）分开，见 `logparse._override_names`
     synthesized: list[str] = field(default_factory=list)
     reason: str = ""  # 非空 = 检查没做成的原因
-    # 版本是从哪来的：`日志`（自己写的）或 `MFA日志`（同装 logs/log-*.log 里借的）
+    # 版本是从哪来的：`日志` / `MFA日志` / `interface.json` / `遥测` / `手动指定`
     source: str = ""
 
     @property
@@ -125,10 +129,11 @@ def check_stale_nodes(
 
     口径（**只标疑似，不判断是否真的过时**）：
 
-    - 版本只认 **`资源版本：vX.Y.Z`**（MFA 自己报的，与资源包对得上）：优先取日志自己的，
-      没有就从同装 `logs/log-*.log` 借（`source` 记来源）。**不看安装目录名**——正常安装目录
-      不带版本，带了也是装机时的旧名字（更新资源后就是错的）。取不到就查不了，`reason` 写明
-      原因，不是"没有过时节点"；
+    - 版本优先取 **`资源版本：vX.Y.Z`**（MFA 自己报的，与资源包对得上）：日志自己的 → 同装
+      `logs/log-*.log` → 安装根 `interface.json` 的 `version`（MXU 这种没有面板日志的安装；
+      mtime 晚于日志末尾时不用）。`source` 记来源，**不看安装目录名**——正常安装目录不带版本，
+      带了也是装机时的旧名字（更新资源后就是错的）。取不到就查不了，`reason` 写明原因，
+      不是"没有过时节点"；
     - 节点名在**当前** `assets/resource/pipeline/` 里找不到 → 再分两种：
       `override_nodes` 里有的（运行期 `override_pipeline` 建出来的，例如 `BaseErrorNext` 的
       `<父节点>ErrorNext`）记进 `synthesized`——pipeline 里没有它属正常，不能报成"已改名/删除"；
@@ -141,7 +146,8 @@ def check_stale_nodes(
     """
     if not version:
         return StaleCheck(
-            reason="日志和同装的 MFA 日志（logs/log-*.log）里都没有「资源版本：vX.Y.Z」，"
+            reason="日志、同装的 MFA 日志（logs/log-*.log）和安装根 interface.json 里都没有"
+            "可用的「资源版本」，"
             "判断不了这批资源属于哪个版本，跳过「疑似过时」检查"
         )
     code, tags = _git(repo, "tag", "--list", version)
@@ -203,7 +209,7 @@ def _sibling_mfa_logs(log: Any) -> list[str]:
     `logs/log-*.log`。安装布局是 `<根>\\debug\\maafw.log` + `<根>\\logs\\log-*.log`，
     所以按"日志所在目录"和"它的上一级"各自找一次 `logs/`。
     """
-    path = log if isinstance(log, str) else getattr(log, "name", None)
+    path = _source_path(log)
     if not isinstance(path, str) or "\n" in path or not os.path.isfile(path):
         return []
     here = os.path.dirname(os.path.abspath(path))
@@ -215,6 +221,15 @@ def _sibling_mfa_logs(log: Any) -> list[str]:
             if MFA_LOG_NAME_RE.match(name):
                 out.append(os.path.join(logdir, name))
     return out
+
+
+def _source_path(log: Any) -> str | None:
+    """日志入参 → 本地路径；文本流用 `.name`，`Path` 用 `os.fspath`（别拿 basename）。"""
+    if isinstance(log, os.PathLike):
+        return os.fspath(log)
+    if isinstance(log, str):
+        return log
+    return getattr(log, "name", None)
 
 
 def _version_from_siblings(log: Any, since: datetime | None) -> str | None:
@@ -238,11 +253,32 @@ def _version_from_siblings(log: Any, since: datetime | None) -> str | None:
     return (before[-1] if before else marks[0])[1]
 
 
+def _version_from_interface(log: Any, since: datetime | None) -> str | None:
+    """从同装 `interface.json` 取当前安装版本；mtime 晚于 `since` 时不用。
+
+    MXU 的 Windows/Linux 日志在 `<安装根>/debug/`，`interface.json` 在安装根；macOS 的
+    `debug/` 在 Application Support 下，与安装根不在一起，取不到就返回 None。
+    `since` 是这段内容的末尾时刻：interface 文件 mtime 晚于它，说明日志之后安装被更新过，
+    当前版本不能代表那次运行。
+    """
+    path = _source_path(log)
+    if not isinstance(path, str) or "\n" in path:
+        return None
+    mark = _interface_version_mark(Path(path))
+    if mark is None:
+        return None
+    stamp, version, _source = mark
+    if since is not None and stamp > since:
+        return None
+    return version
+
+
 def _log_version_of(log: Any, since: datetime | None = None) -> tuple[str, str] | None:
     """找这批资源所属的**资源版本**，返回 `(版本, 来源)`；找不到返回 None。
 
-    来源：`日志`（日志自己写了 `资源版本`，取最后一条——更新过资源就以更新后的为准）或
-    `MFA日志`（从同装的 `logs/log-*.log` 里按 `since` 挑）。
+    来源：`日志`（日志自己写了 `资源版本`，取最后一条——更新过资源就以更新后的为准）、
+    `MFA日志`（从同装的 `logs/log-*.log` 里按 `since` 挑）或
+    `interface.json`（MXU 这种没有面板日志的安装，读安装根 `interface.json` 的 `version`）。
 
     **不看安装目录名**：正常安装目录不带版本，带了也是装机时的旧名字（更新资源后就是错的）。
     判不出来就说判不出来——猜一个错基线比不查更糟。
@@ -254,7 +290,10 @@ def _log_version_of(log: Any, since: datetime | None = None) -> tuple[str, str] 
     if marks:
         return marks[-1][1], VERSION_SOURCE_LOG
     found = _version_from_siblings(log, since)
-    return (found, VERSION_SOURCE_MFA_LOG) if found else None
+    if found:
+        return found, VERSION_SOURCE_MFA_LOG
+    found = _version_from_interface(log, since)
+    return (found, VERSION_SOURCE_INTERFACE) if found else None
 
 
 def _apply_stale(check: StaleCheck) -> None:

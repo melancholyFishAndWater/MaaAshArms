@@ -97,7 +97,8 @@ class FlowOptions:
     # 上面的检查结果（由 render_flow 填好）：图上给节点名加后缀，注记里写清楚口径
     stale: StaleCheck | None = None
     # 资源版本基线（「疑似过时」比对用）。默认 None = 自动从日志 / 同装 MFA 日志 /
-    # 遥测证据包 evidence.json 取；用 --version 或 flow_cases 从证据包带下来时一并带 version_source 标来源。
+    # 安装根 interface.json / 遥测证据包 evidence.json 取；用 --version 或 flow_cases
+    # 从证据包带下来时一并带 version_source 标来源。
     version: str | None = None
     version_source: str = ""
     # 遥测关联：命中的问题号（进产物文件名）与额外注记 `(文本, kind)`。
