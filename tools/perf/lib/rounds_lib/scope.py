@@ -20,6 +20,7 @@ from tools._pipeline_state import (
     _show_many,
     definition_changed,
     git,
+    interface_version_mark,
     node_definitions,
     revision_before,
     sibling_mfa_logs,
@@ -287,6 +288,11 @@ def _version_in_effect(
                 for stamp, version in version_marks(text.splitlines())
             )
     if not marks:
+        # MXU 没有 MFA 面板日志，maafw.log 也不写「资源版本」：退回安装根的 interface.json。
+        mark = interface_version_mark(path)
+        if mark is not None and mark[0] <= end:
+            marks.append(mark)
+    if not marks:
         return "", "", 0
     marks.sort(key=lambda item: item[0])
     before = [item for item in marks if item[0] <= start]
@@ -306,11 +312,13 @@ def baseline_for(
     mfa_log_dir: Path | None = None,
     own_marks: list[tuple[datetime, str]] | None = None,
     pipeline: dict[str, str] | None = None,
+    manual_version: str | None = None,
 ) -> Baseline:
     """这份日志的基线修订 + 改过的节点。
 
-    基线优先取**会话起点**的资源版本（旁边 `logs/log-*.log` 里那行 `资源版本：vX`）；
-    版本查不到才退到「会话起点之时 git 里 pipeline 的修订」。
+    基线优先取**会话起点**的资源版本（日志自己 / 同装 `logs/log-*.log` / 安装根
+    `interface.json`）；手动 `--version` 最优先；版本查不到才退到「会话起点之时 git 里
+    pipeline 的修订」。
     """
     result = Baseline()
     if span is None:
@@ -318,7 +326,12 @@ def baseline_for(
         return result
     start, end = span
     extra = [mfa_log_dir] if mfa_log_dir else []
-    if own_marks is None:
+    if manual_version:
+        version = manual_version.strip()
+        if version[:1].lower() != "v":
+            version = f"v{version}"
+        source, updates = "手动指定", 0
+    elif own_marks is None:
         version, source, updates = version_in_effect(path, start, end, extra)
     else:
         version, source, updates = _version_in_effect(

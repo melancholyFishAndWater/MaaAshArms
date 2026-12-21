@@ -60,6 +60,7 @@ def collect(
     repo: Path,
     mfa_log_dir: Path | None,
     pipeline: dict[str, str] | None,
+    manual_version: str | None = None,
 ) -> tuple[list[FileStats], list[Window]]:
     stats: list[FileStats] = []
     all_windows: list[Window] = []
@@ -85,6 +86,7 @@ def collect(
             mfa_log_dir,
             own_marks=marks,
             pipeline=pipeline,
+            manual_version=manual_version,
         )
         for dispatch in dispatches:
             if not dispatch.closed:
@@ -116,8 +118,11 @@ def build_report(
     top: int,
     repo: Path,
     mfa_log_dir: Path | None,
+    manual_version: str | None = None,
 ) -> Report:
-    stats, all_windows = collect(paths, max_ms, repo, mfa_log_dir, pipeline)
+    stats, all_windows = collect(
+        paths, max_ms, repo, mfa_log_dir, pipeline, manual_version
+    )
     dropped = 0
     if modules and pipeline is not None:
         all_windows, dropped = filter_windows(all_windows, set(pipeline))

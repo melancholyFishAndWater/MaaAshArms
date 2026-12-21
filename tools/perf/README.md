@@ -22,6 +22,7 @@ python tools/perf/cli.py rounds temp/evidence/PYTHON-2H/debug/maafw.log --x 2
 python tools/perf/cli.py rounds debug/ --top 0                   # 派发者表列出全部
 python tools/perf/cli.py rounds debug/ --module escort           # 只看 escort.json 这个模块
 python tools/perf/cli.py rounds debug/maafw.log --mfa-log D:/MaaAshArms/logs   # 单独拷出来的日志
+python tools/perf/cli.py rounds debug/maafw.log --version v1.0.0-beta.109       # 手动指定资源版本
 python tools/perf/cli.py rounds debug/maafw.log --no-pipeline    # 不读 pipeline，不核对也不补平均
 python tools/perf/cli.py rounds debug/ --json temp/perf/rounds.json
 python tools/perf/cli.py rounds --selftest
@@ -31,6 +32,7 @@ python tools/perf/cli.py rounds --selftest
 | --- | --- | --- |
 | `logs`（位置，可多个） | `debug/` | 日志文件、目录或通配；目录只收 `maafw*.log`（含 `.bak`），不给则扫 `debug/` |
 | `--mfa-log` | — | MFA 界面日志目录（`logs/log-*.log`）；单独拷出来的 `maafw.log` 用这个指过去 |
+| `--version` | — | 手动指定资源版本（`vX.Y.Z`）；日志、同装 MFA 日志与安装根 `interface.json` 都取不到时用 |
 | `--x` | `2` | 第三桶的失败候选数；`4+` 是合并桶 |
 | `--max-ms` | `10000` | 超过这个耗时的窗口当挂起剔除 |
 | `--min-samples` | `3` | 三个桶各自的最低样本数，不够不算完整时间 |

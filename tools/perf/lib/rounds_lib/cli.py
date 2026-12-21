@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from tools._logging import configure_tool_logging
-from tools._pipeline_state import strip_jsonc
+from tools._pipeline_state import interface_version_from_text, strip_jsonc
 
 from tools.perf.lib.output_guard import output_error
 
@@ -72,6 +72,20 @@ def run_selftest() -> int:
         "JSONC 去注释",
         json.loads(strip_jsonc('{\n  "a": 1, // x\n  "b": [2,], /* y */\n}'))
         == {"a": 1, "b": [2]},
+    )
+    check(
+        "interface.json 版本",
+        interface_version_from_text('{"version": "1.0.0-beta.110"}')
+        == "v1.0.0-beta.110",
+    )
+    check(
+        "interface.json JSONC 版本",
+        interface_version_from_text('// x\n{"version":"v1.2.3",}')
+        == "v1.2.3",
+    )
+    check(
+        "interface.json 无版本",
+        interface_version_from_text('{"interface_version":2}') is None,
     )
     check(
         "日志独有/当前独有",
@@ -175,6 +189,12 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         default=None,
         metavar="DIR",
         help="MFA 界面日志目录（`logs/log-*.log`）；单独拷出来的 maafw.log 用这个指过去",
+    )
+    parser.add_argument(
+        "--version",
+        default=None,
+        metavar="vX.Y.Z",
+        help="手动指定资源版本；日志、同装 MFA 日志与安装根 interface.json 都取不到时用",
     )
     parser.add_argument("--x", type=int, default=DEFAULT_X, help="第三桶的失败候选数（默认 2）")
     parser.add_argument(
@@ -295,6 +315,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             top=args.top,
             repo=REPO_ROOT,
             mfa_log_dir=Path(args.mfa_log) if args.mfa_log else None,
+            manual_version=args.version,
         )
     except OSError as exc:
         log.error("读日志失败：%s", exc)
