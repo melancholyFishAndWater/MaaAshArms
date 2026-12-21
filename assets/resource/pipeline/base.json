@@ -354,6 +354,7 @@
     // 关闭公告
     "BaseClickNoticeClose": {
         "desc": "点击其他区域关闭公告页面",
+        "max_hit": 30, // INFO 公告关闭很重要；30 次后由本条 timeout 进入失败 focus
         "recognition": "TemplateMatch",
         "template": "StartUp/NoticeLightGreen.png",
         "green_mask": true,
@@ -374,8 +375,19 @@
             "[JumpBack]BaseClickRewardTap",
             "[JumpBack]BaseClickErrorConfirm",
             "BaseClickActivityClose",
+            "BaseProbeHome",
             "BaseClickNoticeClose"
-        ]
+        ],
+        "focus": {
+            "Node.PipelineNode.Failed": {
+                "content": "公告页面未能关闭 任务失败",
+                "display": [
+                    "log",
+                    "notification",
+                    "modal"
+                ]
+            }
+        }
     },
     /* -------------------- 动作-关闭活动选择 -------------------- */
     "BaseClickActivityClose": {
