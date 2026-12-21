@@ -350,7 +350,7 @@ class EntrustClickSwitchChapterReco(CustomRecognition):
     ) -> list[int] | None:
         node_name = argv.node_name
 
-        # 识别当前章节
+        # 1) 识别当前章节
         ocr_r = context.run_recognition_direct(
             JRecognitionType.OCR, JOCR([".+"], roi=(6, 119, 383, 354)), argv.image
         )
@@ -358,31 +358,34 @@ class EntrustClickSwitchChapterReco(CustomRecognition):
             log.debug(f"{node_name} 识别当前章节名失败")
             return
 
+        # 2.1) 遍历章节名列表 找到当前章节名
         for i in CHAPTER_NAMES:
-            # 目标大关字符串拆成子串列表
+            # 2.2) 目标大关字符串拆成子串列表
             str_targets: list[str] = [i[0], i[1]] + ([i[-1]] if i[-1] in "上下" else [])
 
-            # 遍历识别结果
+            # 2.3) 遍历识别结果
+            current_chapter_name = None
             for j in ocr_r.filtered_results:
                 assert type(j) == OCRResult
-                # 遍历校验子串 若子串匹配成功 移除子串
-                for k in str_targets.copy():
-                    if k in j.text:
-                        str_targets.remove(k)
+                text = j.text.replace(" ", "")
+                # 校验子串
+                if all(k in text for k in str_targets):
+                    current_chapter_name = i
+                    break
 
-            # 若子串全部匹配 循环终止
-            if len(str_targets) == 0:
-                current_chapter_name = i
+            # 2.4) 如果找到当前章节名 则跳出循环
+            if current_chapter_name is not None:
                 break
         else:
             log.debug(f"{node_name} 查找当前关卡名索引失败")
             return
 
+        # 3) 获取当前章节索引和目标章节索引
         current_index = CHAPTER_NAMES.index(current_chapter_name)
         target_index = CHAPTER_NAMES.index(target_chapter)
         log.debug(f"{node_name} current: {current_index}, target: {target_index}")
 
-        # 返回点击区域 不容易识别到下一章的文字 直接点击固定区域 识别是否完成此章节会容易点且方便
+        # 4) 返回点击区域 不容易识别到下一章的文字 直接点击固定区域 识别是否完成此章节会容易点且方便
         if current_index < target_index:
             ocr_r2 = context.run_recognition_direct(
                 JRecognitionType.OCR,
