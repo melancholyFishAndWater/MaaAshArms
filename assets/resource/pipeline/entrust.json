@@ -257,9 +257,9 @@
         "desc": "[max] 识别并移动直到找到关卡",
         "max_hit": 10,
         "recognition": "Custom",
-        "custom_recognition": "EntrustMoverReco",
+        "custom_recognition": "EntrustMoveToFindReco",
         "action": "Custom",
-        "custom_action": "EntrustMoverAct",
+        "custom_action": "EntrustMoveToFindAct",
         "next": [
             "EntrustChooseLevel",
             "[JumpBack]BaseBranchError",

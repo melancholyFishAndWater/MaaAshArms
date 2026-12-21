@@ -469,8 +469,8 @@ _move: Literal["BaseMoveRight", "BaseMoveLeft"] = "BaseMoveRight"
 
 
 # 识别画面 并修改移动方向
-@AgentServer.custom_recognition("EntrustMoverReco")
-class EntrustMoverReco(CustomRecognition):
+@AgentServer.custom_recognition("EntrustMoveToFindReco")
+class EntrustMoveToFindReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> Rect | list[int] | None:
@@ -523,8 +523,8 @@ class EntrustMoverReco(CustomRecognition):
 
 
 # 移动画面
-@AgentServer.custom_action("EntrustMoverAct")
-class EntrustMoverAct(CustomAction):
+@AgentServer.custom_action("EntrustMoveToFindAct")
+class EntrustMoveToFindAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
