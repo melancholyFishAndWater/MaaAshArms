@@ -12,7 +12,9 @@ python tools/logs/cli.py inspect --help
 python tools/logs/cli.py selftest
 ```
 
-必须写 `inspect` 子命令，不支持在 CLI 后直接传裸路径。PATH 可为单份日志或已解压目录；目录递归读取全部 `.log`，包括轮转和 agent 日志，重叠输入路径会去重。不直接读取压缩包。
+必须写 `inspect` 子命令，不支持在 CLI 后直接传裸路径。PATH 可为单份日志、已解压目录或应用安装根；普通目录递归读取全部 `.log`（含轮转和 agent 日志），传安装根时只读 `debug/`、`logs/`、`agent/debug/` 这三处，避免把 WebView/cache 的 `.log` 当成运行日志。重叠输入路径会去重，不直接读取压缩包。
+
+MXU 的安装根只有 `debug/maafw.log` 与 `debug/mxu-tauri.log`，没有 MFA 的 `logs/log-*.log` 面板日志；macOS 的日志不在安装根，默认在 `~/Library/Application Support/MXU/debug`。`inventory` 会尽量从同装 `interface.json` 的 `version` 字段给出 `install_interface`，但它是**当前安装**的版本，不是这份日志运行时的版本。
 
 `selftest` 只跑纯逻辑断言：日志头格式、时间续行、任务 start/end/done、`_TASK` 数值精确匹配、节点 token 精确匹配、inventory 统计口径与输入路径去重；不读真实日志、不写文件。通过时输出 `selftest: N/N 通过` 并返回 0，失败返回 1。
 

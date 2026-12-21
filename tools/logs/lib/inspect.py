@@ -17,7 +17,12 @@ from tools.logs.lib.formats import (
 )
 
 from tools.logs.lib.headers import parse_header
+from tools._pipeline_state import interface_json_near, interface_version_mark
 _TASK = re.compile(r'(?<![\w])(?:"task_id_?"\s*:\s*|task_id_?\s*=\s*)(\d+)(?![\w.])')
+
+# 安装根下真正装日志的目录：MFA 是 `debug/` + `logs/`，MXU 是 `debug/`（无面板日志），
+# agent 日志可能在 `debug/agent/` 或 `agent/debug/`。不给安装根时仍递归全部 `.log`。
+_INSTALL_LOG_DIRS = ("debug", "logs", "agent/debug")
 
 
 @dataclass(frozen=True)
@@ -69,13 +74,40 @@ def _dedupe_paths(paths: Iterable[Path]) -> list[Path]:
     return sorted(found.values(), key=lambda path: str(path).casefold())
 
 
+def _looks_like_install_root(path: Path) -> bool:
+    """`<应用根>/debug/` 与至少一个同装标志（`logs/`、`interface.json`、`maafw/`、`resource/`）。
+
+    只看目录名会把普通日志目录误当安装根；要求 `debug/` 加一个同装标志，既能认 MFA/MXU
+    的发布包，也不会把 `D:/Downloads/logs` 这种单独目录当成安装根。
+    """
+    if not (path / "debug").is_dir():
+        return False
+    return (path / "interface.json").is_file() or any(
+        (path / name).is_dir()
+        for name in ("logs", "maafw", "resource")
+    )
+
+
 def _files(paths: Sequence[str]) -> list[Path]:
     candidates: list[Path] = []
     for text in paths:
         path = Path(text).expanduser().resolve(strict=True)
-        for candidate in path.rglob("*.log") if path.is_dir() else [path]:
-            if candidate.is_file():
-                candidates.append(candidate.resolve(strict=True))
+        if not path.is_dir():
+            candidates.append(path)
+            continue
+        # 传安装根时只读装日志的目录：`rglob` 会把 WebView/cache 里的 `*.log` 也收进来
+        # （实测 D:/MaaAshArms 根下 33 份，其中大部分是 EBWebView 缓存），真正的
+        # `debug/maafw.log` 与 `logs/log-*.log` 反而被淹没。
+        if _looks_like_install_root(path):
+            directories = [
+                path / name for name in _INSTALL_LOG_DIRS if (path / name).is_dir()
+            ]
+        else:
+            directories = [path]
+        for directory in directories:
+            for candidate in directory.rglob("*.log"):
+                if candidate.is_file():
+                    candidates.append(candidate.resolve(strict=True))
     return _dedupe_paths(candidates)
 
 
@@ -194,6 +226,15 @@ def _inventory_stats(texts: Iterable[str], warnings: list[str],
 def _inventory(path: Path, warnings: list[str]) -> dict[str, Any]:
     with path.open(encoding="utf-8-sig", errors="replace") as handle:
         stats = _inventory_stats(handle, warnings, path)
+    mark = interface_version_mark(path)
+    interface = None
+    if mark is not None:
+        candidate = interface_json_near(path)
+        interface = {
+            "path": str(candidate) if candidate is not None else None,
+            "version": mark[1],
+            "mtime": _stamp(mark[0]),
+        }
     return {
         "formats": stats["formats"],
         "client": stats["client"],
@@ -202,6 +243,7 @@ def _inventory(path: Path, warnings: list[str]) -> dict[str, Any]:
         "first_ts": stats["first_ts"],
         "last_ts": stats["last_ts"],
         "levels": stats["levels"],
+        "install_interface": interface,
         "image_directories": [str(path.parent / name) for name in ("vision", "on_error") if (path.parent / name).is_dir()],
     }
 
@@ -301,6 +343,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     node_re = _compile_node(args.node)
     try:
         files = _files(args.paths)
+        for text in args.paths:
+            path = Path(text).expanduser()
+            if path.is_dir() and (path / "interface.json").is_file() and not (
+                path / "debug"
+            ).is_dir():
+                warnings.append(
+                    f"{path}: 这是 MXU 安装根，但日志不在根下；macOS 的日志在 "
+                    "~/Library/Application Support/MXU/debug，请把这个 debug 目录传给 inspect"
+                )
         for path in files:
             if args.view == "inventory":
                 items.append(_inventory(path, warnings))
