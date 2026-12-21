@@ -5,7 +5,6 @@ env:
   # - 设置 VERSION 为空字符串时，下载 latest 版本
   # - 设置 VERSION 为具体版本号时（如 v1.2.3），下载指定版本
   MAAFW_VERSION: "v5.15.0"
-  MFAA_VERSION: "v2.16.4"
   MXU_VERSION: "v2.12.3"
 
 on:
@@ -94,17 +93,13 @@ jobs:
         #   * aarch64 的解释器和它的 wheel 不能在 x86_64 宿主上安装/校验；
         #   * macOS 的 wheel 必须在 macOS 宿主上解析，否则会静默装成别的平台。
         # Android 由独立 android-build.yml 构建 APK，不再发布资源 ZIP。
-        # mfa_os / mfa_arch 是 MFAAvalonia 资产名里的平台段（注意 macOS 用 osx）。
-        # 暂停 MXU：MFAA 的 GitHub 更新未按 GUI 隔离资产，可能误选同平台 MXU 包。
-        # 保留下载和组装实现；解决更新分流后再恢复 [MFAA, MXU]。
-        gui: [MFAA]
         platform:
-          - { runner: windows-latest,   artifact_os: win,     arch: x86_64,  mfa_os: win,   mfa_arch: x64,   runtime_platform: win-x64 }
-          - { runner: windows-11-arm,   artifact_os: win,     arch: aarch64, mfa_os: win,   mfa_arch: arm64, runtime_platform: win-arm64 }
-          - { runner: ubuntu-latest,    artifact_os: linux,   arch: x86_64,  mfa_os: linux, mfa_arch: x64,   runtime_platform: linux-x64 }
-          - { runner: ubuntu-24.04-arm, artifact_os: linux,   arch: aarch64, mfa_os: linux, mfa_arch: arm64, runtime_platform: linux-arm64 }
-          - { runner: macos-15-intel,   artifact_os: macos,   arch: x86_64,  mfa_os: osx,   mfa_arch: x64,   runtime_platform: osx-x64 }
-          - { runner: macos-latest,     artifact_os: macos,   arch: aarch64, mfa_os: osx,   mfa_arch: arm64, runtime_platform: osx-arm64 }
+          - { runner: windows-latest,   artifact_os: win,   arch: x86_64,  runtime_platform: win-x64 }
+          - { runner: windows-11-arm,   artifact_os: win,   arch: aarch64, runtime_platform: win-arm64 }
+          - { runner: ubuntu-latest,    artifact_os: linux, arch: x86_64,  runtime_platform: linux-x64 }
+          - { runner: ubuntu-24.04-arm, artifact_os: linux, arch: aarch64, runtime_platform: linux-arm64 }
+          - { runner: macos-15-intel,   artifact_os: macos, arch: x86_64,  runtime_platform: osx-x64 }
+          - { runner: macos-latest,     artifact_os: macos, arch: aarch64, runtime_platform: osx-arm64 }
 
     steps:
       - uses: actions/checkout@v4
@@ -179,29 +174,7 @@ jobs:
           out-file-path: "deps"
           extract: true
 
-      - name: Download MFAAvalonia
-        if: matrix.gui == 'MFAA'
-        id: download_mfa
-        uses: robinraju/release-downloader@v1
-        with:
-          repository: SweetSmellFox/MFAAvalonia
-          fileName: "MFAAvalonia-*-${{ matrix.platform.mfa_os }}-${{ matrix.platform.mfa_arch }}*"
-          latest: ${{ env.MFAA_VERSION == '' }}
-          tag: ${{ env.MFAA_VERSION }}
-          out-file-path: "MFA"
-          extract: true
-
-      - name: Clean up MFAAvalonia archive
-        if: matrix.gui == 'MFAA'
-        shell: bash
-        run: |
-          # 下载的压缩包留在 MFA/ 里会被 install.py 一起拷进包，必须删掉
-          ARCHIVE_FILE_PATH="${{ fromJson(steps.download_mfa.outputs.downloaded_files)[0] }}"
-          rm -f "${ARCHIVE_FILE_PATH}"
-          echo "Archive cleanup command executed for MFAAvalonia."
-
       - name: Download MXU
-        if: matrix.gui == 'MXU'
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MXU
@@ -226,14 +199,9 @@ jobs:
       - name: Install
         shell: bash
         run: |
-          args=()
+          args=(--mxu-dir MXU --mxu-version "$MXU_VERSION")
           if [ -n "${{ matrix.platform.runtime_platform }}" ]; then
             args+=(--python-runtime .python-runtime)
-          fi
-          if [ "${{ matrix.gui }}" = "MXU" ]; then
-            args+=(--mxu-dir MXU --mxu-version "$MXU_VERSION")
-          else
-            args+=(--mfa-dir MFA)
           fi
           uv run --locked --only-group build python tools/install.py "${{ needs.meta.outputs.tag }}" "${{ matrix.platform.artifact_os }}" "${{ matrix.platform.arch }}" \
             "${args[@]}"
@@ -296,9 +264,7 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          suffix=""
-          if [ "${{ matrix.gui }}" = "MXU" ]; then suffix="-MXU"; fi
-          archive="MaaAshArms-${{ matrix.platform.artifact_os }}-${{ matrix.platform.arch }}-${{ needs.meta.outputs.tag }}${suffix}.zip"
+          archive="MaaAshArms-${{ matrix.platform.artifact_os }}-${{ matrix.platform.arch }}-${{ needs.meta.outputs.tag }}.zip"
           rm -f "$archive"
           if [ "${{ matrix.platform.artifact_os }}" = "win" ]; then
             (cd install && 7z a "../$archive" .)
@@ -309,7 +275,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MaaAshArms-${{ matrix.platform.artifact_os }}-${{ matrix.platform.arch }}${{ matrix.gui == 'MXU' && '-MXU' || '' }}
+          name: MaaAshArms-${{ matrix.platform.artifact_os }}-${{ matrix.platform.arch }}
           path: MaaAshArms-*.zip
           compression-level: 0   # 内容已经是 zip，别再压一遍
 

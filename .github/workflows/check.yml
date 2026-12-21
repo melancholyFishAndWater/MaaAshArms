@@ -78,7 +78,7 @@ jobs:
       - name: Test Android version pairing
         run: node --test tests/android-packaging.test.mjs
 
-      # agent 纯逻辑打桩测试：不连设备、不起 MFA，只断言决策分支。
+      # agent 纯逻辑打桩测试：不连设备、不起 GUI，只断言决策分支。
       # 与发布依赖使用同一锁定版本，不安装最新预发布 maafw。
       - name: Run agent tests
         run: uv run --locked python -m pytest -q tests

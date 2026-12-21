@@ -39,7 +39,7 @@ test('version change triggers sync', () => {
     assert.equal(check({ source: install.replace(`MAAFW_VERSION: "${manifest.source.ref}"`, 'MAAFW_VERSION: "v999.0.0"') }).changed, 'true');
 });
 test('unrelated install change does not trigger sync', () => {
-    assert.equal(check({ source: install.replace('MFAA_VERSION:', 'OTHER_VERSION:') }).changed, 'false');
+    assert.equal(check({ source: install.replace('MXU_VERSION:', 'MXU_VERSION_UNRELATED:') }).changed, 'false');
 });
 test('missing manifest, missing file, corrupt file and foreign source trigger repair', () => {
     assert.equal(check({ snapshot: null }).changed, 'true');
