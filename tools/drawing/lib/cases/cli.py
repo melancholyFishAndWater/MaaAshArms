@@ -76,6 +76,7 @@ from .scene import (
 )
 from .signature import code_stages
 from .version_filter import VersionFilter, label_of
+from ..flowlog.paths import should_clear_default_outdir
 
 log = logging.getLogger("tools.flow_cases")
 
@@ -94,6 +95,13 @@ def _sentry_failure_hint(exc: Exception) -> str:
             "指到含已登录 cli.db 的目录。本次跳过证据包拉取，缺包的 issue 直接出概览卡。"
         )
     return ""
+
+
+def _clears_default_outdir(args: argparse.Namespace) -> bool:
+    """绘制前是否要清空默认产出目录：预览 / `--no-prune` 不清，默认目录按路径判定。"""
+    if args.list_cases or args.telemetry_only:
+        return False
+    return should_clear_default_outdir(args.outdir, keep_old=not args.prune)
 
 
 # `--all-tasks` 整批前的启动数阈值：常规 CI 版本一般只有 2~3 次启动；更多次通常说明不是
@@ -478,7 +486,10 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         help="on_error 现场图目录（默认取 `<case>/on_error`，单日志文件同理取日志所在目录）",
     )
     ap.add_argument(
-        "--outdir", default=DEFAULT_OUTDIR, help=f"输出目录（默认 {DEFAULT_OUTDIR}）"
+        "--outdir",
+        default=DEFAULT_OUTDIR,
+        help=f"输出目录（默认 {DEFAULT_OUTDIR}；使用默认目录时绘制前会先尝试清空旧绘图产物，"
+        "指向别处不清空）",
     )
     ap.add_argument("--from", dest="t_from", default=None, help="起始时间")
     ap.add_argument("--to", dest="t_to", default=None, help="结束时间")
@@ -609,15 +620,17 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "--clean-flow",
         dest="clean_flow",
         action="store_true",
-        help="批量出图（--telemetry-bulk）前先清空输出目录里的 png/mmd 与 manifest，再整批重画。"
-        "默认是增量：manifest 里分步摘要一致就跳过，只在画完后删掉不属于本次 issue 集合、"
+        help="批量出图（--telemetry-bulk）前先清空输出目录里的 png/mmd 与 manifest，再整批重画"
+        "（自定义 --outdir 时用；默认目录本来就会在绘制前清空）。"
+        "非默认目录默认是增量：manifest 里分步摘要一致就跳过，只在画完后删掉不属于本次 issue 集合、"
         "或已被本次重画取代的旧产物；同一目录下 explore-csv 落的 .log 与子目录不动",
     )
     ap.add_argument(
         "--no-prune",
         dest="prune",
         action="store_false",
-        help="增量出图但保留旧产物；与版本/issue/task/进程/时间窗过滤及 --clean-flow 互斥",
+        help="增量出图但保留旧产物（同时跳过默认目录的自动清空）；"
+        "与版本/issue/task/进程/时间窗过滤及 --clean-flow 互斥",
     )
     ap.add_argument(
         "--evidence-dir",
@@ -967,19 +980,28 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             print(f"{case.label}\t{case.describe()}")
         return 0
 
-    # `--clean-flow`：整目录清空后重画（大改版面、想彻底重来一遍时用）。默认增量，不清空；
-    # `--telemetry-bulk` 之外（单包 / --all-tasks）两种都不清。
-    if args.telemetry_bulk and args.clean_flow:
+    # 输出到默认目录 temp/flow 时，绘制前先尝试清空旧绘图产物（与 `flow` 同一约定）；
+    # 显式指向别处的 --outdir 不清空（`--clean-flow` 仍可显式清自定义目录）。
+    clean_bulk = args.telemetry_bulk and args.clean_flow
+    auto_clear = not clean_bulk and _clears_default_outdir(args)
+    if clean_bulk or auto_clear:
         removed = clear_artifacts(args.outdir)
-        if removed:
-            log.info(
-                "批量出图前清空输出目录（--clean-flow）：%s（删掉 %d 个旧产物）",
-                args.outdir,
-                removed,
-            )
+        if clean_bulk:
+            if removed:
+                log.info(
+                    "批量出图前清空输出目录（--clean-flow）：%s（删掉 %d 个旧产物）",
+                    args.outdir,
+                    removed,
+                )
+            else:
+                log.info(
+                    "批量出图前清空输出目录（--clean-flow）：%s（没有旧产物）", args.outdir
+                )
         else:
             log.info(
-                "批量出图前清空输出目录（--clean-flow）：%s（没有旧产物）", args.outdir
+                "默认输出目录 %s：绘制前已尝试清空（%d 个旧绘图产物）",
+                args.outdir,
+                removed,
             )
     os.makedirs(args.outdir, exist_ok=True)
     manifest = load_manifest(args.outdir)

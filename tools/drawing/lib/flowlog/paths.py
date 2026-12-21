@@ -39,6 +39,20 @@ def is_default_outdir(outdir: str | os.PathLike[str] | None) -> bool:
     return candidate == default
 
 
+def should_clear_default_outdir(
+    outdir: str | os.PathLike[str] | None, *, keep_old: bool = False
+) -> bool:
+    """绘制前是否要清空默认产出目录。
+
+    约定：输出到默认 `temp/flow` 时先尝试清空旧绘图产物（`flow` / `cases` / `latest`
+    都按这条）；`--outdir` 指向别处不清空，`keep_old`（`--no-prune`）显式要求保留旧产物时
+    也不清空。只读预览（`--list*` / `--telemetry-only`）由调用方先排除。
+    """
+    if keep_old:
+        return False
+    return is_default_outdir(outdir)
+
+
 def clear_artifacts(outdir: str) -> int:
     """清掉输出目录里本工具的绘图产物（`*.png` / `*.mmd` / `manifest.json`），返回删掉的文件数。
 

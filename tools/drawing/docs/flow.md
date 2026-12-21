@@ -15,7 +15,10 @@ flowchart TD
     F7 --> F8[临时 PNG + os.replace]
     F8 --> F9[输出 FlowResult]
     B -->|cases| C1[解析 case/bulk/version/local-release 参数]
-    C1 --> C2[加载遥测并筛选 issue]
+    C1 --> C1b{默认目录且会绘制?}
+    C1b -->|是| C1c[清空旧绘图产物]
+    C1b -->|否| C2
+    C1c --> C2[加载遥测并筛选 issue]
     C2 --> C3[定位 task/日志/证据包]
     C3 --> C4[统一调用 render_flow]
     C4 --> C5{绘制成功?}
@@ -24,7 +27,10 @@ flowchart TD
     C6 --> C8[现场图按失败时刻导出]
     C7 --> C8
     C8 --> C9[按 issue/origin 清理并保存 manifest]
-    B -->|latest| L1[扫本地当前与轮转日志] --> L2[按任务名/失败状态选最近一次] --> L3[run_case 渲染] --> L4[复制现场图并保存 manifest]
+    B -->|latest| L1[扫本地当前与轮转日志] --> L1b{默认目录且会绘制?}
+    L1b -->|是| L1c[清空旧绘图产物] --> L2[按任务名/失败状态选最近一次]
+    L1b -->|否| L2
+    L2 --> L3[run_case 渲染] --> L4[复制现场图并保存 manifest]
     B -->|whiteboard| W1[扫描图片和引用] --> W2[转换并校验] --> W3[原子替换引用] --> W4[check/dry-run/错误码]
 ```
 
@@ -57,6 +63,8 @@ flowchart TD
 ## cases
 
 1. 解析 `--case`、`--telemetry-bulk`、版本筛选、证据目录、本地 release 和清理开关。
+   输出目录是默认 `temp/flow` 且不是只读预览 / `--no-prune` 时，在绘制前清空旧绘图产物
+   （与 `flow` 同一约定；`--clean-flow` 可显式清自定义目录）。
 2. 加载或刷新遥测库，按版本筛卡；批量场景从 evidence case 定位 task、终态派发者
    和可用日志。
 3. 每个 job 可用本地 release 内容对账替换证据日志；调用统一 `render_flow()`，用
@@ -71,6 +79,7 @@ flowchart TD
 
 1. `discover_logs()` 展开安装根 / `debug/` / 单份日志；没给路径时检查已知本地根，
    并按日志 mtime 与任务开始时间过滤 `--days`。
+   使用默认输出目录 `temp/flow` 且不是 `--list` 时，绘制前先尝试清空旧绘图产物。
 2. `collect_candidates()` 用 `scan_tasks()` 取任务，读 `task end ret=false` /
    `Tasker.Task.Failed`；没有任务收尾时用任务窗口内的 `on_error/` 抓图时刻兜底。
 3. `task_matches()` 按 `interface.json` 的 label / name / entry 匹配 `--task`；
@@ -91,4 +100,5 @@ flowchart TD
   不因拆分改变；新增模块必须同步 `cases/signature.py`。
 - 日志解析不合成不存在的图片；遥测/git 不可用时仍尽可能绘图。
 - `cases` 不复制渲染逻辑；所有流程图仍调用 `flowlog.render`。
-- 产物使用临时文件 + `os.replace()`；清理保留失败 issue 的旧图、用户文件和单包产物。
+- 产物使用临时文件 + `os.replace()`；自定义/增量清理保留失败 issue 的旧图、用户文件和单包产物；
+  默认目录绘制前清空旧绘图产物（保留 `explore-csv` 的 `.log` 等非绘图产物）。

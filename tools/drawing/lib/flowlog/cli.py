@@ -25,7 +25,7 @@ from .paths import (
     DEFAULT_OUTDIR,
     REPO_ROOT,
     clear_artifacts,
-    is_default_outdir,
+    should_clear_default_outdir,
 )
 
 from .render import FlowOptions, FlowResult, _pick_subdir, render_flow
@@ -71,7 +71,7 @@ def _uses_default_outdir(args: argparse.Namespace) -> bool:
     """这次绘制是否落进默认产出目录：显式 `--out` 永远不算，`--outdir` 按路径判断。"""
     if args.out:
         return False
-    return is_default_outdir(args.outdir)
+    return should_clear_default_outdir(args.outdir)
 
 
 def _default_vision(args: argparse.Namespace) -> str | None:

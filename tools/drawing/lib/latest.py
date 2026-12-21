@@ -40,7 +40,7 @@ from .cases.pack import load_case
 from .cases.runner import run_case
 from .flowlog.media import export_scene_images
 from .flowlog.logparse import TaskRef
-from .flowlog.paths import REPO_ROOT
+from .flowlog.paths import REPO_ROOT, clear_artifacts, should_clear_default_outdir
 
 log = logging.getLogger("tools.drawing.latest")
 
@@ -489,7 +489,12 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         default=14,
         help="只看最近 N 天内开始的任务（默认 14；0 = 不限）",
     )
-    ap.add_argument("--outdir", default=DEFAULT_OUTDIR, help=f"输出目录（默认 {DEFAULT_OUTDIR}）")
+    ap.add_argument(
+        "--outdir",
+        default=DEFAULT_OUTDIR,
+        help=f"输出目录（默认 {DEFAULT_OUTDIR}；使用默认目录时绘制前会先尝试清空旧绘图产物，"
+        "指向别处不清空）",
+    )
     ap.add_argument("--list", action="store_true", help="只列出选中的任务，不画图")
     ap.add_argument(
         "--no-telemetry",
@@ -565,6 +570,13 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if args.list:
         _print_candidates(selected)
         return 0
+    if should_clear_default_outdir(args.outdir):
+        removed = clear_artifacts(args.outdir)
+        log.info(
+            "默认输出目录 %s：绘制前已尝试清空（%d 个旧绘图产物）",
+            args.outdir,
+            removed,
+        )
     os.makedirs(args.outdir, exist_ok=True)
     manifest = load_manifest(args.outdir)
     release_mark.set_enabled(True)
