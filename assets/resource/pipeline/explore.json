@@ -154,7 +154,7 @@
     "ExploreProbeLevel": {
         "desc": "[end] 是目标关卡",
         "recognition": "OCR",
-        "expected": "火山中心", // interface 覆写
+        "expected": "^火山中心$", // interface 覆写
         "roi": [
             490,
             435,

@@ -10,7 +10,7 @@
                     "label": "火山中心",
                     "pipeline_override": {
                         "ExploreProbeLevel": {
-                            "expected": "火山中心"
+                            "expected": "^火山中心$"
                         }
                     }
                 },
@@ -19,7 +19,7 @@
                     "label": "沙漠",
                     "pipeline_override": {
                         "ExploreProbeLevel": {
-                            "expected": "沙漠"
+                            "expected": "^沙漠$"
                         }
                     }
                 },
@@ -28,7 +28,7 @@
                     "label": "冰原",
                     "pipeline_override": {
                         "ExploreProbeLevel": {
-                            "expected": "冰原"
+                            "expected": "^冰原$"
                         }
                     }
                 },
@@ -37,7 +37,7 @@
                     "label": "火山",
                     "pipeline_override": {
                         "ExploreProbeLevel": {
-                            "expected": "火山"
+                            "expected": "^火山$"
                         }
                     }
                 },
@@ -46,7 +46,7 @@
                     "label": "荒原",
                     "pipeline_override": {
                         "ExploreProbeLevel": {
-                            "expected": "荒原"
+                            "expected": "^荒原$"
                         }
                     }
                 },
@@ -55,7 +55,7 @@
                     "label": "沙漠腹地",
                     "pipeline_override": {
                         "ExploreProbeLevel": {
-                            "expected": "沙漠腹地"
+                            "expected": "^沙漠腹地$"
                         }
                     }
                 },
@@ -64,7 +64,7 @@
                     "label": "冰原核心",
                     "pipeline_override": {
                         "ExploreProbeLevel": {
-                            "expected": "冰原核心"
+                            "expected": "^冰原核心$"
                         }
                     }
                 }
