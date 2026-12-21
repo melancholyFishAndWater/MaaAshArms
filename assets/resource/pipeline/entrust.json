@@ -390,11 +390,41 @@
         "timeout": 60000,
         "rate_limit": 5000,
         "next": [
+            "EntrustBranchFormation",
+            "[JumpBack]BaseBranchError",
+            "EntrustEnterFormation"
+        ]
+    },
+    /* -------------------- 分支-委派编队 -------------------- */
+    "EntrustBranchFormation": {
+        "desc": "",
+        "recognition": "And",
+        "all_of": [
+            "EntrustProbeLevel"
+        ],
+        "next": [
+            "[JumpBack]BaseProbeBlackPage",
+            "EntrustStopStartDart",
             "EntrustBranchTouchMax",
             "EntrustBranchTouchPart",
-            "EntrustEnterFormation",
             "[JumpBack]BaseBranchError"
         ]
+    },
+    // 终止动作-无法点击出击
+    "EntrustStopStartDart": {
+        "desc": "[end] 无法点击出击 任务结束",
+        "recognition": "TemplateMatch",
+        "template": "Entrust/StartDart.png",
+        "roi": [
+            1049,
+            628,
+            85,
+            49
+        ],
+        "action": "StopTask",
+        "focus": {
+            "Node.Action.Succeeded": "无法点击出击 任务结束"
+        }
     },
     /* -------------------- 分支-全部次数 -------------------- */
     "EntrustBranchTouchMax": {
