@@ -61,10 +61,10 @@ def _build_logger() -> logging.Logger:
     _console_handler.setFormatter(_PanelFormatter())
     logger.addHandler(_console_handler)
 
-    # 文件：debug/trace 全量。目录与框架的 log_dir 同一个（agent/main.py:30-32），
+    # 文件：debug/trace 全量。目录与框架的 log_dir 同一个（agent/main.py:53），
     # 框架启动时会清掉该目录下 7 天以上的 .log，所以 backupCount 也按 7 天
     try:
-        log_dir = Path(__file__).resolve().parents[1] / "debug" / "agent"
+        log_dir = Path(__file__).resolve().parents[2] / "debug" / "agent"
         log_dir.mkdir(parents=True, exist_ok=True)
         file_handler = TimedRotatingFileHandler(
             log_dir / "agent.log",

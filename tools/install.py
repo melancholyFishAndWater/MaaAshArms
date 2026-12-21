@@ -318,7 +318,9 @@ def install_agent():
         working_dir / "agent",
         install_path / "agent",
         dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "*.new.py"),
+        ignore=shutil.ignore_patterns(
+            "__pycache__", "*.pyc", "*.pyo", "*.new.py", "debug"
+        ),
     )
 
 
