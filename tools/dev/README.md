@@ -45,4 +45,4 @@ pwsh -File tools/dev/python_integrity.ps1 -SelfTest
 Get-Help ./tools/dev/python_integrity.ps1 -Full
 ```
 
-自检只测试标签白名单和文件身份判定，不调用权限修改 API。Apply/Restore 在此项目测试中不自动运行；真实修改需要用户明确执行。工具失败与未验证项见 [ISSUES.md](ISSUES.md)。
+自检只测试标签白名单和文件身份判定，不调用权限修改 API。Apply/Restore 在此项目测试中不自动运行；真实修改需要用户明确执行，详见 [AGENTS.md](AGENTS.md) 的「验收」与「功能取舍」。
