@@ -28,6 +28,10 @@ TS_RE = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\]")
 RESOURCE_VERSION_RE = re.compile(r"资源版本[:：]\s*(v[0-9][0-9A-Za-z.\-]*)")
 # MFA 界面日志文件名（`logs/log-20261102.log`），资源版本只写在这种文件里
 MFA_LOG_NAME_RE = re.compile(r"^log-\d{8}\.log$", re.IGNORECASE)
+# 安装根的资源版本：MXU 与 MFA 都把项目版本写在 `interface.json` 的 `version` 字段。
+# MXU 没有 MFA 的面板日志（`logs/log-*.log`），日志里也没有「资源版本」行，只能从这里取。
+INTERFACE_JSON_NAME = "interface.json"
+INTERFACE_VERSION_SOURCE = "interface.json"
 PIPELINE_REL = "assets/resource/pipeline"
 
 
@@ -91,6 +95,64 @@ def strip_jsonc(text: str) -> str:
         out.append(ch)
         i += 1
     return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+
+def interface_version_from_text(text: str) -> str | None:
+    """从 `interface.json`（允许 JSONC 注释与尾逗号）里取资源版本，统一成 `vX.Y.Z`。
+
+    取不到、字段不是非空字符串、或 JSON 解析失败时返回 None。只读字段，不猜。
+    """
+    try:
+        data = json.loads(strip_jsonc(text))
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    value = data.get("version")
+    if not isinstance(value, str) or not value.strip():
+        return None
+    value = value.strip()
+    return value if value[:1].lower() == "v" else f"v{value}"
+
+
+def interface_json_near(path: Path) -> Path | None:
+    """日志文件同装安装根的 `interface.json`：日志目录及其上两级逐层找。
+
+    MXU/MFA 的 Windows/Linux 布局是 `<安装根>/debug/maafw.log` 与
+    `<安装根>/interface.json`；agent 日志在 `<安装根>/debug/agent/` 下，最多上溯两级。
+    macOS 的 MXU 日志在 `~/Library/Application Support/MXU/debug/`，与安装根不在一起，
+    找不到就返回 None（调用方要能区分「取不到」与「没有版本」）。
+    """
+    try:
+        here = path.resolve().parent
+    except OSError:
+        return None
+    for directory in (here, here.parent, here.parent.parent):
+        candidate = directory / INTERFACE_JSON_NAME
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def interface_version_mark(path: Path) -> tuple[datetime, str, str] | None:
+    """同装 `interface.json` 的版本标记：`(文件 mtime, 版本, 来源)`；没有返回 None。
+
+    文件 mtime 只是「这份 interface 从什么时候开始在这台机器上」的近似，调用方必须拿它
+    和日志时间窗比较：mtime 晚于日志末尾时不能把当前安装版本当成那次运行的版本。
+    """
+    candidate = interface_json_near(path)
+    if candidate is None:
+        return None
+    try:
+        version = interface_version_from_text(
+            candidate.read_text(encoding="utf-8-sig", errors="replace")
+        )
+        stamp = datetime.fromtimestamp(candidate.stat().st_mtime)
+    except OSError:
+        return None
+    if version is None:
+        return None
+    return stamp, version, INTERFACE_VERSION_SOURCE
 
 
 _PIPELINE_MODULES_CACHE: dict[tuple[str, tuple[tuple[str, int, int], ...]], dict[str, str]] = {}
@@ -327,6 +389,11 @@ def version_in_effect(
         ]
         for item in [*sibling_mfa_logs(path), *extra]:
             marks.extend(_file_marks(item, "MFA日志"))
+    if not marks:
+        # MXU 没有 MFA 面板日志，原生 maafw.log 也不写「资源版本」：退回安装根的 interface.json。
+        mark = interface_version_mark(path)
+        if mark is not None and mark[0] <= end:
+            marks.append(mark)
     if not marks:
         return "", "", 0
     marks.sort(key=lambda item: item[0])
