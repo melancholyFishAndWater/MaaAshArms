@@ -23,7 +23,7 @@ Win10 或者 Win11 系统自带了一份 "Python"，但它其实只是一个安�
 ## 4. 我在这个仓库里提了 Issue 很久没人回复
 
 这里是《项目模板》仓库，它仅仅是一个模板，一般很少会修改，开发者也较少关注。  
-在此仓库请仅提问模板相关问题，其他问题最好前往对应的仓库提出，如果有 log，最好也带上它（`debug/maa.log` 文件）。
+在此仓库请仅提问模板相关问题，其他问题最好前往对应的仓库提出；如果有日志，最好带上程序目录的 `debug/` 文件夹（含 `maafw.log`、`mxu-tauri.log`、`on_error/`）。
 
 - MaaFW 本身及 MaaPiCli 的问题：[MaaFramework/issues](https://github.com/MaaXYZ/MaaFramework/issues)
 - MaaDebugger 的问题：[MaaDebugger/issues](https://github.com/MaaXYZ/MaaDebugger/issues)

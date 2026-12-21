@@ -43,9 +43,9 @@ body:
     attributes:
       label: Version
       description: >-
-        Please provide the MXX version.
+        Please provide the MaaAshArms version.
       placeholder: |
-        MXX Version:
+        MaaAshArms Version:
     validations:
       required: true
   - type: textarea
@@ -53,15 +53,14 @@ body:
     attributes:
       label: Log and config files
       description: >-
-        **After closing MXX, upload the following 3 files:**
-          1. The `maa.log` and `maa.bak.log` log file in the `debug` folder, and indicate the approximate point in time when the problem occurred.
-          2. The `maa_pi_config.json`(MaaPiCli) config file in the `config` folder
+        **After closing MaaAshArms, upload the following files:**
+          1. `maafw.log`, `mxu-tauri.log`, and the `on_error/` images in the program's `debug/` folder, and indicate the approximate time when the problem occurred.
+          2. On macOS, `debug/` is located at `~/Library/Application Support/MXU/debug`.
 
-        If you are using MacBook, please click the "File" option in the top-left corner of the screen, then click "Open Log Folder".
         **Please drag and drop the full file in, not your own cuttings or copies;**
         **compress it before uploading if too large.**
       placeholder: |
-        Please confirm that MXX is not running before uploading files.
+        Please confirm that MaaAshArms is not running before uploading files.
     validations:
       required: true
   - type: textarea
@@ -84,9 +83,9 @@ body:
         If related to this issue, please upload them together.
 
         If available, upload screenshots and recordings to help explain your problem,
-        including but not limited to screenshots of MXX software,
-        screenshots of game screens, MXX debug screenshots (`debug/vision` path pictures,
-        after modifying `save_draw` in `config/maa_option.json` to `true`, run MXX again to obtain)
+        including but not limited to screenshots of MaaAshArms software,
+        screenshots of game screens, MaaAshArms debug screenshots (`debug/vision` path pictures,
+        after modifying `save_draw` in `config/maa_option.json` to `true`, run MaaAshArms again to obtain)
 
         If the problem is **recognition related**, please help by providing
         the **original image** taken by the emulator's own screenshot tool
