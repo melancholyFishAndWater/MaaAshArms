@@ -7,7 +7,7 @@ from agentlog import log
 from params import parse_params
 from rect import DEFAULT_HIT_BOX
 
-# 自律完成次数
+# 代理完成次数
 _finish_count = 0
 # 最大完成次数
 _max_count = 0
