@@ -20,3 +20,15 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Third-party GUI notice
+
+MaaAshArms project resources and agent code are licensed under the MIT License above.
+
+Release packages include the unmodified MXU executable from MaaXYZ/MXU, which is
+licensed under the GNU Affero General Public License, version 3.0. The complete
+license text is provided in MXU-LICENSE, and the exact upstream release tag and
+corresponding source URL are provided in MXU-NOTICE. The MIT grant above does not
+apply to MXU.

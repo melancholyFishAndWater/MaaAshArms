@@ -37,7 +37,7 @@
 >
 > 本软件为第三方工具，通过识别游戏画面模拟常规交互动作，简化《灰烬战线》的游戏玩法。本项目遵循相关法律法规。本项目旨在简化用户的重复性操作，不会破坏游戏平衡或提供不公平优势，也绝不会修改任何游戏文件或数据。
 >
-> 本项目以 [MIT 许可](LICENSE) 开源发布、免费使用，主要用于学习和交流；作者不鼓励将其用于任何商业或营利性目的。因使用本软件而产生的任何问题，均与本项目及开发者无关。
+> 本项目自有资源与 agent 代码以 [MIT 许可](LICENSE) 开源发布、免费使用；发布包内置的 MXU 图形界面按上游 AGPL-3.0 分发，授权文本与对应源码见包内 `MXU-LICENSE` / `MXU-NOTICE`。本项目主要用于学习和交流，作者不鼓励将其用于任何商业或营利性目的。因使用本软件而产生的任何问题，均与本项目及开发者无关。
 
 ## ⚠️风险提示
 
@@ -82,7 +82,7 @@ Android 构建改为 MaaFwApp APK，不再将 Android 原生库 ZIP 当作可安
 
 ## 问题反馈
 
-> 项目初期测试并不完善，如您在使用过程中有任何问题，请提交issiue并附上程序目录内的debug文件夹和logs文件夹。
+> 项目初期测试并不完善，如您在使用过程中有任何问题，请提交 issue，并附上程序目录内的 `debug/` 文件夹（`maafw.log`、`mxu-tauri.log`、`on_error/`）。macOS 的 `debug/` 位于 `~/Library/Application Support/MXU/debug`。
 
 ## 鸣谢
 
@@ -93,8 +93,8 @@ Android 构建改为 MaaFwApp APK，不再将 Android 原生库 ZIP 当作可安
 
 ### UI 支持
 
-- [MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia)  
-  基于 Avalonia 的 MAAFramework 通用 GUI 项目 | A universal GUI project for MAAFramework based on Avalonia  
+- [MXU](https://github.com/MaaXYZ/MXU)：MaaFramework 的通用 GUI；当前桌面发布包唯一图形界面。MXU 按 AGPL-3.0 分发，授权文本与对应源码见包内 `MXU-LICENSE` / `MXU-NOTICE`
+- [MFAAvalonia](https://github.com/SweetSmellFox/MFAAvalonia)：基于 Avalonia 的 MAAFramework 通用 GUI 项目（可选/历史） | A universal GUI project for MAAFramework based on Avalonia (optional/legacy)
 - [MaaFwApp](https://github.com/Aliothmoon/MaaFwApp)  
   MaaFramework 的通用 Android GUI | A general-purpose Android GUI for MaaFramework  
 

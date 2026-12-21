@@ -8,7 +8,7 @@
     "icon": "logo.ico",
     "description": "灰烬战线小助手，图像技术 + 模拟控制，解放双手",
     "contact": "QQ群: 1128946439",
-    "license": "MIT",
+    "license": "LICENSE",
     "welcome": "resource/announcement/0-welcome.md",
     "github": "https://github.com/melancholyFishAndWater/MaaAshArms",
     "version": "1.0.0-beta.110",
