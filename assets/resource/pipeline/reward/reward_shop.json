@@ -129,7 +129,7 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "ShopFindBattle",
+            "ShopBranchFind",
             "[JumpBack]BaseBranchError",
             "[JumpBack]ShopClickBattleBox"
         ]
@@ -145,7 +145,7 @@
         "post_wait_freezes": 1000
     },
     // 找可领取礼包
-    "ShopFindBattle": {
+    "ShopBranchFind": {
         "desc": "找免费礼包",
         "recognition": "And",
         "all_of": [
@@ -229,13 +229,13 @@
         "post_delay": 2000, // INFO 购买请求提交后的固定等待（回包/获得一览）；日志实测约 2004ms，无更细动画证据，勿缩为 1000
         "next": [
             "ShopClickTap",
-            "[JumpBack]ShopClickBuyBotton",
+            "[JumpBack]ShopClickBuyButton",
             "[JumpBack]BaseBranchError",
             "ShopProbeBought", // INFO 防止点太快 购买和免费按钮位置重叠
             "ShopEnterBattleFree" // INFO 防止点太快 点掉模态窗口
         ]
     },
-    "ShopClickBuyBotton": {
+    "ShopClickBuyButton": {
         "desc": "[jp] 点击购买按钮",
         "recognition": "And",
         "all_of": [
