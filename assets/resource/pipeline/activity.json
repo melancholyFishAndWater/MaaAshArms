@@ -142,7 +142,7 @@
     },
     /* -------------------- 1-动作-前往EP -------------------- */
     "ActivityClickEP": {
-        "desc": "[max] 分支-前往EP",
+        "desc": "[max] 点击前往攻略",
         "max_hit": 10,
         "recognition": "OCR",
         "expected": "前往攻略",
