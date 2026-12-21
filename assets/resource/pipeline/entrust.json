@@ -211,7 +211,7 @@
             "BaseTaskStopError"
         ],
         "focus": {
-            "Node.Recognition.Succeeded": "未识别到目标章节"
+            "Node.Recognition.Succeeded": "未识别到目标大关，任务结束"
         }
     },
     /* -------------------- 动作-进入大关 -------------------- */
