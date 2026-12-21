@@ -11,8 +11,8 @@
             "EscortBranchHome",
             "EscortEnterHome",
             "[JumpBack]EscortClickCancel",
-            "[JumpBack]TrainCloseStatusArrow",
             "[JumpBack]BaseBranchError",
+            "[JumpBack]TrainCloseStatusArrow",
             "[JumpBack]BaseReturnHome",
             "EscortStopLocked"
         ]
@@ -49,22 +49,24 @@
         "post_wait_freezes": 1000,
         "next": [
             "[JumpBack]BaseBranchError",
-            "TrainCloseStatusArrowSuccess",
+            "EscortProbeEnterHome",
             "TrainCloseStatusArrow"
         ]
     },
-    // 关闭成功
-    "TrainCloseStatusArrowSuccess": {
-        "desc": "[end] 关闭武装押运一览成功",
+    // 面板已关闭、进入防卫局的绿按钮可见：正向成功判据，避免 inverse 在加载/遮挡帧误判
+    "EscortProbeEnterHome": {
+        "desc": "[end] 武装押运一览已关闭 有进入按钮",
         "recognition": "TemplateMatch",
-        "template": "Train/CloseArrow.png",
+        "template": "Escort/EnterButtonGreen.png",
+        "green_mask": true,
+        "method": 10001,
+        "threshold": 0.95,
         "roi": [
-            299,
-            191,
-            140,
-            173
-        ],
-        "inverse": true
+            0,
+            192,
+            137,
+            150
+        ]
     },
     /* -------------------- 通用探测 -------------------- */
     // 有防卫局名字
@@ -121,30 +123,48 @@
             "[JumpBack]BaseBranchError",
             "BaseProbeFreezes",
             "[JumpBack]BaseMoveRight"
-        ],
-        "on_error": [
-            "EscortClickCancel"
         ]
     },
     /* -------------------- 动作-领取奖励 -------------------- */
     "EscortClickRewardButton": {
         "desc": "[max] 点击一键交付按钮",
-        "max_hit": 10,
+        "max_hit": 3, // INFO 一键交付只应点一次；留两次动画/误点重试
         "recognition": "And",
         "all_of": [
             "EscortProbeRewardable",
             "EscortProbeRewardButton"
         ],
         "box_index": 1,
+        "target_offset": [
+            40,
+            0,
+            -80,
+            0
+        ], // INFO RewardButton.png 左侧含礼盒图标；把落点移到文字区
         "action": "Click",
+        "post_wait_freezes": 1000, // INFO 等获得一览打开动画
         "next": [
             "BaseClickRewardTap",
             "[JumpBack]BaseBranchError",
-            "EscortClickRewardButton"
+            "EscortProbeRewardHome"
         ],
         "on_error": [
-            "EscortClickCancel"
+            "EscortClickCancel",
+            "BaseTaskStopError"
         ]
+    },
+    // 点击后仍在防卫局主页且交付行/一键交付按钮都在，说明获得一览没有打开
+    "EscortProbeRewardHome": {
+        "desc": "[end] 一键交付未打开获得一览 仍在主页",
+        "recognition": "And",
+        "all_of": [
+            "EscortProbeHomeName",
+            "EscortProbeRewardable",
+            "EscortProbeRewardButton"
+        ],
+        "focus": {
+            "Node.Recognition.Succeeded": "一键交付未打开获得一览 已跳过奖励"
+        }
     },
     // 有可交付任务
     "EscortProbeRewardable": {
