@@ -51,7 +51,8 @@
             "ExploreClickStart",
             "[JumpBack]BaseBranchError",
             "ExploreStopStartDart",
-            "[JumpBack]ExploreClickSwitchLevel"
+            "[JumpBack]ExploreClickSwitchLevel",
+            "ExploreStopNoLevel"
         ]
     },
     // 没有探索次数
@@ -102,15 +103,34 @@
         "max_hit": 14, // 两轮预算
         "recognition": "And",
         "all_of": [
-            "ExploreProbeLevel"
+            "ExploreProbeStartButton"
         ],
-        "inverse": true,
         "target": [
             34,
             320
         ], // 上一页
         "action": "Click",
         "post_delay": 1000
+    },
+    // 14 次翻页预算耗尽后仍在关卡列表页，说明 7 张地图两轮都没找到目标
+    "ExploreStopNoLevel": {
+        "desc": "[end] 两轮翻页仍未找到目标关卡",
+        "recognition": "And",
+        "all_of": [
+            "ExploreProbeStartButton"
+        ],
+        "action": "Custom",
+        "custom_action": "BaseTaskStopErrorAct",
+        "focus": {
+            "Node.Action.Failed": {
+                "content": "两轮翻页未找到目标探索关卡，请检查探索关卡配置",
+                "display": [
+                    "log",
+                    "notification",
+                    "modal"
+                ]
+            }
+        }
     },
     /* -------------------- 动作-开始探索 -------------------- */
     "ExploreClickStart": {
@@ -171,6 +191,27 @@
         "focus": {
             "Node.PipelineNode.Succeeded": "无法进行探索"
         }
+    },
+    // 开始探索按钮是关卡列表页的固定页脚：亮/暗任一存在才允许翻页，避免加载/黑屏帧用 inverse 误点上一页
+    "ExploreProbeStartButtonDart": {
+        "desc": "[end] 开始探索按钮暗淡",
+        "recognition": "TemplateMatch",
+        "template": "Explore/StartDart.png",
+        "method": 10001,
+        "roi": [
+            960,
+            623,
+            119,
+            42
+        ]
+    },
+    "ExploreProbeStartButton": {
+        "desc": "[end] 有关卡列表页的开始探索按钮",
+        "recognition": "Or",
+        "any_of": [
+            "ExploreProbeStartButtonLight",
+            "ExploreProbeStartButtonDart"
+        ]
     },
     /* -------------------- 动作-点击菜单 -------------------- */
     "ExploreClickLevel": {
