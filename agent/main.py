@@ -41,6 +41,7 @@ import feidu_gift
 import generic
 import maintenance
 import parent_tracker
+import reward
 import startup
 import store
 import train

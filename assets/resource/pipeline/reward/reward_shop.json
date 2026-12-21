@@ -226,7 +226,7 @@
             "ShopProbeBuyText"
         ],
         "action": "Click",
-        "post_delay": 2000,
+        "post_delay": 2000, // INFO 购买请求提交后的固定等待（回包/获得一览）；日志实测约 2004ms，无更细动画证据，勿缩为 1000
         "next": [
             "ShopClickTap",
             "[JumpBack]ShopClickBuyBotton",

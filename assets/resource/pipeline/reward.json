@@ -15,8 +15,19 @@
             "[JumpBack]SikuBranchReward",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseReturnHome",
-            "BaseTaskStop"
+            "RewardStopDone",
+            "BaseTaskStopError"
         ]
+    },
+    // 奖励流程已遍历：所有启用分支都至少产生过一个结果节点命中
+    "RewardStopDone": {
+        "desc": "[end] 奖励流程已遍历",
+        "recognition": "Custom",
+        "custom_recognition": "RewardStopDoneReco",
+        "action": "StopTask",
+        "focus": {
+            "Node.Recognition.Succeeded": "奖励流程已遍历 任务结束"
+        }
     },
     /* -------------------- 通用探测 -------------------- */
     // 有任务奖励

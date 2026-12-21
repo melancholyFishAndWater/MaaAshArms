@@ -139,6 +139,7 @@
         "recognition": "TemplateMatch",
         "template": "Base/Confirm.png",
         "method": 10001,
+        "threshold": 0.9, // INFO 与 BaseProbeConfirm 对齐；0.7 默认值对共享模板偏松
         "roi": [
             657,
             486,
@@ -194,6 +195,7 @@
             "MaintenanceClickStart"
         ]
     },
+    // PERF 单帧 TemplateMatch 的成本低于 Custom 回调（省一次整帧 IPC），代价是只判按钮暗、未核验合金数
     // 合金不足
     "MaintenanceStopNoMetal": {
         "desc": "[end] 开始行动按钮暗淡 合金不足 任务结束",
