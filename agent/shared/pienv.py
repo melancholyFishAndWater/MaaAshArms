@@ -1,6 +1,6 @@
-"""MFA 注入给 agent 的 PI_* 环境变量。
+"""客户端注入给 agent 的 PI_* 环境变量。
 
-MFA 注入的是 PI_* 全集（Extensions/MaaFW/AgentHelper.cs:581-590）。这里只有"客户端 / 资源 /
+客户端按 PI 协议注入 PI_* 全集（参考实现：Extensions/MaaFW/AgentHelper.cs:581-590）。这里只有"客户端 / 资源 /
 控制器"的身份与上下文；用户在面板上选的选项不走环境变量，而是开始任务时变成 pipeline_override
 落到节点上（读它用 context.get_node_data()）。
 
@@ -17,7 +17,7 @@ from agentlog import log
 
 PI_ENV_KEYS = (
     "PI_INTERFACE_VERSION",  # PI 规范版本
-    "PI_CLIENT_NAME",  # 客户端名，如 MFAAvalonia
+    "PI_CLIENT_NAME",  # 客户端名，如 MXU
     "PI_CLIENT_VERSION",  # 客户端版本
     "PI_CLIENT_LANGUAGE",  # 界面语言，如 zh_cn
     "PI_CLIENT_MAAFW_VERSION",  # 客户端链接的 MaaFramework 版本，如 v5.12.2
@@ -126,7 +126,7 @@ def pi_check_maafw_version() -> bool:
 
     client = _norm(pi_env()["PI_CLIENT_MAAFW_VERSION"])
     if not client:
-        return True  # 不是 MFA 拉起的（VS Code 调试 / 本机冒烟），不判
+        return True  # 不是图形客户端拉起的（VS Code 调试 / 本机冒烟），不判
     try:
         ours = _norm(version("maafw"))
     except PackageNotFoundError:
@@ -144,7 +144,7 @@ def pi_log_snapshot() -> None:
     """启动时打一行汇总：客户端到底传没传 PI_*、传了什么。
 
     对齐 M9A 的 log_pi_environment()：出问题时不用让用户去 dump 环境变量。
-    非 MFA 拉起时各字段都是空，会打成 '-'，这是预期的。
+    非图形客户端拉起时各字段都是空，会打成 '-'，这是预期的。
     """
     env = pi_env()
     log.debug(

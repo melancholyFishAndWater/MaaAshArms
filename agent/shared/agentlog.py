@@ -1,6 +1,6 @@
 """agent 的日志设施：面板一级、文件一级。
 
-面板可见性由前缀决定：MFA 只放行以 trace: / debug: / info: / success: / critical: /
+面板可见性由前缀决定：客户端只放行以 trace: / debug: / info: / success: / critical: /
 warn: / error: 开头的行，面板自身没有等级过滤。
 所以照 M9A 的做法分两个 handler：
   console → INFO 及以上，带 level 前缀 → 进面板
@@ -20,7 +20,7 @@ SUCCESS = 25
 logging.addLevelName(TRACE, "TRACE")
 logging.addLevelName(SUCCESS, "SUCCESS")
 
-# MFA 认的前缀名；WARNING / ERROR 必须写成 warn / err
+# 客户端认的前缀名；WARNING / ERROR 必须写成 warn / err
 _LEVEL_SHORT = {
     "TRACE": "trace",
     "DEBUG": "debug",
@@ -77,7 +77,7 @@ def _build_logger() -> logging.Logger:
         file_handler.setFormatter(_FILE_FORMAT)
         logger.addHandler(file_handler)
     except Exception as e:
-        # 目录不可写不能拖垮 agent；这行不带前缀，只落 MFA 的 stdout 通道
+        # 目录不可写不能拖垮 agent；这行不带前缀，只落客户端的 stdout 通道
         print(f"agent 日志文件初始化失败，仅输出到面板: {e!r}")
 
     return logger
