@@ -10,7 +10,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +17,7 @@ from typing import Sequence
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 _EXPORT_PATH = "{requirements_export}"
+_PYTEST_BASETEMP = "{pytest_basetemp}"
 _RUFF_RULES = "F401,F841,E722,FURB162,S110,PLW1510,BLE001,RUF100"
 
 
@@ -58,7 +58,8 @@ def build_steps() -> list[Step]:
             "--interface-files", "assets/interface.json", "--task-dirs", "assets/resource/tasks"), py_deps),
         Step("validate-refs", (*local_validation, "validate-refs")),
         Step("refs-selftest", (*local_validation, "validate-refs", "--self-test")),
-        Step("pytest", (*python, "-m", "pytest", "-q", "tests"), py_deps),
+        Step("pytest", (*python, "-m", "pytest", "-q", "tests",
+            "--basetemp", _PYTEST_BASETEMP), py_deps),
         Step("ruff", ("uv", "run", "--locked", "ruff", "check", "tools", "--select", _RUFF_RULES), py_deps),
         # pyright's wrapper uses npx and does not depend on npm ci's node_modules.
         Step("pyright", ("node", "tools/validation/check_pyright.mjs")),
@@ -73,7 +74,7 @@ def build_steps() -> list[Step]:
         Step("cases-help", (*python, "tools/drawing/cli.py", "cases", "--help"), py_deps),
         Step("logs-help", (*python, "tools/logs/cli.py", "inspect", "--help"), py_deps),
         Step("markdownlint", (npm, "run", "lint:md"), node_deps),
-        Step("git-diff-check", ("git", "diff", "--check")),
+        Step("git-diff-check", ("git", "-c", "core.fsmonitor=false", "diff", "--check")),
     ]
 
 
@@ -96,18 +97,58 @@ def _command_text(command: Sequence[str]) -> str:
     return subprocess.list2cmdline(list(command))
 
 
-def run_steps(steps: Sequence[Step], repo: Path = REPO_ROOT) -> int:
-    """依次运行并汇总；子进程直接继承 stdout/stderr，绝不吞掉错误。"""
+def _prepare_env(repo: Path, tmp_dir: Path | None = None) -> dict[str, str]:
+    """给子进程准备受限沙箱也能写的缓存目录；已有的环境变量不覆盖。
+
+    `uv sync` / `uvx` / npm 默认把缓存写到用户目录，DSH 沙箱下会被拒绝；
+    统一下沉到仓库 `temp/`（已 gitignore），与 `scripts/dsh-env.ps1` 的口径一致。
+    pytest 的 `tmp_path` 也走 `TMP`/`TEMP`，指到本次 preflight 的 scratch；DSH 的进程
+    临时目录与旧的 `temp/tmp/pytest-of-*` 在部分机器上不可枚举
+    （`PermissionError: [WinError 5]`），会让所有用 `tmp_path` 的用例在 setup 阶段失败。
+    """
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
+    tmp_target = tmp_dir or (repo / "temp" / "tmp")
+    tmp_target.mkdir(parents=True, exist_ok=True)
+    for key, relative in (
+        ("UV_CACHE_DIR", ("temp", "uv-cache")),
+        ("UV_TOOL_DIR", ("temp", "uv-tools")),
+        ("UV_PYTHON_INSTALL_DIR", ("temp", "uv-python")),
+        ("npm_config_cache", ("temp", "npm-cache")),
+    ):
+        if env.get(key):
+            continue
+        target = repo.joinpath(*relative)
+        target.mkdir(parents=True, exist_ok=True)
+        env[key] = str(target)
+    env["TMP"] = str(tmp_target)
+    env["TEMP"] = str(tmp_target)
+    return env
+
+
+def run_steps(steps: Sequence[Step], repo: Path = REPO_ROOT) -> int:
+    """依次运行并汇总；子进程直接继承 stdout/stderr，绝不吞掉错误。"""
     results: dict[str, str] = {}
     details: list[tuple[str, str, float, str]] = []
     started = time.perf_counter()
-    temporary = tempfile.TemporaryDirectory(prefix="maa-preflight-")
+    (repo / "temp").mkdir(parents=True, exist_ok=True)
+    # 不用 tempfile.TemporaryDirectory：Windows 上它按 0700 重设目录 ACL，DSH 沙箱随后
+    # 连 `uv export` 写这个目录都会 `WinError 5`，清理也会失败（2026-12-21 实测两次）。
+    scratch = repo / "temp" / f"maa-preflight-{os.getpid()}-{time.time_ns()}"
+    scratch.mkdir(parents=True, exist_ok=False)
+    env = _prepare_env(repo, scratch / "tmp")
     try:
-        exported = Path(temporary.name) / "requirements.txt"
+        exported = scratch / "requirements.txt"
+        pytest_base = scratch / "pytest"
         for index, step in enumerate(steps, 1):
-            command = tuple(str(exported) if arg == _EXPORT_PATH else arg for arg in step.command)
+            command = tuple(
+                str(exported)
+                if arg == _EXPORT_PATH
+                else str(pytest_base)
+                if arg == _PYTEST_BASETEMP
+                else arg
+                for arg in step.command
+            )
             print(f"\n[{index}/{len(steps)}] {step.name}: {_command_text(command)}", flush=True)
             missing = [name for name in step.requires if results.get(name) != "PASS"]
             if missing:
@@ -138,10 +179,10 @@ def run_steps(steps: Sequence[Step], repo: Path = REPO_ROOT) -> int:
     finally:
         cleanup_started = time.perf_counter()
         try:
-            temporary.cleanup()
+            shutil.rmtree(scratch)
         except OSError as error:
             # 收尾权限错误不能盖掉已完成步骤的结果；单独失败，整体仍返回非零。
-            reason = f"临时目录清理失败：{temporary.name}；{error}"
+            reason = f"临时目录清理失败：{scratch}；{error}"
             details.append(("cleanup", "FAIL", time.perf_counter() - cleanup_started, reason))
             print(f"FAIL cleanup: {reason}", flush=True)
     print("\n=== preflight 汇总 ===", flush=True)

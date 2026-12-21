@@ -23,6 +23,8 @@ python tools/validation/cli.py preflight --list
 
 需要 Git、uv、Node.js/npm；CI 使用 Node 22、Python 3.13 与 uv 0.12.22，本地 Python 环境由 `uv sync --locked` 按项目锁文件准备。工作流会执行 `npm ci`，重建本地 Node 依赖目录；首次安装和 pyright/Markdown 工具下载需要网络。外网环境需要代理时，在调用前设置 `HTTP_PROXY` / `HTTPS_PROXY`，工作流不修改系统代理。
 
+受限沙箱下（用户目录不可写）preflight 会把 `UV_CACHE_DIR` / `UV_TOOL_DIR` / `UV_PYTHON_INSTALL_DIR` / `npm_config_cache` 默认下沉到仓库 `temp/`；已经在环境里设置过的这几个变量不覆盖。`git diff --check` 带 `core.fsmonitor=false`，避免本机 fsmonitor 守护进程的 IPC 噪音。
+
 覆盖范围：
 
 - CI 的 requirements 导出一致性、全目录 Python 静态检查、maa-tools、JSON Schema、全量引用检查、**全部 pytest**。
@@ -113,7 +115,7 @@ python tools/drawing/cli.py cases --help
 python tools/perf/cli.py bench --help
 python tools/perf/cli.py bench --selftest                     # 性能基准（合成）：18 项（不建资源）
 python tools/perf/cli.py rounds --help
-python tools/perf/cli.py rounds --selftest                    # 性能基准（真实日志）：30 项
+python tools/perf/cli.py rounds --selftest                    # 性能基准（真实日志）：33 项
 python tools/perf/cli.py waits --help
 python tools/perf/cli.py waits --selftest                     # 等待审计：60 项（不读日志、不碰 git）
 python tools/logs/cli.py selftest                            # 本地日志检索：35 项（不读真实日志、不写文件）
