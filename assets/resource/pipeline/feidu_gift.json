@@ -75,6 +75,7 @@
             59
         ],
         "action": "Click",
+        // INFO 只在识别框区域等静止（3s）；页面就绪由 GiftBranchHome 判断
         "post_wait_freezes": {
             "time": 3000,
             "target_offset": [
@@ -85,7 +86,6 @@
             ]
         },
         "timeout": 60000, // 比较卡顿的话进去时间长
-        "post_delay": 3000,
         "rate_limit": 3000,
         "next": [
             "GiftBranchHome",
@@ -120,7 +120,7 @@
         "box_index": 2,
         "action": "Click",
         "timeout": 60000, // 低配机适配
-        "post_delay": 5000,
+        "post_wait_freezes": 1000,
         "rate_limit": 5000,
         "next": [
             "GiftClickRules",
