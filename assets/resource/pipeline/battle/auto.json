@@ -20,7 +20,10 @@
             "[JumpBack]BaseProbeBlackPage",
             "[JumpBack]BaseBranchError",
             "BattleStopNoReplayAuto"
-        ]
+        ],
+        "focus": {
+            "Node.PipelineNode.Failed": "自律作战编队失败"
+        }
     },
     /* -------------------- jp分支-补充成员 -------------------- */
     "AutoBranchReplenish": {
