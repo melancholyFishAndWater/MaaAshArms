@@ -127,6 +127,7 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
+            "MaintenanceProbeHome", // INFO 第一次获得角色不会出现确认框
             "MaintenanceClickCharacterConfirm",
             "[JumpBack]BaseBranchError",
             "MaintenanceClickCharacterType"
