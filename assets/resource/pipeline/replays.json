@@ -215,7 +215,7 @@
             342
         ],
         "action": "Custom",
-        "custom_action": "ReplaysBranchDefaultEndAct",
+        "custom_action": "ReplaysUpdateDefaultEndAct",
         "next": [
             "ReplaysBranchNextFormation",
             "[JumpBack]BaseClickConfirm",
