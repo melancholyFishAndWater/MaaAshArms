@@ -76,7 +76,7 @@
             -40
         ],
         "action": "Click",
-        "post_delay": 3000, // 等待启用 游戏会卡
+        "post_wait_freezes": 3000, // INFO 点击出击后进战斗加载页的固定等待
         "next": [
             "BaseErrorNext",
             "BattleBranchBattle",
