@@ -3,7 +3,7 @@
 `base.json` 放"哪个任务都能引用"的通用节点，本模块放它们的识别/动作回调，注册名 = 节点名 +
 后缀（识别 `<节点名>Reco`、动作 `<节点名>Act`，见 docs/zh_cn/develop/node-naming.md 第七节）。
 对应关系：`BaseProbeFreezes`→`BaseProbeFreezesReco`、`BaseTaskStopError`→`BaseTaskStopErrorAct`、
-`BaseMoveUpDown`→`BaseMoveUpDownReco`/`BaseMoveUpDownAct`、`BaseErrorNext`→`BaseErrorNextReco`。
+`BaseErrorNext`→`BaseErrorNextReco`。
 
 放在 agent/shared/ 下靠 agent/main.py 把它注入 sys.path 后按顶层名导入；
 main.py 的 import 不能漏——装饰器只在模块导入时执行，漏了就是静默不注册。
@@ -318,64 +318,3 @@ class _BaseErrorNextSink(ContextEventSink):
 
         # 2) 条件重置
         reset_error_next_father(detail.task_id, detail.name, func)
-
-
-# ----- BaseMoveUpDown -----
-
-_move_up_down_dict: dict[tuple[int, str], int] = {}
-_move_entry: str = "BaseMoveUp"
-
-
-# 若还有滑动次数 返回非 None
-@AgentServer.custom_recognition("BaseMoveUpDownReco")
-class BaseMoveUpDownReco(CustomRecognition):
-    def analyze(
-        self, context: Context, argv: CustomRecognition.AnalyzeArg
-    ) -> list[int] | None:
-        # 提取变量
-        s = argv.custom_recognition_param
-        param: dict[str, str] = s and json.loads(s) or {}
-        from_ = param.get("from_", "unknow")
-        x = int(param.get("x", 10))
-        n_name = argv.node_name
-
-        # 合成key
-        key = (argv.task_detail.task_id, from_)
-
-        # 判断是否还有次数
-        times = _move_up_down_dict.get(key, 0)
-        if times >= x * 2:
-            log.debug(f"{n_name} 移动次数耗尽，取消移动")
-            return
-        log.debug(f"{n_name} 当前移动次数: {times}")
-
-        # 自增
-        times += 1
-        _move_up_down_dict[key] = times
-
-        # 移动方向
-        global _move_entry
-        if times <= x:
-            _move_entry = "BaseMoveUp"
-        else:
-            _move_entry = "BaseMoveDown"
-        log.debug(f"{n_name} 当前移动方向: {_move_entry}")
-
-        return DEFAULT_HIT_BOX
-
-
-# 上滑动x次 下滑动x次
-@AgentServer.custom_action("BaseMoveUpDownAct")
-class BaseMoveUpDownAct(CustomAction):
-
-    def run(
-        self, context: Context, argv: CustomAction.RunArg
-    ) -> CustomAction.RunResult | bool:
-        # 移动
-        r = context.run_action(_move_entry)
-        log.debug(f"{argv.node_name} 执行移动: {_move_entry}")
-
-        # 返回结果
-        if r is not None:
-            return r.success
-        return False
