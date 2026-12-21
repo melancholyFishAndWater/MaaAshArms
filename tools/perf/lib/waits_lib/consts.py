@@ -1,4 +1,4 @@
-"""waits 的常量与正则：日志行格式、参数默认值、判定阈值、算法版本。
+"""waits 的常量与正则：日志行格式、默认日志位置、参数默认值、判定阈值、算法版本。
 
 改这里等于改口径：`tools/perf/docs/waits.md` 的「默认值与判定阈值」必须同步。
 默认值按 MaaFramework v5.15 的 `source/MaaFramework/Resource/PipelineTypes.h`：
@@ -15,7 +15,10 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 SCHEMA_VERSION = 1
 ALGO_VERSION = "waits-1.0.0"
 
-DEFAULT_LOG_DIR = REPO_ROOT / "debug"
+DEFAULT_LOG_GLOBS = (
+    "D:/MaaAshArms/debug",
+    "D:/AUTO-MAS/data/mfw/*/debug",
+)
 LOG_GLOB = "maafw*.log"
 DEFAULT_PIPELINE_DIR = REPO_ROOT / "assets" / "resource" / "pipeline"
 DEFAULT_MIN_SAMPLES = 3

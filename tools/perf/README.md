@@ -82,19 +82,22 @@ python tools/perf/cli.py rounds --selftest
 ## 等待审计：`waits`
 
 ```bash
-python tools/perf/cli.py waits debug/maafw.log
-python tools/perf/cli.py waits debug/                            # 目录里所有 maafw*.log（不含 agent/）
-python tools/perf/cli.py waits D:/MaaAshArms/debug --json temp/perf/waits.json
-python tools/perf/cli.py waits debug/maafw.log --node FactoryClickReward --phase post --min-samples 1
-python tools/perf/cli.py waits debug/maafw.log --min-samples 1 --md temp/perf/waits.md --csv temp/perf/waits.csv
+python tools/perf/cli.py waits                              # 默认扫本地 release 与 AUTO-MAS 托管目录
+python tools/perf/cli.py waits TaskEntrust                   # 只看一个节点
+python tools/perf/cli.py waits escort.json                   # 只看这个 pipeline 文件里的节点
+python tools/perf/cli.py waits 'battle/*.json'               # pipeline JSON 可通配
+python tools/perf/cli.py waits --logs debug/maafw.log --json temp/perf/waits.json
+python tools/perf/cli.py waits BaseProbeBlackPage --logs debug/ --min-samples 1
+python tools/perf/cli.py waits --logs D:/MaaAshArms/debug --md temp/perf/waits.md --csv temp/perf/waits.csv
 python tools/perf/cli.py waits --selftest
 ```
 
 | 参数 | 默认 | 含义 |
 | --- | --- | --- |
-| `logs`（位置，可多个） | `debug/` | 日志文件、目录或通配；目录只收顶层 `maafw*.log`，跳过 `agent/` 镜像 |
-| `--pipeline-dir` | `assets/resource/pipeline` | 递归读等待配置，用于对照事件里的 `param` 与数字/object 形态 |
-| `--node` | — | 只看这些节点，可重复 |
+| `targets`（位置，可多个） | — | pipeline JSON（可通配，如 `daily_gift.json`、`battle/*.json`）或节点名，只看这些；不给则全部节点。路径形式的参数（含 `.log`）仍按旧用法当日志处理 |
+| `--logs` | 本地 release `D:/MaaAshArms/debug` + AUTO-MAS 托管 `D:/AUTO-MAS/data/mfw/*/debug` | 日志文件、目录或通配，可重复；不给则扫默认位置，两处都没有 `maafw*.log` 时报错并提示用这个参数明确指定 |
+| `--pipeline-dir` | `assets/resource/pipeline` | 递归读等待配置；`targets` 里的 JSON 相对它匹配，也用于对照事件里的 `param` 与数字/object 形态 |
+| `--node` | — | 只看这些节点，可重复；与位置参数的节点名合并 |
 | `--phase` | — | 只看这些相位，可重复：`pre` / `post` / `repeat` / `pre_delay` / `post_delay` / `repeat_delay` |
 | `--min-samples` | `3` | 每组的窗口（delay 为睡眠条数）下限，不够输出 `insufficient` |
 | `--since` / `--until` | — | 时间窗，`YYYY-MM-DD[ HH:MM[:SS]]`；`--until` 只给日期时含当天 |
@@ -102,6 +105,7 @@ python tools/perf/cli.py waits --selftest
 | `--log-level` / `--log-file` | `INFO` / 自动 | 工具日志（stderr + `temp/logs/`） |
 | `--selftest` | — | 纯逻辑自检（不读真实日志） |
 
+默认只扫本地 release 与 AUTO-MAS 托管位置；开发态工作区 `debug/` 要用 `--logs debug/` 传。
 一次实测（`D:/MaaAshArms/debug` 的 4 份日志，只取 `BaseProbeBlackPage`）：
 
 ```

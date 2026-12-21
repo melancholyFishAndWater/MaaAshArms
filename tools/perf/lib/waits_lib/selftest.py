@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 
 from .config import normalize_node, normalize_wait
 from .consts import DEFAULT_THRESHOLD
@@ -35,6 +36,7 @@ from .stats import (
     recommend_wait,
     wait_metrics,
 )
+from .targets import resolve_json_nodes, split_targets
 
 NOW = datetime(2026, 12, 18, 20, 0, 0)
 
@@ -597,6 +599,32 @@ def run_selftest() -> int:
     csv_text = render_csv(analysis)
     check("CSV 有表头与一行", csv_text.count("\n") == 2 and "node" in CSV_COLUMNS)
     check("parse_ts", parse_ts("2026-12-18 20:00:00.123") == NOW.replace(microsecond=123000))
+
+    logs, nodes, jsons = split_targets(
+        ["escort.json", "battle/*.json", "TaskEntrust", "debug/maafw.log"]
+    )
+    check(
+        "位置参数分类：JSON / 节点 / 旧日志",
+        jsons == ["escort.json", "battle/*.json"]
+        and nodes == ["TaskEntrust"]
+        and logs == ["debug/maafw.log"],
+    )
+    json_nodes, json_warnings = resolve_json_nodes(
+        ["escort.json", "battle/*.json"],
+        Path("pipeline"),
+        {"escort.json": {"A": {}}, "battle/battle.json": {"B": {}}},
+    )
+    check(
+        "pipeline JSON 目标取节点",
+        json_nodes == {"A", "B"} and not json_warnings,
+    )
+    try:
+        resolve_json_nodes(["missing.json"], Path("pipeline"), {"escort.json": {"A": {}}})
+    except ValueError:
+        missing_ok = True
+    else:
+        missing_ok = False
+    check("pipeline JSON 目标匹配不到报错", missing_ok)
 
     failed_checks = [name for name, ok in checks if not ok]
     for name, ok in checks:

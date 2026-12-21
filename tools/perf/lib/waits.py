@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """从真实 `maafw.log` 审计等待：`wait_freezes` 的推荐 `time` 与显式 `delay` 的取舍。
 
-    python tools/perf/cli.py waits debug/maafw.log
-    python tools/perf/cli.py waits debug/ --json temp/perf/waits.json
-    python tools/perf/cli.py waits debug/maafw.log --node FactoryClickReward --phase post
-    python tools/perf/cli.py waits debug/maafw.log --min-samples 1 --md temp/perf/waits.md
+    python tools/perf/cli.py waits                              # 默认扫本地 release 与 AUTO-MAS 托管目录
+    python tools/perf/cli.py waits TaskEntrust                   # 只看一个节点
+    python tools/perf/cli.py waits escort.json                   # 只看这个 pipeline 文件的节点
+    python tools/perf/cli.py waits --logs debug/maafw.log --json temp/perf/waits.json
+    python tools/perf/cli.py waits BaseProbeBlackPage --phase post --min-samples 1
     python tools/perf/cli.py waits --selftest
 
 数据源是 `Node.WaitFreezes.*` 事件、同一窗口内的 `TemplateComparator::analyze` 逐帧 score、

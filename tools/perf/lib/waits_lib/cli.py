@@ -21,7 +21,7 @@ from tools.perf.lib.output_guard import output_error
 from .config import load_pipeline, log_revisions
 from .consts import (
     ALL_PHASES,
-    DEFAULT_LOG_DIR,
+    DEFAULT_LOG_GLOBS,
     DEFAULT_MIN_SAMPLES,
     DEFAULT_PIPELINE_DIR,
     LOG_GLOB,
@@ -38,6 +38,7 @@ from .logs import (
 from .report import build_payload, render_csv, render_markdown, render_text, write_json
 from .selftest import run_selftest
 from .stats import FileInfo, build_analysis
+from .targets import default_log_dirs, resolve_json_nodes, split_targets
 
 log = logging.getLogger("tools.perf.waits")
 
@@ -73,9 +74,19 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
-        "logs",
+        "targets",
         nargs="*",
-        help=f"日志文件、目录或通配（目录只收 {LOG_GLOB}，不含 agent/；不给则扫 debug/）",
+        metavar="*.json|NODE",
+        help="pipeline JSON（可通配，如 escort.json、battle/*.json）或节点名；不给则全部节点",
+    )
+    parser.add_argument(
+        "--logs",
+        action="append",
+        metavar="PATH",
+        help=(
+            "日志文件、目录或通配，可重复；不给则自动扫描本地 release 与 AUTO-MAS 托管目录"
+            f"（目录只收 {LOG_GLOB}，不含 agent/）"
+        ),
     )
     parser.add_argument(
         "--pipeline-dir",
@@ -86,7 +97,7 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "--node",
         action="append",
         metavar="NAME",
-        help="只看这些节点，可重复；不给则全部",
+        help="只看这些节点，可重复；与位置参数的节点名合并",
     )
     parser.add_argument(
         "--phase",
@@ -144,14 +155,43 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if log_path:
         log.info("日志 → %s", log_path)
 
-    found, notes = discover(args.logs)
+    positional_logs, node_names, json_patterns = split_targets(args.targets)
+    log_specs = [*positional_logs, *(args.logs or [])]
+    using_defaults = not log_specs
+    if using_defaults:
+        log_specs = default_log_dirs()
+        if not log_specs:
+            log.error(
+                "没有找到日志：默认位置不存在（本地 release：%s；AUTO-MAS 托管：%s）。"
+                "请用 --logs 明确指定日志文件、目录或通配。",
+                DEFAULT_LOG_GLOBS[0],
+                DEFAULT_LOG_GLOBS[1],
+            )
+            return 2
+
+    found, notes = discover(log_specs)
     warnings: list[str] = list(notes)
+    if positional_logs:
+        warnings.append(
+            "位置参数里的日志路径按日志处理："
+            + "、".join(positional_logs)
+            + "；显式日志建议用 --logs"
+        )
     for path in found:
         if not path.is_file():
             log.error("找不到日志：%s", path)
             return 2
     if not found:
-        log.error("没有找到日志：%s", "、".join(args.logs) or str(DEFAULT_LOG_DIR))
+        if using_defaults:
+            log.error(
+                "没有找到日志：默认位置没有 %s（本地 release：%s；AUTO-MAS 托管：%s）。"
+                "请用 --logs 明确指定日志文件、目录或通配。",
+                LOG_GLOB,
+                DEFAULT_LOG_GLOBS[0],
+                DEFAULT_LOG_GLOBS[1],
+            )
+        else:
+            log.error("没有找到日志：%s", "、".join(log_specs))
         return 2
 
     paths, duplicates = dedupe_logs(found)
@@ -179,7 +219,21 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         log.error("读日志时间失败：%s", exc)
         return 1
 
-    node_filter = set(args.node or [])
+    settings, modules, config_warnings = load_pipeline(Path(args.pipeline_dir))
+    warnings.extend(config_warnings)
+    if not settings:
+        warnings.append(f"当前 pipeline 没读到节点：{args.pipeline_dir}")
+    try:
+        json_nodes, target_warnings = resolve_json_nodes(
+            json_patterns, Path(args.pipeline_dir), modules
+        )
+    except ValueError as exc:
+        log.error("%s", exc)
+        return 2
+    warnings.extend(target_warnings)
+
+    direct_node_filter = set(args.node or []) | set(node_names)
+    node_filter = direct_node_filter | json_nodes
     phase_filter = set(args.phase or [])
     rev_known = False
     files: list[FileInfo] = []
@@ -209,10 +263,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     present_nodes = {window.node for window in all_windows} | {
         record.node for record in all_delays
     }
-    if node_filter:
-        missing = sorted(node_filter - present_nodes)
+    if direct_node_filter:
+        missing = sorted(direct_node_filter - present_nodes)
         if missing:
             warnings.append("这些节点没有窗口：" + "、".join(missing))
+    if node_filter:
         all_windows = [window for window in all_windows if window.node in node_filter]
         all_delays = [record for record in all_delays if record.node in node_filter]
     if phase_filter:
@@ -240,11 +295,6 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         warnings.append(f"找不到所属窗口的逐帧采样 {stray_samples} 条，已忽略")
     if not rev_known:
         warnings.append("查不到运行版本（不是 git 仓库或日志早于历史），配置对照只按事件参数")
-
-    settings, modules, config_warnings = load_pipeline(Path(args.pipeline_dir))
-    warnings.extend(config_warnings)
-    if not settings:
-        warnings.append(f"当前 pipeline 没读到节点：{args.pipeline_dir}")
 
     analysis = build_analysis(
         files,

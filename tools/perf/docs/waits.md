@@ -5,6 +5,9 @@
 **不改 `assets/resource/pipeline/**/*.json`、不改 `interface.json`、不写 `debug/`**。
 
 用法与参数见 [`../README.md`](../README.md) 的「等待审计：`waits`」一节。
+不给日志时默认扫本地 release（`D:/MaaAshArms/debug`）与 AUTO-MAS 托管
+（`D:/AUTO-MAS/data/mfw/*/debug`）；两处都没有 `maafw*.log` 才报错，提示用 `--logs`
+明确指定。位置参数是 pipeline JSON（可通配）或节点名，用来收窄统计范围。
 
 ## 1. 数据源
 
@@ -14,6 +17,9 @@
 | `TemplateComparator::analyze` | `draw_name`、`all_results_`、`best_result_`、`cost` | 按 `(Px, Tx)` 落到当前打开的窗口 |
 | `TaskBase::sleep` | 毫秒数 | 按同线程状态机归到 `pre_delay` / `post_delay` / `repeat_delay` |
 | `Node.NextList.*` / `Node.Recognition.*` | 候选表、首次命中、命中前失败 | 窗口结束后同一线程的第一次 `next` 评估 |
+
+默认日志发现只收这两个安装位置的 `debug/` 顶层 `maafw*.log`（AUTO-MAS 会枚举
+`data/mfw/*/debug` 下的实例）；工作区 `debug/` 不在默认范围，调试态日志用 `--logs debug/` 传。
 
 只认 EventDispatcher 的 `!!!OnEventNotify!!!` 行：
 
@@ -169,4 +175,5 @@ delay 项的规则：
 
 `python tools/perf/cli.py waits --selftest` 是纯逻辑断言（不读真实日志、不碰 git）：
 数字/object 归一化、默认值、采样聚合（`last_change` / `settle` / 低分）、比较器行拆分、
-目标候选排除自环与兜底、推荐分档、置信度分档、CSV / JSON 形态。
+目标候选排除自环与兜底、推荐分档、置信度分档、位置参数分类与 pipeline JSON 匹配、
+CSV / JSON 形态。
