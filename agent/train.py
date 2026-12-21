@@ -671,7 +671,7 @@ class TrainProbeAcceptInfoButtonReco(CustomRecognition):
                         JTemplateMatch(
                             ["Train/ArrowLocked.png"],
                             roi=to_tuple(i.box),
-                            roi_offset=(127, -16, -40, 69),
+                            roi_offset=(127, -16, -20, 65),
                             method=10001,
                         ),
                         argv.image,
