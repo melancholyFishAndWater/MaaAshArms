@@ -244,7 +244,7 @@
         "action": "Click",
         "post_wait_freezes": 1000
     },
-    // INFO 确认获得
+    // 确认获得
     "ShopClickTap": {
         "desc": "确认获得物品",
         "recognition": "And",
@@ -258,7 +258,7 @@
         ],
         "next": [
             "[JumpBack]BaseBranchError",
-            "BaseProbeNoReward",
+            "ShopClickTapSuccess",
             "[JumpBack]ShopClickTapBox"
         ]
     },
@@ -271,5 +271,16 @@
             620
         ],
         "post_wait_freezes": 1000
+    },
+    // 领取成功
+    "ShopClickTapSuccess": {
+        "recognition": "And",
+        "all_of": [
+            "BaseProbeReward"
+        ],
+        "inverse": true,
+        "focus": {
+            "Node.Recognition.Succeeded": "领取免费物品成功"
+        }
     }
 }
