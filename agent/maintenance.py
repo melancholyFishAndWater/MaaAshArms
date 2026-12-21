@@ -33,8 +33,8 @@ class MaintenanceStopAllBusyReco(CustomRecognition):
             return None
 
         # 没有可接取 和 可领取
-        negative = context.run_recognition_direct(
-            JRecognitionType.TemplateMatch,
+        negative = template(
+            context,
             JTemplateMatch(["Maintenance/Able.png", "Maintenance/Done.png"], roi=_ROI),
             argv.image,
         )
