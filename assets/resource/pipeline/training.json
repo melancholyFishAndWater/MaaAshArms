@@ -105,11 +105,11 @@
         "recognition": "And",
         "all_of": [
             "TrainingProbeHomeName",
-            "BaseProbeHelpButton",
-            "TrainingProbeStatus" // INFO 读取完成状态
+            "BaseProbeHelpButton"
         ],
         "next": [
             "TrainingStopTaskEnd",
+            "[JumpBack]TrainingProbeStatus",
             "[JumpBack]TrainingEnterOne",
             "[JumpBack]TrainingClickBack",
             "[JumpBack]BaseBranchError"
@@ -117,7 +117,8 @@
     },
     // 读取完成状态
     "TrainingProbeStatus": {
-        "desc": "[end] 获取关卡完成状态",
+        "desc": "[once] 获取关卡完成状态",
+        "max_hit": 1,
         "recognition": "Custom",
         "custom_recognition": "TrainingProbeStatusReco"
     },

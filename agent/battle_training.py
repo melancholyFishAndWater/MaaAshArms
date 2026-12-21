@@ -69,6 +69,7 @@ class TrainingProbeStatusReco(CustomRecognition):
             return DEFAULT_HIT_BOX
 
         # 获取已完成的关卡
+        found: set[str] = set()
         for i in r.filtered_results:
             assert type(i) == OCRResult
 
@@ -96,24 +97,26 @@ class TrainingProbeStatusReco(CustomRecognition):
 
             # 追加
             _done_targets.add(name)
+            found.add(name)
 
         # 日志
-        if len(_done_targets) > 0:
-            log.info(f"识别到以下关卡完成: {", ".join(_done_targets)}")
+        if found:
+            log.info(f"识别到以下关卡完成: {", ".join(found)}")
 
         # 校验
-        if len(_done_targets) != len(r.filtered_results):
+        if len(found) != len(r.filtered_results):
             log.warn(
-                f"{node_name} 识别到的训练所关卡名数量与相应的状态数量不匹配，可能会出现非预期的情况。名字数 {len(_done_targets)} / 状态数 {len(r.filtered_results)}"
+                f"{node_name} 识别到的训练所关卡名数量与相应的状态数量不匹配，可能会出现非预期的情况。名字数 {len(found)} / 状态数 {len(r.filtered_results)}"
             )
 
         # 准备写入更新 尝试覆写
-        if len(_done_targets) > 0:
+        names = [i for i in found if i in battle_targets]
+        if names:
             times = len([i for i in battle_targets if i not in _done_targets])
             dic = {
                 argv.node_name: {"next": ["TrainingDailyUpdate"]},
                 "TrainingDailyUpdate": {
-                    "custom_action_param": {"name": list(_done_targets)},
+                    "custom_action_param": {"name": names},
                     "next": ["BaseTaskStop"] if times == 0 else [],
                 },
             }
