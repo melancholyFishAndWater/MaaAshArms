@@ -391,8 +391,6 @@
             "Node.PipelineNode.Failed": {
                 "content": "等待战斗结束时失败",
                 "display": [
-                    "log",
-                    "notification",
                     "modal"
                 ]
             }
@@ -425,8 +423,6 @@
             "Node.PipelineNode.Failed": {
                 "content": "领取战斗奖励失败",
                 "display": [
-                    "log",
-                    "notification",
                     "modal"
                 ]
             }

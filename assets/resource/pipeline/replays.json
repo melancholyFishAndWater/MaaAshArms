@@ -52,8 +52,6 @@
             "Node.Action.Succeeded": {
                 "content": "游戏掉线，代理结束",
                 "display": [
-                    "log",
-                    "notification",
                     "modal"
                 ]
             }
