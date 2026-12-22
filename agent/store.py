@@ -4,6 +4,7 @@
 含每日一次模块
 """
 
+from abc import abstractmethod
 from copy import deepcopy
 import json
 import os
@@ -59,7 +60,7 @@ class Store(Generic[JSON_VAR]):
     def __init__(
         self,
         state: str,
-        default: JSON_VAR,
+        get_default_func: Callable[[], JSON_VAR],
     ) -> None:
         """
         持久化管理一个数据
@@ -68,10 +69,10 @@ class Store(Generic[JSON_VAR]):
 
         Args:
             state (str): 存储文件名.
-            default (T): 默认值.
+            get_default_func (Callable[[], JSON_VAR | dict[str, JSON_VAR]]): 无参获得默认值的函数.
         """
         # 原始 default 对象
-        self.__org_default = default
+        self.__get_default_func = get_default_func
         # 存储文件名
         self.__state = state
         # 持久化的数据
@@ -85,7 +86,7 @@ class Store(Generic[JSON_VAR]):
         Returns:
             JsonScalar: 新的默认值对象
         """
-        return deepcopy(self.__org_default)
+        return deepcopy(self.__get_default_func())
 
     @property
     def value(self) -> JSON_VAR:
@@ -102,7 +103,7 @@ class Store(Generic[JSON_VAR]):
                 if path.exists()
                 else self.__default
             )
-            if not type(data_) == type(self.__org_default):
+            if not type(data_) == type(self.__get_default_func):
                 raise ValueError(f"类型错误, type={type(data_)}")
             return data_
         except Exception as e:
@@ -198,14 +199,15 @@ class Store(Generic[JSON_VAR]):
             log.warn(f"持久化数据失败 err={e!r}")
 
 
-class Daily(Generic[JSON_VAR]):
+class Day(Generic[JSON_VAR]):
     def __init__(
         self,
         state: str,
         default: JSON_VAR,
+        task_name: str,
     ):
         """
-        单个每日一次管理类
+        日子管理类
 
         对外主要功能分为两部分:
 
@@ -219,57 +221,38 @@ class Daily(Generic[JSON_VAR]):
         Args:
             state (str): 存储文件名.
             default (JSON_VAR): 默认值, 必须是 json 可接受的值.
+            task_name (str): 任务名称.
         """
-        # 原始默认值
-        self.__org_default = default
-        # 持久化的数据 dict[时间字符串, 数据]
-        self.__data = Store[dict[str, JSON_VAR]](state, {self.__now: default})
-
-    @property
-    def __now(self) -> str:
-        """
-        返回当前时间的字符串
-        """
-        # 凌晨 5 点跨天
-        return (datetime.now() - timedelta(hours=5)).date().isoformat()
-
-    @property
-    def __default(self) -> JSON_VAR:
-        """
-        使用深拷贝复制默认数据
-
-        Returns:
-            JSON_VAR: 新的默认值对象
-        """
-
-        return deepcopy(self.__org_default)
+        # 持久化的数据 dict[过时标志, 数据]
+        self._data = Store[dict[str, JSON_VAR]](
+            state, lambda: {self._same_flag: default}
+        )
+        self._task_name = task_name
 
     @property
     def value(self) -> JSON_VAR:
-        """
-        返回今日的值
+        return self._data.value[self._same_flag]
 
-        当过了一天, 若没 set 过, 返回的值则为默认值
-
-        Returns:
-            JSON_VAR: 今日值
+    @property
+    @abstractmethod
+    def _same_flag(self) -> str:
         """
-        if self.__now in self.__data.value:
-            return self.__data.value[self.__now]
-        return self.__default
+        相同标志
+        """
+        raise NotImplementedError("子类必须实现 _same_flag 属性")
 
     def is_enable(
         self,
         argv: CustomRecognition.AnalyzeArg,
     ) -> bool:
         """
-        返回是否启用每日一次
+        返回调用节点的 custom_recognition_param.enable 的值
 
         Args:
             argv (CustomRecognition.AnalyzeArg): 参数
 
         Returns:
-            bool: 是否启用
+            bool: 值
         """
         # 提取变量
         p = (
@@ -277,17 +260,16 @@ class Daily(Generic[JSON_VAR]):
             if argv.custom_recognition_param
             else {}
         )
-        # 是否启用每日一次
         return bool(p.get("enable", True))
 
-    def __set(self, value: JSON_VAR):
+    def _set(self, value: JSON_VAR):
         """
-        设置今日值
+        设置持久化的值
 
         Args:
-            value (JSON_VAR): 今日值
+            value (JSON_VAR): 值
         """
-        self.__data.set({self.__now: value})
+        self._data.set({self._same_flag: value})
 
     def reco(
         self,
@@ -296,22 +278,22 @@ class Daily(Generic[JSON_VAR]):
         func: Callable[[JSON_VAR], bool] = bool,
     ) -> Optional[list[int]]:
         """
-        若今日执行过，则返回 box
+        若满足条件，则返回 box
 
         设置 custom_recognition_param.enable = false 以强制不返回
 
         Args:
             context (Context): 上下文
-            argv (CustomRecognition.AnalyzeArg): reco的argv
-            func (Callable[[JSON_VAR], bool], optional): 传入今日值, 判断今日是否执行过. Defaults to bool.
+            argv (CustomRecognition.AnalyzeArg): reco 的 argv
+            func (Callable[[JSON_VAR], bool], optional): 传入值, 判断是否满足条件. Defaults to bool.
 
         Returns:
-            Optional[list[int]]: 今日执行过标志
+            Optional[list[int]]: 跳过标志
         """
 
-        # 判断是否跳过此次任务
+        # 判断是否启用检测 和 值是否满足条件
         if self.is_enable(argv) and func(self.value):
-            log.info("今日已执行过")
+            log.info(f"任务 {self._task_name} 今日已执行过")
             return DEFAULT_HIT_BOX
         else:
             b = context.override_pipeline({argv.node_name: {"enabled": False}})
@@ -331,16 +313,89 @@ class Daily(Generic[JSON_VAR]):
             bool: 始终返回 True, 会捕获并打印错误日志
         """
         try:
-            self.__set(value)
-            log.debug(f"{argv.node_name} 更新每日一次数据为 {value}")
+            self._set(value)
+            log.debug(f"{argv.node_name} 更新数据为 {value}")
         except Exception as e:
-            log.error(f"更新每日一次数据失败: {e}")
+            log.error(f"更新数据失败: {e}")
         return True
+
+
+class Daily(Day, Generic[JSON_VAR]):
+    def __init__(
+        self,
+        state: str,
+        default: JSON_VAR,
+        task_name: str,
+    ):
+        """
+        每日一次管理类
+
+        ## 具体功能实现见父类
+        """
+        super().__init__(state, default, task_name)
+
+    @property
+    def _same_flag(self) -> str:
+        """
+        相同标志
+        """
+        # 凌晨 5 点跨天
+        return (datetime.now() - timedelta(hours=5)).date().isoformat()
+
+
+class Weekly(Day, Generic[JSON_VAR]):
+    def __init__(
+        self,
+        state: str,
+        default: JSON_VAR,
+        task_name: str,
+    ):
+        """
+        每周一次管理类
+
+        ## 具体功能实现见父类
+        """
+        super().__init__(state, default, task_name)
+
+    @property
+    def _same_flag(self) -> str:
+        """
+        相同标志
+        """
+        # 凌晨 5 点跨天
+        now = datetime.now() - timedelta(hours=5)
+        today = now.date()
+        monday = today - timedelta(days=today.weekday())
+        monday.isoformat()
+        return monday.strftime("%Y-%m-%d")
+
+
+class Monthly(Day, Generic[JSON_VAR]):
+    def __init__(
+        self,
+        state: str,
+        default: JSON_VAR,
+        task_name: str,
+    ):
+        """
+        每月一次管理类
+
+        ## 具体功能实现见父类
+        """
+        super().__init__(state, default, task_name)
+
+    @property
+    def _same_flag(self) -> str:
+        """
+        相同标志
+        """
+        # 凌晨 5 点跨天
+        return (datetime.now() - timedelta(hours=5)).strftime("%Y-%m")
 
 
 # ----- 每日赠礼 -----
 
-_gift = Daily[bool]("daily_gift.json", False)
+_gift = Daily[bool]("daily_gift.json", False, "每日赠礼")
 
 
 @AgentServer.custom_recognition("GiftStopDailyReco")
@@ -361,7 +416,7 @@ class GiftDailyUpdateAct(CustomAction):
 
 # ----- 订单工厂 -----
 
-_factory = Daily[int]("daily_factory.json", default=0)
+_factory = Daily[int]("daily_factory.json", default=0, task_name="订单工厂")
 
 
 @AgentServer.custom_recognition("FactoryStopDailyReco")
@@ -401,7 +456,7 @@ def _training_targets_from_init(context: Context) -> dict[str, str]:
     return {k: v for k, v in attach.items() if v != "不进行"}
 
 
-_training = Daily[list[str]]("daily_training.json", default=[])
+_training = Daily[list[str]]("daily_training.json", default=[], task_name="训练所")
 
 
 @AgentServer.custom_recognition("TrainingStopDailyReco")
@@ -439,7 +494,7 @@ class TrainingDailyUpdateAct(CustomAction):
 
 # ----- 委派 -----
 
-_entrust = Daily[bool]("daily_entrust.json", False)
+_entrust = Daily[bool]("daily_entrust.json", False, "每日委派")
 
 
 @AgentServer.custom_recognition("EntrustStopDailyReco")
