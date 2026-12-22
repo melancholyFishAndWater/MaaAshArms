@@ -223,9 +223,8 @@
     "EscortChooseRecommend": {
         "desc": "[max] 点击一键推荐",
         "max_hit": 10,
-        "recognition": "OCR",
-        "only_rec": true,
-        "expected": "推荐",
+        "recognition": "TemplateMatch",
+        "template": "Escort/RecommendButton.png",
         "roi": [
             643,
             523,
