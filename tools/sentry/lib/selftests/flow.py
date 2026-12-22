@@ -290,9 +290,54 @@ def check_flow_parents() -> list[str]:
         "有候选跑起来时改说跑起来的是哪个",
     )
     _eq(stall_notes(parsed, 999, set()), [], "别的 task 不串台")
+
+    # 11) jumpback_stack 栈深：`push/pop jumpback_stack` 按 (Px, Tx) 演算，挂到该步上；
+    #     只有 `stack_push` 的父节点组角标写 `N jp-<父节点>`（压栈后从 1 起，栈空不写）。
+    def jump(ts: str, action: str, name: str) -> str:
+        return line(
+            ts,
+            f"PipelineTask::run {action} jumpback_stack: {name} ",
+        )
+
+    text = "\n".join(
+        [
+            done("00:00:01.000", "A", 100),
+            jump("00:00:01.001", "push", "P"),
+            done("00:00:02.000", "B", 100),
+            jump("00:00:02.001", "push", "Q"),
+            done("00:00:03.000", "C", 100),
+            jump("00:00:03.001", "pop", "Q"),
+            jump("00:00:03.002", "pop", "P"),
+            done("00:00:04.000", "D", 100),
+        ]
+    )
+    parsed_stack = parse_log(text, None, None, 100, False)
+    _eq(
+        [s.stack_depth for s in parsed_stack.steps],
+        [0, 1, 2, 0],
+        "栈深按 push/pop 行逐 (Px, Tx) 演算（进入该步时）",
+    )
+    _eq(
+        (parsed_stack.steps[0].stack_push, parsed_stack.steps[0].stack_push_depth),
+        ("P", 1),
+        "该步完成后压栈的父节点与压栈后深度",
+    )
+    _eq(
+        (parsed_stack.steps[1].stack_push, parsed_stack.steps[1].stack_push_depth),
+        ("Q", 2),
+        "嵌套压栈深度从 1 起递增",
+    )
+    _eq(parsed_stack.stats.stack_max_depth, 2, "最大栈深")
+    _eq(parsed_stack.stats.stack_unmatched, 0, "pop 都与栈顶配对上")
+    from tools.drawing.lib.flowlog.layout import group_stack_label
+
+    _eq(group_stack_label(parsed_stack.steps, 0, 0, "P"), "1 jp-P", "第 1 层角标")
+    _eq(group_stack_label(parsed_stack.steps, 1, 1, "Q"), "2 jp-Q", "第 2 层角标")
+    _eq(group_stack_label(parsed_stack.steps, 1, 1, "P"), "", "别的父节点名不串")
+    _eq(group_stack_label(parsed_stack.steps, 3, 3, "P"), "", "栈空不写")
     return [
         "候选命中 / 跨 task 隔离 / 自循环 / 折行 / 三种退回 / 时间上限 / 计数口径 / 分组 / "
-        "候选表评估账 各自有断言"
+        "候选表评估账 / jumpback 栈深 各自有断言"
     ]
 
 
@@ -378,6 +423,21 @@ def check_flow_overlay() -> list[str]:
         == column_signature(col("A", "A", "A")),
         False,
         "折叠后的 ×N 与逐次记录不等价",
+    )
+
+    # 5b) 栈深角标进签名：同形但一个带 jumpback 栈深、一个没有的轮不能折在一起
+    pushed = Step(
+        ts=_dt(2026, 10, 21, 0, 0, 1),
+        name="A",
+        completed=True,
+        kind="hit",
+        stack_push="P",
+        stack_push_depth=1,
+    )
+    _eq(
+        column_signature([pushed]) == column_signature([step("A")]),
+        False,
+        "栈深角标进签名",
     )
 
     # 6) 从列首对齐、不做子序列匹配：`A,B,C,D,E` 与 `B,C,D,E` 不合并

@@ -4,6 +4,10 @@
 
 - **父节点的来源**：`Node.NextList.Starting/Succeeded/Failed` 事件（`name` = 正在评估 next 表的节点、
   `list` = 那一刻排着的候选）。它是**调用图不是树**；套框与配色见 [layout.md](./layout.md)。
+- **jumpback 栈深**：`push jumpback_stack: X` 的 X 是刚被 `[JumpBack]` 候选命中的节点的
+  **派发者**（`pre_node_name`，即父节点），不是候选名；`pop jumpback_stack: X` 同名。画图按
+  `(Px, Tx)` 读入顺序把 push/pop 演成栈深（从 1 起），在对应父节点分组角标上写
+  `1 jp-<父节点名>`；没有 push/pop 行不标，不能从候选表的 `jump_back` 字段推断。
 - **"卡在派发层"要点名**（图第二行 + `--list` 末尾的「父节点评估」账）：`Node.NextList` 分三种事件——
   `Starting`（开始评估）、`Succeeded`（有候选命中）、`Failed`（整张候选表一个都没命中）。
   **同一条候选表连续 `Failed` 就是"任务一直重试候选、没有任何子节点跑起来"的直接证据**，而 `reco` 行

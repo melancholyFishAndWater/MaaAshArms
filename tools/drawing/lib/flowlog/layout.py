@@ -34,6 +34,8 @@ def collapse_runs(steps: list[Step], collapse: int) -> list[Step]:
             and out[-1].name == s.name
             and out[-1].kind == s.kind
             and out[-1].completed == s.completed
+            and out[-1].stack_push == s.stack_push
+            and out[-1].stack_push_depth == s.stack_push_depth
         ):
             out[-1].run_len += 1
             out[-1].texts = list(dict.fromkeys(out[-1].texts + s.texts))
@@ -294,6 +296,23 @@ def parent_groups(column: list[Step]) -> list[tuple[str, int, int]]:
     return groups
 
 
+def group_stack_label(column: list[Step], first: int, last: int, name: str) -> str:
+    """父节点分组角标前要加的 jumpback 栈深标签；没有压栈时返回空串。
+
+    读 `push/pop jumpback_stack` 行演算出的 `stack_push`/`stack_push_depth`：组里只要有一步
+    完成时把同名父节点压栈，就返回 `<栈深> jp-<父节点名>`（如 `1 jp-ActivityBranchLevelLock`）。
+    同一组多次压栈取最大深度；栈空不写，压栈后从 1 起。
+    """
+    depths = [
+        step.stack_push_depth
+        for step in column[first : last + 1]
+        if step.stack_push and step.stack_push == name
+    ]
+    if not depths:
+        return ""
+    return f"{max(depths)} jp-{name}"
+
+
 @dataclass(frozen=True)
 class ColumnSpan:
     """一列在原始轮次里覆盖的范围；`first != last` 说明这一列是合并出来的。"""
@@ -310,18 +329,25 @@ class ColumnSpan:
         return self.last > self.first
 
 
-def column_signature(column: list[Step]) -> tuple[tuple[str, str, int, bool], ...]:
-    """一列的可比较形状：名字、种类、折叠次数、是否完成。
+def column_signature(
+    column: list[Step],
+) -> tuple[tuple[str, str, int, bool, str, int], ...]:
+    """一列的可比较形状：名字、种类、折叠次数、是否完成、jumpback 栈深角标。
 
-    四个都要进签名，少一个就会把不同的事折成一列：
+    都要进签名，少一个就会把不同的事折成一列：
       * 名字 + 种类：`未命中（聚合）` 与"真跑过这个节点"是两件事；
       * `run_len`：折叠成一格的 `×3` 与原样三格不是同一个东西；
       * `completed`：跑完与被中止的同一节点也该分开。
+      * `stack_push` / `stack_push_depth`：同形的一轮带 `1 jp-<父节点>` 角标、一轮不带，
+        折在一起会把栈深标签带错。
 
     **不做子序列匹配**：只从列首逐项比。`A,B,C,D,E` 与 `B,C,D,E` 因此是两种形状
     （真日志里"前缀差一步"很常见，但把短的那轮塞进长的那轮会让列头写的轮号区间与实际首尾不符）。
     """
-    return tuple((st.name, st.kind, st.run_len, st.completed) for st in column)
+    return tuple(
+        (st.name, st.kind, st.run_len, st.completed, st.stack_push, st.stack_push_depth)
+        for st in column
+    )
 
 
 def _has_failure(column: list[Step]) -> bool:

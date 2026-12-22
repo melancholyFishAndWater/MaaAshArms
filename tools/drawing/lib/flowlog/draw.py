@@ -19,6 +19,7 @@ from .layout import (
     choose_cut_set,
     classify,
     compose_columns,
+    group_stack_label,
     overlay_repeats,
     parent_groups,
     roles,
@@ -410,6 +411,7 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
     badge_boxes: dict[tuple[int, int], tuple[int, int, int, int]] = (
         {}
     )  # (ci, 末行) -> 角标矩形
+    stack_labeled = False
     if options.parents:
         inset = int(7 * options.scale)
         # 同名父节点用同一套颜色（一眼看出"又是它派发的"），不同父节点按**首次出现顺序**轮换配色
@@ -423,6 +425,10 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
         for ci, cols in groups_of.items():
             for name, first, last in cols:
                 fill, edge, badge_color = color_of[name]
+                badge_label = group_stack_label(columns[ci], first, last, name)
+                if badge_label:
+                    stack_labeled = True
+                label_text = badge_label or name
                 fx, fy, _fw, _fh = pos[ci][first]
                 lx, ly, _lw, lh = pos[ci][last]
                 left, top = fx - inset, fy - group_badge_h - inset
@@ -436,7 +442,7 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
                     width=2,
                 )
                 # 角标按文字宽度收紧（不铺满整格宽，否则读起来像标题栏而不是标签）
-                text_w_badge = int(d.textlength(name, font=f_par))
+                text_w_badge = int(d.textlength(label_text, font=f_par))
                 bw = min(box_w - inset, text_w_badge + int(16 * options.scale))
                 d.rounded_rectangle(
                     [left, top, left + bw, top + group_badge_h],
@@ -445,7 +451,7 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
                 )
                 d.text(
                     (left + int(7 * options.scale), top + int(3 * options.scale)),
-                    fit_text(name, f_par, bw - int(12 * options.scale)),
+                    fit_text(label_text, f_par, bw - int(12 * options.scale)),
                     font=f_par,
                     fill=(255, 255, 255),
                 )
@@ -785,6 +791,13 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
         )
         text = f"合并列（连续重复且无截图，共 {overlay_groups} 段）"
         d.text((lx + int(22 * options.scale), ly), text, font=f_leg, fill=(140, 88, 24))
+    if stack_labeled:
+        d.text(
+            (margin, ly + int(20 * options.scale)),
+            "1 jp-父节点 = jumpback_stack 压栈深度（压栈后从 1 起，栈空不写）",
+            font=f_leg,
+            fill=(70, 76, 92),
+        )
 
     img.save(out_path)
     # 框数按折叠后的列算；轮数与列数分开报（调用方要能说出"合了几列"）

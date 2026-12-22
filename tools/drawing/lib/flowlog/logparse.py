@@ -26,6 +26,7 @@ from .constants import (
     CUSTOM_NULL_RECO_RE,
     INTERNAL_NAME_RE,
     INVALID_RE,
+    JUMPBACK_RE,
     LINE_RE,
     NODE_DONE_RE,
     NOT_COMPLETED_RE,
@@ -51,6 +52,7 @@ from .agentmark import _mark_agent_missing
 
 from .model import (
     CustomMissing,
+    JumpStackEvent,
     NextListStat,
     ParseStats,
     ParsedLog,
@@ -318,6 +320,10 @@ def parse_log(
     # 只在 `--list-reco` 的 `reco [result=]` 为空时使用；正常画图不读这两份。
     event_reco_on: list[Step] = []
     event_reco_ctx: list[Step] = []
+    # jumpback_stack：`push/pop jumpback_stack` 行没有 task_id，只能在读入顺序里按
+    # (Px, Tx) 的栈状态演算；栈深挂到它前面刚完成的那个 node done 上。
+    stack_frames: dict[tuple[str, str], list[str]] = {}
+    last_stack_step: dict[tuple[str, str], Step] = {}
 
     def attach_parent(step: Step, px: str, *, allow_walk: bool = True) -> Step:
         """给一步贴上父节点与候选表；三层退回，取不到就留空（图上写"未记录"）。
@@ -459,8 +465,39 @@ def parse_log(
             continue
         stats.lines_in_window += 1
         line_px = m.group("px")
+        line_tx = m.group("tx")
         func = m.group("func")
         msg = m.group("msg")
+
+        # jumpback_stack 的 push/pop：它不构成一步（skip 掉，别让它掉进截断计数），
+        # 只改 (Px, Tx) 的栈状态并挂到前面刚完成的 node done 上。
+        # 名字取日志原样：`push jumpback_stack: X` 的 X 是刚被 [JumpBack] 候选命中的节点的
+        # 派发者（pre_node_name），不是候选自己（见 .agents/maaframework.md 的 jp 栈一条）。
+        jm = JUMPBACK_RE.search(msg)
+        if jm:
+            if target_px is not None and line_px != target_px:
+                continue
+            action, jname = jm.group(1), jm.group(2)
+            out.jump_stack_events.append(
+                JumpStackEvent(ts=ts, px=line_px, tx=line_tx, action=action, name=jname)
+            )
+            frames = stack_frames.setdefault((line_px, line_tx), [])
+            last = last_stack_step.get((line_px, line_tx))
+            if action == "push":
+                frames.append(jname)
+                stats.stack_max_depth = max(stats.stack_max_depth, len(frames))
+                if last is not None:
+                    last.stack_push = jname
+                    last.stack_push_depth = len(frames)
+            else:
+                if frames and frames[-1] == jname:
+                    frames.pop()
+                else:
+                    stats.stack_unmatched += 1
+                if last is not None:
+                    last.stack_pop = jname
+                    last.stack_pop_depth = len(frames)
+            continue
 
         # 运行期覆写建出来的节点（BaseErrorNext 的 `<父节点>ErrorNext`）：只记名字，
         # 「疑似过时」据此把"pipeline 里找不到"的节点分成"合成"与"真的没了"两类。
@@ -529,6 +566,9 @@ def parse_log(
             key = (line_px, int(d.get("task_id", 0)))
             task_names.setdefault(key, d.get("entry", ""))
             active_task[line_px] = int(d.get("task_id", 0))
+            # 新 task 的 jumpback_stack 从空开始（上一个 task 若异常退出，栈可能没清干净）
+            stack_frames.pop((line_px, line_tx), None)
+            last_stack_step.pop((line_px, line_tx), None)
             entry = d.get("entry", "")
             tid = int(d.get("task_id", 0))
             out.tasks.append((ts, entry, tid, d.get("hash", "")))
@@ -726,6 +766,11 @@ def parse_log(
                 stats.lines_other_task += 1
                 stats.other_task_ts.append(ts)
                 continue
+            if active_task.get(line_px) != tid:
+                # 没有 task start 的日志（Sentry 导出）以 node done 的第一个 task 为界：
+                # 换了 task 就把上一条链残留的 jumpback 栈清掉，别串到这一步。
+                stack_frames.pop((line_px, line_tx), None)
+                last_stack_step.pop((line_px, line_tx), None)
             active_task[line_px] = (
                 tid  # 正在跑哪个 task：给框架级事件判父节点用（line_px 取自本行）
             )
@@ -735,25 +780,26 @@ def parse_log(
             act = act_by_id.get((line_px, j.get("action_id")), {})
             texts: list[str] = []
             collect_texts(reco.get("detail"), texts)
-            out.steps.append(
-                attach_parent(
-                    Step(
-                        ts=ts,
-                        name=name,
-                        completed=bool(j.get("completed")),
-                        reco_id=j.get("reco_id"),
-                        action_id=j.get("action_id"),
-                        node_id=j.get("node_id"),
-                        task_id=tid,
-                        algorithm=reco.get("algorithm", ""),
-                        box=reco.get("box"),
-                        texts=texts,
-                        action=act.get("action", ""),
-                        action_ok=act.get("success"),
-                    ),
-                    line_px,
-                )
+            new_step = attach_parent(
+                Step(
+                    ts=ts,
+                    name=name,
+                    completed=bool(j.get("completed")),
+                    reco_id=j.get("reco_id"),
+                    action_id=j.get("action_id"),
+                    node_id=j.get("node_id"),
+                    task_id=tid,
+                    algorithm=reco.get("algorithm", ""),
+                    box=reco.get("box"),
+                    texts=texts,
+                    action=act.get("action", ""),
+                    action_ok=act.get("success"),
+                ),
+                line_px,
             )
+            new_step.stack_depth = len(stack_frames.get((line_px, line_tx), []))
+            out.steps.append(new_step)
+            last_stack_step[(line_px, line_tx)] = new_step
             continue
 
         # 节点级失败事件：**只记录，不立即出框**——可恢复的失败也会发，全画会刷屏。

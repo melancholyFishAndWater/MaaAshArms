@@ -74,6 +74,21 @@ class Dispatcher:
     kind: str = "starting"
 
 
+@dataclass(frozen=True)
+class JumpStackEvent:
+    """一条 `push/pop jumpback_stack: X` 日志行。
+
+    `name` 是栈上的节点名：push 行里的 X 是刚被 [JumpBack] 候选命中节点的**派发者**
+    （`pre_node_name`），不是那个候选自身；pop 行同名。
+    """
+
+    ts: datetime
+    px: str
+    tx: str
+    action: str  # push | pop
+    name: str
+
+
 @dataclass
 class NextListStat:
     """一个 (task_id, 派发者) 的候选表评估账。
@@ -206,6 +221,14 @@ class Step:
     # 来源是 `Node.NextList.*` 事件（`name` = 派发者、`list` = 候选），`[cur_node_=X]` 只作退回。
     candidates: list[str] = field(default_factory=list)
     jumps: list[str] = field(default_factory=list)  # 候选里带 `[JumpBack]` 的那些
+    # jumpback_stack 栈深（由 `push/pop jumpback_stack` 行按 (px, tx) 演算，不是候选表推断）：
+    # stack_depth 是进入该步时的深度；stack_push 非空 = 该步完成后被压栈的父节点，
+    # stack_push_depth 是压栈后的深度（从 1 起）。stack_pop 同理记录弹栈后的深度。
+    stack_depth: int = 0
+    stack_push: str = ""
+    stack_push_depth: int = 0
+    stack_pop: str = ""
+    stack_pop_depth: int = 0
     # nextlist | walk | entry | none：归到父节点靠的是哪一层证据（读图的人要能看出可信度）
     parent_source: str = ""
     # 非空 = 这一步踩在「Custom 回调没注册」上（值是该回调的注册名）。由 `_mark_agent_missing` 填。
@@ -320,6 +343,9 @@ class ParseStats:
     parent_derived: int = 0
     # 被 task 过滤掉的步骤时间：判定窗口要用"下一个别的任务的第一步"当右界，而 steps 里只剩本任务的
     other_task_ts: list[datetime] = field(default_factory=list)
+    # jumpback_stack 演算账：最大栈深、对不上栈顶的 pop 条数（日志被裁断时会 >0）
+    stack_max_depth: int = 0
+    stack_unmatched: int = 0
     first_ts: datetime | None = None
     last_ts: datetime | None = None
 
@@ -351,6 +377,8 @@ class ParsedLog:
     nextlist_stats: dict[tuple[int | None, str], NextListStat] = field(
         default_factory=dict
     )
+    # `push/pop jumpback_stack` 原始记录（无 task_id，只能按 px/tx 与读入顺序演算）
+    jump_stack_events: list[JumpStackEvent] = field(default_factory=list)
     # agent 缺位：日志里的「Custom 回调没注册」记录，以及 agent 客户端的生死变更
     # （`(时刻, 进程, 是否在场)`）。两者都只进注记，不需要进图。
     custom_missing: list[CustomMissing] = field(default_factory=list)

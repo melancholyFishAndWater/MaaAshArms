@@ -4,7 +4,7 @@ import re
 LINE_RE = re.compile(
     r"^\[(?P<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3,6})\]"
     r"\[(?P<lvl>[A-Z]{3})\]"
-    r"\[(?P<px>Px\d+)\]\[Tx\d+\]"
+    r"\[(?P<px>Px\d+)\]\[(?P<tx>Tx\d+)\]"
     r"\[(?P<src>[^\]]+)\]\[L\d+\]\[(?P<func>[^\]]*)\]\s?(?P<msg>.*)$"
 )
 NODE_DONE_RE = re.compile(
