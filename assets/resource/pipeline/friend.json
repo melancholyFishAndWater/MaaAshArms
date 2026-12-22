@@ -52,17 +52,7 @@
             "[JumpBack]BaseBranchError",
             "FriendProbeButtonDart",
             "FriendEnterHome"
-        ],
-        "focus": {
-            "Node.PipelineNode.Failed": {
-                "content": "10 次内未进入联络人页面 任务失败",
-                "display": [
-                    "log",
-                    "notification",
-                    "modal"
-                ]
-            }
-        }
+        ]
     },
     /* -------------------- 动作-一键赠领 -------------------- */
     "FriendClickButtonLight": {
@@ -81,35 +71,10 @@
         ],
         "next": [
             "[JumpBack]BaseBranchError",
-            "FriendProbeGiftSent",
             "FriendProbeButtonDart",
-            "FriendClickButtonLight"
-        ],
-        "focus": {
-            "Node.PipelineNode.Failed": {
-                "content": "赠领按钮与完成信号均未识别 任务失败",
-                "display": [
-                    "log",
-                    "notification",
-                    "modal"
-                ]
-            }
-        }
-    },
-    // 一键赠领成功后的顶部提示，比按钮变暗稳定
-    "FriendProbeGiftSent": {
-        "desc": "[end] 出现已向联络人赠送提示",
-        "recognition": "OCR",
-        "expected": "已向联络人赠送",
-        "roi": [
-            240,
-            330,
-            800,
-            70
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "一键赠领完成"
-        }
+            "FriendClickButtonLight",
+            "BaseTaskStop"
+        ]
     },
     // 赠领完成
     "FriendProbeButtonDart": {
@@ -124,7 +89,7 @@
             138
         ],
         "focus": {
-            "Node.Recognition.Succeeded": "一键赠领按钮已暗 今日赠领完成"
+            "Node.Recognition.Succeeded": "无法点击一键赠领"
         }
     }
 }
