@@ -77,10 +77,10 @@
       files: ^docs/.*|^README\.md$
       types:
         - markdown
-      args: ["--fix", "--config", "docs/.markdownlint.yaml", "#**/node_modules"]
+      args: ["--fix", "--config", ".markdownlint.yaml", "#**/node_modules"]
 ```
 
-配置文件 `docs/.markdownlint.yaml`，[具体规则](https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md)。
+配置文件 `.markdownlint.yaml`（仓库根目录，markdownlint-cli2 与 VSCode 插件默认会发现它），[具体规则](https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md)。
 
 #### Prettier
 

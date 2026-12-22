@@ -165,7 +165,7 @@ assets/resource/pipeline/*.json + image/ + model/
 
 - `docs/zh_cn/develop/`：开发上手、节点命名与分类、任务链结构、agent、
   GUI 调试、个性化配置、FAQ、PR 规范，以及本文（项目架构）。
-- `docs/.markdownlint.yaml`：`npx markdownlint-cli2 "docs/**/*.md"` 的规则。
+- `.markdownlint.yaml`：`npm run lint:md`（`npx markdownlint-cli2 --config .markdownlint.yaml "docs/**/*.md"`）的规则。
   工作区里的 `docs/白板/` 是未入库的白板目录。
 - `.agents/`：AI 助手的项目记忆，按「开工前先查项目记忆」使用，其中
   `.agents/<领域>.md` 放结论、`.agents/evidence/<同名>.md` 放论据。
