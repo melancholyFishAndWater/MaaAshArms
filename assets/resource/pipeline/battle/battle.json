@@ -428,12 +428,10 @@
             }
         }
     },
-    // TODO 后续改成 TemplateMatch，避免 only_rec 的整块 roi 随机落点
     "BattleClickFinish": {
         "desc": "[jp] 点击完成按钮",
-        "recognition": "OCR",
-        "expected": "完成",
-        "only_rec": true,
+        "recognition": "TemplateMatch",
+        "template": "Battle/FinishButton.png",
         "roi": [
             640,
             625,
