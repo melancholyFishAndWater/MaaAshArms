@@ -1,24 +1,28 @@
 {
   "skills": {
     "maafw-custom": {
+      "commit": "7097f48b110b2624add4a41e9216e031a342369a",
       "computedHash": "835d096f3f1c7ef54c511819683f2593501022f1a74bd7dbcbc309070dfadf97",
       "skillPath": "skills/maafw-custom/SKILL.md",
       "source": "Windsland52/MaaTutorial",
       "sourceType": "github"
     },
     "maafw-debug": {
+      "commit": "7097f48b110b2624add4a41e9216e031a342369a",
       "computedHash": "86109f9adb69d04f8071deb06041a99e775763caff943e24e76bdb1c8103d61a",
       "skillPath": "skills/maafw-debug/SKILL.md",
       "source": "Windsland52/MaaTutorial",
       "sourceType": "github"
     },
     "maafw-interface": {
+      "commit": "7097f48b110b2624add4a41e9216e031a342369a",
       "computedHash": "4a02f13fd4444247f4d3adfd40f262aefad126e1ef7f0c7228cdbd0b6d8db1b0",
       "skillPath": "skills/maafw-interface/SKILL.md",
       "source": "Windsland52/MaaTutorial",
       "sourceType": "github"
     },
     "maafw-pipeline": {
+      "commit": "7097f48b110b2624add4a41e9216e031a342369a",
       "computedHash": "52c8ea30395295440215a2a428ad25b7d29fe91e04c53f4ab375a495cf331e42",
       "skillPath": "skills/maafw-pipeline/SKILL.md",
       "source": "Windsland52/MaaTutorial",
