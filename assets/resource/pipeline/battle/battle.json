@@ -212,7 +212,8 @@
     "BattleClickSkip": {
         "desc": "[jp] 点击跳过剧情",
         "recognition": "TemplateMatch",
-        "template": "Battle/Skip.png",
+        "template": "Battle/SkipButtonGreen.png",
+        "green_mask": true,
         "roi": [
             1106,
             40,
