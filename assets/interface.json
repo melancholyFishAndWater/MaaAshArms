@@ -140,7 +140,8 @@
                 "metal"
             ],
             "option": [
-                "train_option"
+                "train_option",
+                "train_option_two"
             ]
         },
         {

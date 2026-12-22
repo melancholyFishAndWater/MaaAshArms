@@ -1,44 +1,560 @@
 {
     "option": {
         "train_option": {
-            "type": "input",
-            "label": "路线设置",
-            "inputs": [
+            "type": "select",
+            "label": "优先路线名一",
+            "default_case": "不设置",
+            "cases": [
                 {
-                    "name": "level_one",
-                    "label": "优先路线名一",
-                    "pipeline_type": "string"
+                    "name": "不设置",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one": ""
+                            }
+                        }
+                    }
                 },
                 {
-                    "name": "level_one_number",
-                    "label": "路线名一STATION数字",
-                    "default": "1",
-                    "verify": "^[1-7]?$",
-                    "pipeline_type": "int"
+                    "name": "荒原",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one": "荒原"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_one_max7"
+                    ]
                 },
                 {
-                    "name": "level_two",
-                    "label": "优先路线名二",
-                    "pipeline_type": "string"
+                    "name": "沙漠",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one": "沙漠"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_one_max6"
+                    ]
                 },
                 {
-                    "name": "level_two_number",
-                    "label": "路线名二STATION数字",
-                    "default": "1",
-                    "verify": "^[1-7]?$",
-                    "pipeline_type": "int"
+                    "name": "冰原",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one": "冰原"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_one_max6"
+                    ]
+                },
+                {
+                    "name": "森丘",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one": "森丘"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_one_max6"
+                    ]
+                },
+                {
+                    "name": "熔被",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one": "熔被"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_one_max6"
+                    ]
+                },
+                {
+                    "name": "禁区",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one": "禁区"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_one_max6"
+                    ]
+                },
+                {
+                    "name": "辐射区",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one": "辐射区"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_one_max6"
+                    ]
+                },
+                {
+                    "name": "遗迹",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one": "遗迹"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_one_max6"
+                    ]
+                },
+                {
+                    "name": "新大陆",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one": "新大陆"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_one_max6"
+                    ]
                 }
-            ],
-            "pipeline_override": {
-                "TrainProbeStatus": {
-                    "attach": {
-                        "level_one": "{level_one}",
-                        "level_one_number": "{level_one_number}",
-                        "level_two": "{level_two}",
-                        "level_two_number": "{level_two_number}"
+            ]
+        },
+        "train_station_one_max7": {
+            "type": "select",
+            "label": "路线名一STATION数字",
+            "default_case": "1",
+            "cases": [
+                {
+                    "name": "1",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 1
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "2",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 2
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "3",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 3
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "4",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 4
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "5",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 5
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "6",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 6
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "7",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 7
+                            }
+                        }
                     }
                 }
-            }
+            ]
+        },
+        "train_station_one_max6": {
+            "type": "select",
+            "label": "路线名一STATION数字",
+            "default_case": "1",
+            "cases": [
+                {
+                    "name": "1",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 1
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "2",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 2
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "3",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 3
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "4",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 4
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "5",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 5
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "6",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_one_number": 6
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "train_option_two": {
+            "type": "select",
+            "label": "优先路线名二",
+            "default_case": "不设置",
+            "cases": [
+                {
+                    "name": "不设置",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two": ""
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "荒原",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two": "荒原"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_two_max7"
+                    ]
+                },
+                {
+                    "name": "沙漠",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two": "沙漠"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_two_max6"
+                    ]
+                },
+                {
+                    "name": "冰原",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two": "冰原"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_two_max6"
+                    ]
+                },
+                {
+                    "name": "森丘",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two": "森丘"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_two_max6"
+                    ]
+                },
+                {
+                    "name": "熔被",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two": "熔被"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_two_max6"
+                    ]
+                },
+                {
+                    "name": "禁区",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two": "禁区"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_two_max6"
+                    ]
+                },
+                {
+                    "name": "辐射区",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two": "辐射区"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_two_max6"
+                    ]
+                },
+                {
+                    "name": "遗迹",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two": "遗迹"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_two_max6"
+                    ]
+                },
+                {
+                    "name": "新大陆",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two": "新大陆"
+                            }
+                        }
+                    },
+                    "option": [
+                        "train_station_two_max6"
+                    ]
+                }
+            ]
+        },
+        "train_station_two_max7": {
+            "type": "select",
+            "label": "路线名二STATION数字",
+            "default_case": "1",
+            "cases": [
+                {
+                    "name": "1",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 1
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "2",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 2
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "3",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 3
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "4",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 4
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "5",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 5
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "6",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 6
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "7",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 7
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "train_station_two_max6": {
+            "type": "select",
+            "label": "路线名二STATION数字",
+            "default_case": "1",
+            "cases": [
+                {
+                    "name": "1",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 1
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "2",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 2
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "3",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 3
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "4",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 4
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "5",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 5
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "6",
+                    "pipeline_override": {
+                        "TrainProbeStatus": {
+                            "attach": {
+                                "level_two_number": 6
+                            }
+                        }
+                    }
+                }
+            ]
         }
     }
 }
