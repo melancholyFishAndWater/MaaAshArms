@@ -199,7 +199,7 @@ class Store(Generic[JSON_VAR]):
             log.warn(f"持久化数据失败 err={e!r}")
 
 
-class Day(Generic[JSON_VAR]):
+class Date(Generic[JSON_VAR]):
     def __init__(
         self,
         state: str,
@@ -207,7 +207,7 @@ class Day(Generic[JSON_VAR]):
         task_name: str,
     ):
         """
-        日子管理类
+        日期管理类
 
         对外主要功能分为两部分:
 
@@ -225,17 +225,22 @@ class Day(Generic[JSON_VAR]):
         """
         # 持久化的数据 dict[过时标志, 数据]
         self._data = Store[dict[str, JSON_VAR]](
-            state, lambda: {self._same_flag: default}
+            state, lambda: {self._get_same_flag(): default}
         )
         self._task_name = task_name
 
-    @property
-    def value(self) -> JSON_VAR:
-        return self._data.value[self._same_flag]
+    def get_value(self) -> JSON_VAR:
+        return self._data.value[self._get_same_flag()]
 
-    @property
+    def get_now(self) -> datetime:
+        """
+        获取当前时间，凌晨 5 点跨天
+        """
+        # 凌晨 5 点跨天
+        return datetime.now() - timedelta(hours=5)
+
     @abstractmethod
-    def _same_flag(self) -> str:
+    def _get_same_flag(self) -> str:
         """
         相同标志
         """
@@ -262,15 +267,6 @@ class Day(Generic[JSON_VAR]):
         )
         return bool(p.get("enable", True))
 
-    def _set(self, value: JSON_VAR):
-        """
-        设置持久化的值
-
-        Args:
-            value (JSON_VAR): 值
-        """
-        self._data.set({self._same_flag: value})
-
     def reco(
         self,
         context: Context,
@@ -292,7 +288,7 @@ class Day(Generic[JSON_VAR]):
         """
 
         # 判断是否启用检测 和 值是否满足条件
-        if self.is_enable(argv) and func(self.value):
+        if self.is_enable(argv) and func(self.get_value()):
             log.info(f"任务 {self._task_name} 今日已执行过")
             return DEFAULT_HIT_BOX
         else:
@@ -313,21 +309,14 @@ class Day(Generic[JSON_VAR]):
             bool: 始终返回 True, 会捕获并打印错误日志
         """
         try:
-            self._set(value)
+            self._data.set({self._get_same_flag(): value})
             log.debug(f"{argv.node_name} 更新数据为 {value}")
         except Exception as e:
             log.error(f"更新数据失败: {e}")
         return True
 
-    def get_now(self) -> datetime:
-        """
-        获取当前时间，凌晨 5 点跨天
-        """
-        # 凌晨 5 点跨天
-        return datetime.now() - timedelta(hours=5)
 
-
-class Daily(Day, Generic[JSON_VAR]):
+class Daily(Date, Generic[JSON_VAR]):
     def __init__(
         self,
         state: str,
@@ -341,15 +330,11 @@ class Daily(Day, Generic[JSON_VAR]):
         """
         super().__init__(state, default, task_name)
 
-    @property
-    def _same_flag(self) -> str:
-        """
-        相同标志
-        """
+    def _get_same_flag(self) -> str:
         return self.get_now().strftime("%Y-%m-%d")
 
 
-class Weekly(Day, Generic[JSON_VAR]):
+class Weekly(Date, Generic[JSON_VAR]):
     def __init__(
         self,
         state: str,
@@ -363,12 +348,7 @@ class Weekly(Day, Generic[JSON_VAR]):
         """
         super().__init__(state, default, task_name)
 
-    @property
-    def _same_flag(self) -> str:
-        """
-        相同标志
-        """
-        # 凌晨 5 点跨天
+    def _get_same_flag(self) -> str:
         now = self.get_now()
         today = now.date()
         monday = today - timedelta(days=today.weekday())
@@ -376,7 +356,7 @@ class Weekly(Day, Generic[JSON_VAR]):
         return monday.strftime("%Y-%m-%d")
 
 
-class Monthly(Day, Generic[JSON_VAR]):
+class Monthly(Date, Generic[JSON_VAR]):
     def __init__(
         self,
         state: str,
@@ -390,12 +370,7 @@ class Monthly(Day, Generic[JSON_VAR]):
         """
         super().__init__(state, default, task_name)
 
-    @property
-    def _same_flag(self) -> str:
-        """
-        相同标志
-        """
-        # 凌晨 5 点跨天
+    def _get_same_flag(self) -> str:
         return self.get_now().strftime("%Y-%m")
 
 
@@ -434,7 +409,7 @@ class FactoryStopDailyReco(CustomRecognition):
 
         # 若启用每日一次，则将今日建造次数写入
         if _factory.is_enable(argv):
-            factory.built_times = _factory.value
+            factory.built_times = _factory.get_value
         else:
             factory.built_times = 0
         return r
@@ -492,7 +467,7 @@ class TrainingDailyUpdateAct(CustomAction):
                 log.error(f"{argv.node_name} 错误的关卡名参数: {name}{(type(name))}")
                 return False
 
-            return _training.act(argv, sorted(set(_training.value) | {*name}))
+            return _training.act(argv, sorted(set(_training.get_value()) | {*name}))
         except Exception as e:
             log.error(f"{argv.node_name} 参数解析失败: {e}")
             return False
