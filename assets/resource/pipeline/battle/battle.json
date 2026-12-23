@@ -383,6 +383,7 @@
             "[JumpBack]BattleProbeNow",
             "[JumpBack]BattleClickSkip", // 部分剧情以黑屏开头 因此要排在前面
             "[JumpBack]BattleProbeLoading",
+            "[JumpBack]BattleProbeWinAnimation",
             "BattleClickWinTap",
             "BattleClickLoseTap",
             "[JumpBack]BaseBranchError"
@@ -396,6 +397,20 @@
                 ]
             }
         }
+    },
+    // 作战成功过渡动画
+    "BattleProbeWinAnimation": {
+        "desc": "[jp] 在作战成功过渡动画",
+        "recognition": "TemplateMatch",
+        "template": "Battle/BattleWinAnimationGreen.png",
+        "green_mask": true,
+        "roi": [
+            634,
+            299,
+            216,
+            128
+        ],
+        "post_delay": 3000
     },
     /* -------------------- 分支-战斗胜利 -------------------- */
     "BattleClickWinTap": {
