@@ -144,13 +144,16 @@ python -m tools.sentry.cli flow --telemetry-bulk --telemetry-offline --no-fetch-
 
 注意：
 
-- 使用默认 `temp/flow`（含显式 `--outdir temp/flow`）时，绘制前会先清空旧绘图产物再整批重画；
-  要保留上一批或按 manifest 增量，改用别的 `--outdir`。不为“重跑”习惯性加 `--force` 或 `--clean-flow`。
+- 使用默认 `temp/flow`（含显式 `--outdir temp/flow`）时，也按 manifest 增量；画完后按本轮对账清理
+  无关文件（保留本轮产物、输入、失败 issue 旧图、manifest 与对应现场图，其余旧图/旧现场图/
+  无关 `.log`/未知文件与目录删除）。要保留上一批就改用别的 `--outdir`。不为“重跑”习惯性加
+  `--force` 或 `--clean-flow`。
 - `--telemetry-offline` 固定的是当前本地快照，不代表最新线上状态。
 - 这是一组 issue 的图，不是所有执行任务的图。成功、取消、未上报业务异常可能不在集合内。
-- 批量清理会删除不属于本次 issue 集合的旧批量产物；版本筛选也影响清理范围。默认目录清空会连同
-  整目录的 png/mmd 与 `images/` 一起删掉（`explore-csv` 的 `.log` 保留）。
-- 需要保留某次调查成果时另用 `--outdir`，不要把用户诊断图与滚动 issue 图集混放。无范围过滤时可用 `--no-prune`（同时跳过默认目录自动清空）；它与版本/issue/task/进程/时间窗过滤及 `--clean-flow` 互斥。`--clean-flow` 也不能与 `--telemetry-only` / `--list-cases` 预览组合。
+- 批量清理会删除不属于本次 issue 集合的旧批量产物；版本筛选也影响清理范围。默认目录对账会连同
+  范围外旧图、过期现场图、未用到的 `.log` 与未知文件/目录一起清掉；`cases --clean-flow` 仍是
+  先显式整清绘图产物再画（`explore-csv` 的 `.log` 等非绘图产物不在 `--clean-flow` 的清理范围）。
+- 需要保留某次调查成果时另用 `--outdir`，不要把用户诊断图与滚动 issue 图集混放。无范围过滤时可用 `--no-prune`（同时跳过默认目录对账）；它与版本/issue/task/进程/时间窗过滤及 `--clean-flow` 互斥。`--clean-flow` 也不能与 `--telemetry-only` / `--list-cases` 预览组合。
 - 无可画节点、无法定位任务、身份错配时可退概览卡。概览卡不等于完整执行证据。
 
 ## D：本地辅助与更完整来源选择
@@ -225,7 +228,7 @@ python -m tools.sentry.cli issue-resolve --status
 - `cases`：批量模式与关闭遥测互斥；显式添加本地辅助与禁用本地辅助互斥；下载证据的正反开关互斥；全部任务与指定 task_id 互斥；两种预览互斥。
 - `flow`：`--list`、`--list-tasks`、`--list-reco`、`--telemetry-only` 输出模式互斥；关闭疑似过时检查不能同时指定其版本。
 - `flow` / `cases`：关闭重复轮合并与显式配置 `--overlay-min` 互斥。
-- `cases`：`--clean-flow` 必须配合 `--telemetry-bulk`（自定义 `--outdir` 用；默认目录本来就会先清空）；保留、清空与过滤/预览的限制见工作流 C。
+- `cases`：`--clean-flow` 必须配合 `--telemetry-bulk`（默认目录与自定义 `--outdir` 都可用；默认目录平时画完后按本轮对账清理）；保留、清空与过滤/预览的限制见工作流 C。
 - `cases --all-tasks`：启动数超过 3 次不是参数冲突，而是在任何副作用之前的交互确认；
   非交互输入 EOF 视为不确认（exit 2）。
 - `evidence`：`--no-images` 与 `--no-log`、`--list` 与 `--force` 互斥；不取日志时不能显式给日志条数、排序或保留重复行参数。

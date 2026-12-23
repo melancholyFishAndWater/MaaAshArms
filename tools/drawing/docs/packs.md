@@ -7,9 +7,8 @@
 
 采用本地日志的流程图（直接传入的非遥测日志，或已核验匹配并实际采用的辅助日志）在文件名追加 `_命中日志`，
 位于 `_已修复待发版`、`_疑似过时` 之前。未匹配成功或仍采用遥测包时不标。
-`_命中日志` 只表示证据来源，不表示永久保留。增量清理按 manifest 的 `origin` 判定：`bulk` 批量遥测产物即使用了本地辅助，也服从本次版本/issue集合及重画替换清理；`case` 独立诊断的主图和现场图不随遥测批次删除（默认目录绘制前清空时除外）。未知 origin 保守保留。旧记录缺少 origin 且带 `_命中日志` 时无法可靠区分归属，也保留，不按后缀反推批量来源。
-使用默认产出目录 `temp/flow` 时绘制前先尝试清空旧绘图产物；自定义目录可用显式 `--clean-flow`
-清空产出目录。此标记不表示业务执行成功。
+`_命中日志` 只表示证据来源，不表示永久保留。增量清理按 manifest 的 `origin` 判定：`bulk` 批量遥测产物即使用了本地辅助，也服从本次版本/issue集合及重画替换清理；`case` 独立诊断的主图和现场图不随遥测批次删除（默认目录画完后按本轮对账清理时除外）。未知 origin 保守保留。旧记录缺少 origin 且带 `_命中日志` 时无法可靠区分归属，也保留，不按后缀反推批量来源。
+使用默认产出目录 `temp/flow` 时画完后按本轮对账清理无关文件；要显式整清绘图产物用 `--clean-flow`（默认或自定义目录都可用）。此标记不表示业务执行成功。
 
 ## 输入输出工作流
 
@@ -145,11 +144,15 @@ flowchart LR
   又被旧图占位）时也按自己的旧图处理，直接覆盖——否则那张旧卡会永远占着规范名，新卡只能叫
   `<SHORT>_<哈希>.png`（实测 `PYTHON-V`：旧卡 25 次 / `.65` 留在目录里，新卡被挤到哈希名，用户看到的是旧内容）。
   只有名字上是**别的**产物（别的 issue 的记录、单包流程图的记录、认不出问题号的文件）才追加哈希让路。
-- **输出到默认目录先清空**：`flow` / `cases` / `latest` 使用默认 `temp/flow` 时，绘制前先尝试清空
-  旧绘图产物（`png` / `mmd` / `manifest.json` 与 `images/` 下 png；`explore-csv` 的 `.log` 等保留），
-  因此默认目录不跨轮复用 manifest。要按 manifest 增量（分步摘要一致就跳过，画完只删不属于本次
-  issue 集合的旧产物）用指向别处的 `--outdir` 或 `cases --no-prune`（跳过默认目录自动清空）；
-  要显式清空自定义目录用 `--clean-flow`。判据与清理规则见下面的[增量绘制与旧产物清理](#增量绘制与旧产物清理)。
+- **默认目录按本轮对账、其余全删**：`flow` / `cases` / `latest` 使用默认 `temp/flow` 时，画完后
+  保留本轮输入、本轮产物（含按 manifest 复用/跳过的旧图、批量失败 issue 的旧图）、`manifest.json`
+  （`flow` 不用 manifest，旧文件删）与对应 `images/` 现场图；其余文件与子目录（上一轮其他目标的
+  `png`/`mmd`、过期现场图、没被本轮用到的 `.log`、未知文件/目录）递归删除，不跟随符号链接/目录联接。
+  默认目录因此也跨轮复用 manifest 做增量（分步摘要一致就跳过）；要保留某轮旧图不参与对账，用指向
+  别处的 `--outdir`、`cases --no-prune`（跳过默认目录对账），或 `--clean-flow` 显式整清后重画。
+  非批量模式本轮有绘制失败或没有产出任何产物、批量模式空库（`cards` 为空）时跳过对账；输入就是
+  输出目录或包含它（如 `--case temp/flow`、`--vision temp/flow`）时整次跳过，避免删到输入。
+  判据与清理规则见下面的[增量绘制与旧产物清理](#增量绘制与旧产物清理)。
 - 产物：每个 issue 一张 `temp/flow/<SHORT>.png`（`--mermaid` 另出 `.mmd`），同样记进
   `manifest.json`（与单包出图同目录、同账目）。
 
@@ -205,6 +208,12 @@ flowchart LR
 `<csv 名>.log`、子目录、用户自己放的 png（认不出问题号）一律不碰。
 删掉几个会在终端逐条打 `删掉旧产物（<理由>）：<文件名>`，收尾统计里也有一项 `清理 N 个旧产物`。
 
+默认目录（`temp/flow`，含显式 `--outdir temp/flow`）在 `prune_artifacts` / `prune_scene` 之后还会做
+整目录对账：按本轮保留集合（`kept`、失败 issue 旧图、对应 `.mmd` 与现场图、输入路径）保留，
+**其余文件与子目录兜底全删**（`flowlog/paths.py:reconcile_outdir`）。自定义 `--outdir` 不做这一步；
+`cases --no-prune` 与只读预览也不做。保留集合怎么算见 `_failed_issue_files` / `_keep_scene_images`；
+删不掉只打 warning，不阻断绘制。
+
 `manifest.json` 里跟增量有关的字段（`schema` 现在是 2）：
 
 | 位置 | 内容 |
@@ -223,8 +232,12 @@ flowchart LR
 
 - 库里一个 issue 都没有、或版本筛完为空时**不清理**（那通常意味着刷新失败或条件写错，不能按空集合删目录）。
 - 单包产物在批量里也会被删：issue 已不在本次集合时，它的单包图同样过期。
-  使用默认目录时绘制前清空会删掉整个目录的绘图产物（含单包产物）；不想让批量动它就换 `--outdir`，
-  无版本/issue/task/进程/时间窗过滤时也可加 `--no-prune`（跳过默认目录自动清空）。
+  默认目录对账会删掉不在本轮保留集合里的旧图（含单包产物）；不想让批量动它就换 `--outdir`，
+  无版本/issue/task/进程/时间窗过滤时也可加 `--no-prune`（跳过默认目录对账）。
+- 非批量模式只要本轮有绘制失败（`failed > 0`）就跳过默认目录对账、保留旧内容；批量模式非空 cards
+  时单个 issue 失败会保住它的旧图与旧现场图（`failed_issues`），其余照常对账；空 cards 不清。
+- 非批量模式本轮没有产出任何产物（`kept` 为空，例如 `--telemetry-version` 把唯一目标筛掉）也不对账；
+  输入路径等于或包含输出目录时整次跳过（避免清理删到输入子树）。
 - 图片内容不参与判据：`vision/`、`on_error/` 只记"有没有"，换了图不改名不改数量不会触发重画（要重画用 `--force`）。
 - `repo` 只记 `HEAD`：提交后会把日志再读一遍核对「疑似过时」，标记没变就跳过（不会因为一次无关提交整批重画）；
   工作区里改了资源定义但没提交不触发。
@@ -243,7 +256,7 @@ flowchart LR
 | 挑哪张 | 锚点是**这次画出来的那次运行**的失败时刻：解析图上那份日志，取最晚的一条失败事件（`Task timeout` / `invalid node id` / `node not completed` / 动作失败 / `PipelineNode.Failed`）；日志里没有失败事件时才退到证据包 `event.received`、再退到卡片的 `received`。锚点来自失败事件时只认离它 **15 分钟**内的图（`scene.MATCH_SECONDS`），离得远的宁可不导——一个包里躺着这个 issue 历次运行的图，画的可能是历史那一次（实测 `PYTHON-3J`：图是 01:14 那次、包里最新事件是 13:51，12 小时）。挑中后再带上与它同批（±60 s）的几张、最多 4 张，标题里的失败节点优先；不知道失败时刻时只取最新那张 |
 | 名字 | `<问题号>_<问题名>[_日志包][_<时刻>].png`：`PYTHON-1E_Gift.png`、`PYTHON-3B_Reward_日志包.png`、`PYTHON-1E_Gift_日志包_20261109-173719.png`。问题名与流程图同一条规则（标题里的任务名）；来自日志包的加 `_日志包`，与遥测自带的那张分开；一次导多张时加抓图时刻，同秒的再加序号 |
 | 增量 | 同名且 sha256 相同就不重写（mtime 不动，看图工具不会重新解码） |
-| 清理 | 与产物同一套归属判据（`cases/scene.py:prune_scene`）：issue 不在本次集合 → 删；issue 在集合、这一轮也导出了图，但**这张**没被确认、且它是批量导的（`origin == "bulk"`）→ 删（被新的失败取代）；**单包导的（`origin == "case"`）不动**；这一轮一张图都没拿到 → 留着；`--clean-flow` 时整个 `images/` 一起清 |
+| 清理 | 与产物同一套归属判据（`cases/scene.py:prune_scene`）：issue 不在本次集合 → 删；issue 在集合、这一轮也导出了图，但**这张**没被确认、且它是批量导的（`origin == "bulk"`）→ 删（被新的失败取代）；**单包导的（`origin == "case"`）不动**；这一轮一张图都没拿到 → 留着；`--clean-flow` 时整个 `images/` 一起清。默认目录画完后还会按本轮保留集合对账：保留本轮确认的图、失败 issue 与当前未拿到新图 issue 的旧图，其余旧现场图删掉 |
 | 记录 | `manifest.json` 的 `images.<文件名>`：`issue` / `label` / `source`（`telemetry` / `pack`）/ `origin` / `sha256` / `from`（来源成员名）/ `copied_at` |
 
 没有遥测身份时（单包 `--case`、`--all-tasks`、批量里没命中 issue 的任务）按流程图
@@ -260,7 +273,7 @@ flowchart LR
 | 来源 | 实际贴图那一支来自 `draw.py` 的 `thumb_of`（角标 `失败现场` 的条目）；回落那一支显式 `--on-error` 优先，否则用**实际画成的那份 case** 的 `on_error/`（本地 release 辅助认出来时就是辅助 case 的 `on_error/`）。目录、zip、父目录与渲染器同一套 `MediaResolver` 解读：`scene_entries()` + `select_scene(..., when=失败时刻, node_name=失败节点名(有就给), max_gap=MATCH_SECONDS)`，同批 ±60 s、最多 4 张 |
 | 名字 | 与该任务流程图产物的 stem 一致（`out_filename()` 去扩展名，例如 `TaskFactory_task200000004_px26132_命中日志`）；流程图命中「疑似过时」被 `stale_name()` 改成 `X_疑似过时.png` 时，现场图沿用改名前的 stem（`out_filename()` 的结果）。多张时追加抓图时刻 `_20261109-173719`（`scene_clock`），同秒再冲突加 `-2`；**不带** `_日志包`（本地任务全部来自日志包） |
 | 记录 | `manifest.json` 的 `images.<文件名>`：`issue` 空串、`label` 空、`source: "pack"`、`origin: "case"`，另补 `task_id` / `px` / `entry` 便于核对 |
-| 增量与清理 | 同名且 sha256 相同不重写；本地图 `issue` 为空，`prune_scene` 不会碰它（`--telemetry-bulk` 的清理规则不适用于它们）；`--clean-flow` 仍只配合 `--telemetry-bulk`，本需求不新增清理 |
+| 增量与清理 | 同名且 sha256 相同不重写；本地图 `issue` 为空，`prune_scene` 不会碰它；默认目录对账按本轮 `export_local_scene` 返回名保留，未确认的旧本地图随目录对账删除；`--clean-flow` 仍只配合 `--telemetry-bulk`，会整个清空 `images/` |
 | 跳过绘制 / `--no-thumbs` | manifest 命中、`run_case` 返回跳过，或没有实际贴图（`--no-thumbs`）时，按上面的失败事件回落导图；stem 用任务的 `out_filename()` 稳定得到，不依赖 `run_case` 的返回值 |
 
 ## 本地 release 辅助（默认开）
@@ -369,8 +382,8 @@ python tools/drawing/cli.py cases --case temp/evidence/PYTHON-XX/debug --local-d
 同一份日志 + 同一套参数仍落在原名上，manifest 幂等不变。
 
 **文件名不再带 `flow_` 前缀**（v10）：产物本来就在 `temp/flow/` 下，前缀只是重复。旧产物
-（`temp/flow/flow_*.png`）不会被自动改名；使用默认目录绘制前清空时会一并清掉，显式 `--outdir`
-指向别处时需自己清。
+（`temp/flow/flow_*.png`）不会被自动改名；使用默认目录时会在本轮对账中按无关文件清掉，显式
+`--outdir` 指向别处或 `cases --no-prune` 时需自己清。
 
 **「疑似过时」命中时，`_疑似过时` 追加在文件名最末尾**（扩展名之前）：`X.png` → `X_疑似过时.png`，
 带时间标签时是 `X_20261024-031849_疑似过时.png`。后缀用中文，文件名本身就写清这是哪一类产物。

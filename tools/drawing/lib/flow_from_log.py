@@ -40,8 +40,9 @@
 
 只做解析、不画图：加 --list。
 
-输出默认落到**仓库根的 `temp/flow/`**（不再写到日志旁边）；使用默认目录时每次绘制前会先
-尝试清空旧绘图产物，`--out` 或指向别处的 `--outdir` 可覆盖且不清空。
+输出默认落到**仓库根的 `temp/flow/`**（不再写到日志旁边）；使用默认目录时画完后按本轮
+对账清理无关文件（保留本轮产物、输入与对应现场图；`flow` 不用 manifest，旧 `manifest.json`
+按无关文件删），`--out` 或指向别处的 `--outdir` 可覆盖且不清空。
 
 作为库调用（遥测侧就这么用——远程没有本地日志文件，只有 Sentry 取回的日志正文）：
 
@@ -72,7 +73,7 @@
   flowlog/stale.py     「疑似过时」检查（走 tools/_pipeline_state.py）
   flowlog/render.py    render_flow / render_overview / FlowOptions / FlowResult
   flowlog/cli.py       argparse 与 main
-  flowlog/paths.py     仓库根与默认产出目录
+  flowlog/paths.py     仓库根、默认产出目录与按轮对账清理
 """
 
 from __future__ import annotations

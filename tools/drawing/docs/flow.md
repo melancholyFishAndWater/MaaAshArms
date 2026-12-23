@@ -15,10 +15,9 @@ flowchart TD
     F7 --> F8[临时 PNG + os.replace]
     F8 --> F9[输出 FlowResult]
     B -->|cases| C1[解析 case/bulk/version/local-release 参数]
-    C1 --> C1b{默认目录且会绘制?}
-    C1b -->|是| C1c[清空旧绘图产物]
-    C1b -->|否| C2
-    C1c --> C2[加载遥测并筛选 issue]
+    C1 --> C1b{--clean-flow?}
+    C1b -->|是| C1c[显式清空旧绘图产物] --> C2
+    C1b -->|否| C2[加载遥测并筛选 issue]
     C2 --> C3[定位 task/日志/证据包]
     C3 --> C4[统一调用 render_flow]
     C4 --> C5{绘制成功?}
@@ -26,11 +25,16 @@ flowchart TD
     C5 -->|是| C7[manifest 增量记录]
     C6 --> C8[现场图按失败时刻导出]
     C7 --> C8
-    C8 --> C9[按 issue/origin 清理并保存 manifest]
-    B -->|latest| L1[扫本地当前与轮转日志] --> L1b{默认目录且会绘制?}
-    L1b -->|是| L1c[清空旧绘图产物] --> L2[按任务名/失败状态选最近一次]
-    L1b -->|否| L2
+    C8 --> C9[按 issue/origin 清理]
+    C9 --> C10{默认目录且可对账?}
+    C10 -->|是| C11[按本轮保留集合对账清理并同步 manifest]
+    C10 -->|否| C12[保存 manifest]
+    C11 --> C12
+    B -->|latest| L1[扫本地当前与轮转日志] --> L2[按任务名/失败状态选最近一次]
     L2 --> L3[run_case 渲染] --> L4[复制现场图并保存 manifest]
+    L4 --> L4b{默认目录且全部成功?}
+    L4b -->|是| L4c[按本轮保留集合对账清理并再次保存 manifest]
+    L4b -->|否| L5[结束]
     B -->|whiteboard| W1[扫描图片和引用] --> W2[转换并校验] --> W3[原子替换引用] --> W4[check/dry-run/错误码]
 ```
 
@@ -55,16 +59,17 @@ flowchart TD
 6. 绘制层：`draw_flow()` 建立 Vision/OnError 索引，贴缩略图，计算框、端口、连线、
    父节点分组、角标和图例；写临时 PNG 后 `os.replace()`。
 7. 输出层：使用默认目录 `temp/flow`（没给 `--out` / `--outdir`，或 `--outdir` 就指向它）时，
-   先尝试清空目录里的旧绘图产物（`png` / `mmd` / `manifest.json` 与 `images/` 下的 `png`，
-   `explore-csv` 的 `.log` 保留；删不掉的只警告），再写新图；显式 `--out` 或别的 `--outdir`
-   不清空（`--outdir` 仍指向 `temp/flow` 就按默认目录处理）。随后返回 `FlowResult`，
-   输出步骤/框/轮次/尺寸和注记；`--list` 只输出解析结果。
+   画完图并复制现场图后按「本轮对账、其余全删」清理：保留本轮输入、本轮产物（含同 stem 旧现场图）、
+   `images/` 里本轮确认的图；删除旧产物、旧现场图、无关 `.log`、未知文件与子目录（`flow` 不用
+   manifest，旧 `manifest.json` 按无关文件删；删不掉只警告）。渲染抛错时不清理。显式 `--out` 或
+   别的 `--outdir` 不清空（`--outdir` 仍指向 `temp/flow` 就按默认目录处理）；输入就是或包含
+   输出目录时整次跳过清理。随后返回 `FlowResult`，输出步骤/框/轮次/尺寸和注记；`--list`
+   只输出解析结果。
 
 ## cases
 
 1. 解析 `--case`、`--telemetry-bulk`、版本筛选、证据目录、本地 release 和清理开关。
-   输出目录是默认 `temp/flow` 且不是只读预览 / `--no-prune` 时，在绘制前清空旧绘图产物
-   （与 `flow` 同一约定；`--clean-flow` 可显式清自定义目录）。
+   默认目录不在绘制前清空；`--clean-flow` 可显式先清绘图产物再画（默认或自定义目录都可用）。
 2. 加载或刷新遥测库，按版本筛卡；批量场景从 evidence case 定位 task、终态派发者
    和可用日志。
 3. 每个 job 可用本地 release 内容对账替换证据日志；调用统一 `render_flow()`，用
@@ -72,20 +77,26 @@ flowchart TD
 4. 现场图按这次日志里的失败事件取锚点，证据包优先，日志包兜底；复制到
    `<outdir>/images/`，sha 相同不重写。
 5. 批量结束按 issue、`origin`、failed_issues 和本轮集合清理 PNG/Mermaid/现场图；
-   单包 `origin=case` 在 issue 仍存在时不删除。
-6. 保存 schema 2 manifest 和统计；只有失败且没有任何成功绘制时返回 1。
+   单包 `origin=case` 在 issue 仍存在时不删除（自定义目录规则）。
+6. 默认目录且可对账（非预览、非 `--no-prune`；bulk 空 cards、非 bulk 有失败或本轮无产物时跳过，
+   输入覆盖输出目录时也跳过）时，
+   按本轮保留集合（`kept`、失败 issue 旧图、对应 `.mmd` 与现场图、输入路径）对账清理并同步
+   manifest；自定义目录不清、不 reconcile。
+7. 保存 schema 2 manifest 和统计；只有失败且没有任何成功绘制时返回 1。
 
 ## latest
 
 1. `discover_logs()` 展开安装根 / `debug/` / 单份日志；没给路径时检查已知本地根，
    并按日志 mtime 与任务开始时间过滤 `--days`。
-   使用默认输出目录 `temp/flow` 且不是 `--list` 时，绘制前先尝试清空旧绘图产物。
+   使用默认输出目录 `temp/flow` 时不在绘制前清空；`--list` 预览不画也不清理。
 2. `collect_candidates()` 用 `scan_tasks()` 取任务，读 `task end ret=false` /
    `Tasker.Task.Failed`；没有任务收尾时用任务窗口内的 `on_error/` 抓图时刻兜底。
 3. `task_matches()` 按 `interface.json` 的 label / name / entry 匹配 `--task`；
    `pick_candidates()` 选最近一次、最近一次失败，或同一 `Px` 的整条任务链。
 4. 每个任务走 `cases.runner.run_case()`（与 `cases` 同一渲染与 manifest），
    本次实际贴上的现场图复制到 `<outdir>/images/`。
+5. 全部候选成功且走默认目录时，按本轮保留集合对账清理（保留本轮产物、输入与同 stem 旧现场图）
+   并再次保存 manifest；有失败时跳过清理并保留旧内容。
 
 ## whiteboard
 
@@ -101,4 +112,5 @@ flowchart TD
 - 日志解析不合成不存在的图片；遥测/git 不可用时仍尽可能绘图。
 - `cases` 不复制渲染逻辑；所有流程图仍调用 `flowlog.render`。
 - 产物使用临时文件 + `os.replace()`；自定义/增量清理保留失败 issue 的旧图、用户文件和单包产物；
-  默认目录绘制前清空旧绘图产物（保留 `explore-csv` 的 `.log` 等非绘图产物）。
+  默认目录画完后按本轮对账清理无关文件（保留本轮产物、输入、失败 issue 旧图与对应现场图，
+  `flow` 的旧 `manifest.json` 按无关文件删）。

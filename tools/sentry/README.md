@@ -132,7 +132,7 @@ python -m tools.sentry.cli issue-resolve --status   # 额外联网核对一次�
 | `evidence` | `--list` 只报告不下载、`--issue`、`--event`（历史事件，需配 `--issue`）、`--period`、`--limit`、`--max-events`、`--no-images` / `--no-log`、`--force`、`--outdir`、`--sort <newest\|oldest>`、`--keep-duplicates`、`--log-limit` |
 | `explore-csv` | `--log-out`、`--json-out`、`--no-write` |
 | `issue-resolve` | `--install`（写 `.git/hooks/pre-push`，默认 list-only）、`--install --apply`（写远端）、`--uninstall`、`--check`、`--tag NAME`（处理这个本地 tag 自己的提交，可重复；不传且没有 stdin 输入时算最新 tag 之后的提交，tag 后没有提交则算它自己那段）、`--ref LINE`（可重复，模拟 pre-push 输入）、`--stdin-file`、`--issue SHORT-ID`（追加，可重复）、`--only`（只用 `--issue`，不扫提交范围）、`--status`（额外联网核对状态并写回本地记录；默认只读本地记录与本地遥测库）、`--org`、`--base-url`、`--issue-prefix`、`--force` |
-| `flow` | `--case`（目录 / 多卷 zip / 日志文件）、`--task-id`、`--pid`、`--from` / `--to`、`--outdir`（默认 `temp/flow`，使用默认目录时绘制前先清空旧绘图产物）、`--all-tasks`、`--list-cases`、`--mermaid`、`--force`、`--clean-flow`（自定义目录整目录清空后全量重画）/ `--no-prune`（增量但不删旧产物，跳过默认目录自动清空）、`--telemetry-offline` / `--telemetry-issue`、`--telemetry-version`（`>=` / `<=` / `==` 筛 issue 的版本，可重复）、`--telemetry-timeout`、`--evidence-dir`、`--telemetry-bulk`、`--fetch-evidence` / `--no-fetch-evidence`、`--log-level` / `--log-file` |
+| `flow` | `--case`（目录 / 多卷 zip / 日志文件）、`--task-id`、`--pid`、`--from` / `--to`、`--outdir`（默认 `temp/flow`，使用默认目录时画完后按本轮对账清理无关文件）、`--all-tasks`、`--list-cases`、`--mermaid`、`--force`、`--clean-flow`（批量出图前显式整清 png/mmd/images/manifest 后重画）/ `--no-prune`（增量但不删旧产物，跳过默认目录对账）、`--telemetry-offline` / `--telemetry-issue`、`--telemetry-version`（`>=` / `<=` / `==` 筛 issue 的版本，可重复）、`--telemetry-timeout`、`--evidence-dir`、`--telemetry-bulk`、`--fetch-evidence` / `--no-fetch-evidence`、`--log-level` / `--log-file` |
 | `telemetry` | `--refresh`、`--case`、`--issue`、`--days`、`--gap`、`--keep-resolved`、`--period`、`--limit`、`--timeout` |
 | `selftest` | 无参数 |
 
@@ -151,7 +151,7 @@ python -m tools.sentry.cli issue-resolve --status   # 额外联网核对一次�
 | `temp/evidence/<issue>/debug/on_error/<run_id>/*.png` | 失败现场图（按失败事件分目录） | `evidence` |
 | `temp/evidence/<issue>/evidence.json` | 证据清单（闸门状态、失败字段、写了什么、可复制命令） | `evidence` |
 | `temp/flow/<名字>.png`（`--mermaid` 另出 `.mmd`） | 流程图 | `flow` / `explore-csv` 提示的绘图命令 |
-| `temp/flow/manifest.json` | 已画过哪些包（自定义 `--outdir` 或 `--no-prune` 时同包同参数会跳过） | `flow` |
+| `temp/flow/manifest.json` | 已画过哪些包（默认目录与自定义 `--outdir` 都靠它增量跳过；`flow` 不使用） | `flow` |
 | `temp/logs/<tool>_<时间戳>_<pid>.log` | 工具运行日志（`--log-file` 可改） | `telemetry`、`flow` |
 | `temp/telemetry/report.lock` | 报告并发提示用的 pid 文件（建议性，不互斥） | 报告类子命令 |
 

@@ -5,11 +5,15 @@ PNG；也能把白板目录里的图片统一成 png 并改写引用。
 
 只读本地证据：不联网、不驱动设备、不改日志与输入图片。产物默认落在**仓库根的 `temp/flow/`**。
 使用默认产出目录（没给 `--out` / `--outdir`，或 `--outdir` 指向 `temp/flow`）时，`flow` / `cases` /
-`latest` 在绘制前都会先尝试清空目录里的旧绘图产物（`png` / `mmd` / `manifest.json` 与 `images/`
-下的 `png`；`explore-csv` 落在同目录的 `.log` 与其它文件保留；清不掉的单个文件只警告，不阻断绘制）。
-显式给 `--out` 或指向别处的 `--outdir` 时不清空；只读预览（`--list*` / `--telemetry-only`）与
-`cases --no-prune` 也不清空。`cases` 用自定义 `--outdir`（或 `--no-prune`）时仍靠 `manifest.json`
-做增量。
+`latest` 画完后按**本轮对账、其余全删**清理目录：保留本轮输入、本轮产物（含按 `manifest.json`
+复用/跳过的旧图、批量模式失败 issue 按现有规则保留的旧图）、`manifest.json`（`cases` / `latest`；
+`flow` 不用 manifest，旧文件按无关文件删）与这些产物对应的 `images/` 现场图；其余文件与子目录
+（上一轮其他目标的 `png` / `mmd`、过期现场图、没被本轮用到的 `.log`、未知文件与子目录）递归删除，
+不跟随符号链接/目录联接，删不掉只警告、不阻断本次绘制。显式给 `--out` 或指向别处的 `--outdir`
+时不清空；只读预览（`--list*` / `--telemetry-only`）与 `cases --no-prune` 也不清理；
+`cases --clean-flow` 仍是显式整清绘图产物后再画。`cases` / `latest` 用默认目录时也靠
+`manifest.json` 做增量（未变图跳过）。非批量模式本轮有绘制失败或没产出任何产物、批量模式
+空库（`cards` 为空）时跳过对账；输入路径就是输出目录或包含它时整次跳过（避免删掉输入）。
 
 入口只有一个：
 
@@ -94,8 +98,9 @@ python tools/drawing/cli.py flow <安装根>/debug/maafw.log --no-overlay
 | `--telemetry` `--no-telemetry` `--telemetry-offline` `--telemetry-issue` `--telemetry-days` `--telemetry-gap` `--telemetry-only` `--telemetry-max-age` `--telemetry-timeout` `--telemetry-refresh` | 遥测关联开关（画图时默认开，列表类模式默认关；默认 5 分钟内刷新过的库直接复用，不再起 sentry 子进程），见 [docs/telemetry.md](./docs/telemetry.md) |
 | `--log-level` / `--log-file` | 工具日志（默认 `temp/logs/flow_from_log_<时间戳>_<pid>.log`；`none` = 只走控制台） |
 
-产物：`temp/flow/<日志名>_<时间戳>.png`（使用默认目录时绘制前先清空旧绘图产物）；`--out` /
-`--outdir` 改路径；`--out` 或指向别处的 `--outdir` 不清空旧产物。本次绘制实际贴上的失败现场图会复制到 PNG 同目录的
+产物：`temp/flow/<日志名>_<时间戳>.png`（使用默认目录时画完后按本轮对账清理无关文件，保留本轮产物、
+输入与同 stem 现场图；旧 `manifest.json` 按无关文件删除）；`--out` / `--outdir` 改路径；`--out` 或
+指向别处的 `--outdir` 不清空旧产物。本次绘制实际贴上的失败现场图会复制到 PNG 同目录的
 `images/`（`<PNG stem>[_<时刻>].png`）；`--no-thumbs` 不贴图，`flow` 不导。版面与端口规则见
 [docs/layout.md](./docs/layout.md)；读图前该知道的口径见 [docs/parsing.md](./docs/parsing.md)；完整入口→解析→绘制→落盘流程见 [docs/flow.md](./docs/flow.md)。
 
@@ -112,17 +117,17 @@ python tools/drawing/cli.py cases --case log_20261014-part01.zip log_20261014-pa
 python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --list-cases
 
 # 按遥测库批量出图（有证据包出完整流程，没有的出概览卡）
-# 使用默认目录 temp/flow：绘制前先清空旧绘图产物，再整批重画
+# 使用默认目录 temp/flow：按 manifest 增量，画完按本轮对账清掉无关文件/旧图/旧现场图
 python tools/drawing/cli.py cases --telemetry-bulk
 python tools/drawing/cli.py cases --telemetry-bulk --telemetry-offline --no-fetch-evidence
 python tools/drawing/cli.py cases --telemetry-bulk \
     --evidence-dir D:/Downloads/evidence --evidence-dir D:/MaaAshArms/evidence
 
-# 自定义目录按 manifest 增量（分步摘要一致就跳过，画完只清不属于本次 issue 集合的旧产物）
+# 自定义目录按 manifest 增量（分步摘要一致就跳过，画完只清不属于本次 issue 集合的旧产物；不做整目录对账）
 python tools/drawing/cli.py cases --telemetry-bulk --outdir temp/flow-archive
-# 默认目录也要增量并保留旧产物：--no-prune（跳过自动清空）
+# 默认目录也只增量并保留旧产物、不做对账清理：--no-prune
 python tools/drawing/cli.py cases --telemetry-bulk --no-prune
-# 自定义目录要整目录清空后全量重画（大改版面、想彻底重来一遍时用）
+# 批量出图前显式整清绘图产物后全量重画（默认目录或自定义目录；不删 .log 与其它子目录）
 python tools/drawing/cli.py cases --telemetry-bulk --outdir temp/flow-archive --clean-flow
 
 # 只画某一段版本的 issue（条件可重复，按「且」叠加）
@@ -140,7 +145,7 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 | --- | --- |
 | `--case`（可多个） | 一个 `debug` 目录、一组归档（多卷一起给），或一份日志文件；`--telemetry-bulk` 时可选 |
 | `--vision` / `--on-error` | 同 `flow`，默认取 `<case>/vision`、`<case>/on_error`（单份日志时取日志所在目录） |
-| `--outdir` | 产出目录，默认 `temp/flow`；使用默认目录时绘制前先尝试清空旧绘图产物（只读预览与 `--no-prune` 除外），指向别处时不清空、按 manifest 增量 |
+| `--outdir` | 产出目录，默认 `temp/flow`；使用默认目录时画完后按本轮对账清理无关文件（保留本轮产物、输入、manifest 与对应现场图；只读预览与 `--no-prune` 除外），指向别处时不清空、按 manifest 增量 |
 | `--from` / `--to` / `--task-id` / `--pid` | 同 `flow`；`--all-tasks` / `--telemetry-bulk` 时 `--pid` 只画该进程的任务 |
 | `--cut-on` / `--max-rounds` / `--collapse` | 同 `flow` |
 | `--no-thumbs` / `--no-parents` / `--no-overlay` / `--overlay-min` / `--mermaid` | 同 `flow` |
@@ -152,11 +157,11 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 | `--local-debug PATH ...` | 独立 debug 目录或单份框架日志；支持多个路径、重复参数，包含直属全部轮转日志，可不传 log；无需安装根。显式输入的配合与边界见 [辅助日志](docs/packs.md#本地-release-辅助默认开) |
 | `--no-local-release` | 关闭所有本地辅助，只用证据包自己的文件；与显式 local-release/local-log/local-debug 互斥 |
 | `--force` | 忽略 manifest，强制重画。默认不需要使用，脚本会自行识别重画范围 |
-| `--clean-flow` | 批量出图（`--telemetry-bulk`）前先清空输出目录里的 `png`/`mmd`、`images/` 与 `manifest.json`，再整批重画（自定义 `--outdir` 时用；默认目录本来就会先清空）；同目录下 `explore-csv` 的 `.log` 与其它子目录不动 |
-| `--no-prune` | 增量出图并保留旧产物（同时跳过默认目录的自动清空）；与 `--telemetry-version` / `--telemetry-issue` / `--task-id` / `--pid` / `--from` / `--to` 及 `--clean-flow` 互斥，冲突在任何副作用前以参数错误退出 |
+| `--clean-flow` | 批量出图（`--telemetry-bulk`）前先显式清空输出目录里的 `png`/`mmd`、`images/` 与 `manifest.json`，再整批重画（默认目录平时画完后按本轮对账清理，这里用于想先整清再画；自定义 `--outdir` 也用它）；同目录下 `explore-csv` 的 `.log` 与其它子目录不动 |
+| `--no-prune` | 增量出图并保留旧产物（同时跳过默认目录的对账清理）；与 `--telemetry-version` / `--telemetry-issue` / `--task-id` / `--pid` / `--from` / `--to` 及 `--clean-flow` 互斥，冲突在任何副作用前以参数错误退出 |
 | `--no-release-mark` | 不给产物名加「`_已修复待发版`」。默认会看 git：issue 的修复提交已经在最新 tag 之后（还没发版）时追加这段，见 [docs/packs.md](./docs/packs.md#已修复待发版改了但还没发版的-issue)；只改名、不重画 |
 | `--evidence-dir DIR` | 批量模式找证据包的根目录（可重复，先给的先找；`temp/evidence` 永远兜底） |
-| `--telemetry-bulk` | 批量出图：遍历本地遥测库所有未解决 issue，每个尽量出一张。默认目录先清空再全量重画；自定义 `--outdir` / `--no-prune` 时按分步摘要（输入/参数/解析/注记/疑似过时 + 两段代码摘要）增量跳过，见 [docs/packs.md](./docs/packs.md#增量绘制与旧产物清理) |
+| `--telemetry-bulk` | 批量出图：遍历本地遥测库所有未解决 issue，每个尽量出一张。默认目录也按分步摘要（输入/参数/解析/注记/疑似过时 + 两段代码摘要）增量跳过，画完后按本轮对账清理无关文件（保留本轮产物、输入、失败 issue 旧图与相关现场图）；自定义 `--outdir` 只做增量与归属清理，见 [docs/packs.md](./docs/packs.md#增量绘制与旧产物清理) |
 | `--fetch-evidence` / `--no-fetch-evidence` | 本地缺证据包时是否自动 `evidence` 拉取（默认开，需联网） |
 | `--list-cases` | 只列出发现的证据包 |
 | `--all-tasks` | 按 `(进程, task_id)` 各出一张，文件名带 `_task<id>_px<进程>`；启动数超过 3 次时先警告并要求输入 `y` 确认（`echo y \|` 给交互式脚本用；`--telemetry-bulk` 不弹确认），见 [docs/packs.md](./docs/packs.md) |
@@ -168,8 +173,11 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 也会把本次绘制实际贴上的现场图复制到同一目录，文件名与流程图 stem 一致、不带 `_日志包`
 （流程图因「疑似过时」改名时，现场图沿用改名前 stem）；manifest 跳过或 `--no-thumbs` 时
 退回按失败事件挑图（旧行为）。见 [docs/packs.md](./docs/packs.md#现场图images)。
-使用默认目录时每轮绘制前先清空旧产物与 manifest，不会跨轮跳过；显式指向别处的 `--outdir` 或
-`--no-prune` 时同一份输入重跑会跳过（`--force` 强制重画），批量模式还会删掉不属于本次 issue 集合的旧图。
+使用默认目录时也按 manifest 增量：同一份输入重跑会跳过（`--force` 强制重画）；画完按本轮对账
+清理无关文件（保留本轮产物、输入、失败 issue 旧图和对应现场图），`flow` 不使用 manifest，
+所以旧 `manifest.json` 会被删。显式指向别处的 `--outdir`（或默认目录加 `--no-prune`）不做整目录
+对账；批量模式在未加 `--no-prune` 时只按 `prune_artifacts` / `prune_scene` 删掉不属于本次 issue
+集合的旧产物与旧现场图。
 名字里可能带 `_已修复待发版`（提交已修、还没发版）或 `_疑似过时`（节点定义改过）；已修复待发版时不再叠加疑似过时标记，旧图正常增量重跑即可更新。命名规则、增量判据、批量模式的取舍、证据包布局见 [docs/packs.md](./docs/packs.md)。
 
 遥测侧的入口是 `python -m tools.sentry.cli flow`，它转发到 `cases`，产出目录一致。
@@ -215,12 +223,13 @@ python tools/drawing/cli.py latest D:/Downloads/debug --failed --list
 | `--all` | 把匹配到的每次运行各画一张（默认只画最近一次）；与 `--run` 互斥 |
 | `--days N` | 只看最近 N 天内开始的任务（默认 14；`0` = 不限） |
 | `--list` | 只列出选中任务（时间 / 进程 / task_id / 入口 / 状态 / 日志），不画图 |
-| `--outdir` / `--no-thumbs` / `--force` / `--mermaid` | 同 `cases`；使用默认目录时绘制前先尝试清空旧绘图产物，`--list` 预览不清空 |
+| `--outdir` / `--no-thumbs` / `--force` / `--mermaid` | 同 `cases`；使用默认目录时画完后按本轮对账清理无关文件（保留本轮产物、输入与同 stem 现场图），`--list` 预览不清空 |
 | `--no-telemetry` | 兼容旧命令写法；`latest` 默认纯离线，没有遥测可关 |
 | `--log-level` / `--log-file` | 同 `flow`（默认 `temp/logs/drawing_latest_…`） |
 
 产物与 `cases` 一致：`<outdir>/<任务名>_task<id>_px<进程>_命中日志[_疑似过时].png`；本次实际贴上的
-现场图复制到同目录 `images/`。使用默认目录时绘制前先尝试清空旧绘图产物。
+现场图复制到同目录 `images/`。使用默认目录时画完后按本轮对账清理无关文件（全部候选成功才清理；
+有失败保留旧内容）。
 
 ### 常用绘制方案速查
 

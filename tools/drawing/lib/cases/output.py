@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Iterable
 from dataclasses import asdict
 
 from tools.drawing.lib.flow_from_log import FlowOptions
@@ -240,6 +241,30 @@ def rename_artifact(outdir: str, manifest: dict, old: str, new: str) -> bool:
         manifest["cases"][new] = record
     log.info("改名（已修复待发版标记变化）：%s → %s", old, new)
     return True
+
+
+def artifact_files(outdir: str, names: Iterable[str], manifest: dict) -> set[str]:
+    """产物名集合 + 每个产物对应的 `.mmd`（文件存在才加），给默认目录对账当 `keep_files`。
+
+    manifest 记录里的 `mermaid` 优先（`--mermaid` 写的是绝对路径）；没有记录或记录里是
+    `None` 时退回 `<stem>.mmd`，文件在才保留——按 manifest 跳过/复用的旧产物也靠这一步
+    保住它的边文件。
+    """
+    base_names = {name for name in names if name}
+    keep = set(base_names)
+    raw_cases = manifest.get("cases")
+    records: dict = raw_cases if isinstance(raw_cases, dict) else {}
+    for name in base_names:
+        record = records.get(name)
+        mermaid = record.get("mermaid") if isinstance(record, dict) else None
+        sidecar = ""
+        if isinstance(mermaid, str) and mermaid:
+            sidecar = os.path.basename(mermaid)
+        if not sidecar:
+            sidecar = os.path.splitext(name)[0] + ".mmd"
+        if sidecar and os.path.isfile(os.path.join(outdir, sidecar)):
+            keep.add(sidecar)
+    return keep
 
 
 def artifact_issue(name: str) -> tuple[str, str]:

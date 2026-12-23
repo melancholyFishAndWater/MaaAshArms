@@ -45,6 +45,9 @@ from . import release_mark
 from .local_release import LocalReleases, default_root
 from .output import (
     MANIFEST_NAME,
+    _own_rest,
+    artifact_files,
+    artifact_issue,
     clear_artifacts,
     load_manifest,
     out_filename,
@@ -54,6 +57,7 @@ from .output import (
 from .overview import run_overview
 from .pack import (
     EVIDENCE_ROOT,
+    ISSUE_RE,
     Case,
     _evidence_manifest,
     _local_time,
@@ -61,6 +65,7 @@ from .pack import (
     _pick_log,
     _telemetry_module,
     discover_cases,
+    issue_name_of,
     load_case,
 )
 from .runner import run_case
@@ -76,7 +81,11 @@ from .scene import (
 )
 from .signature import code_stages
 from .version_filter import VersionFilter, label_of
-from ..flowlog.paths import should_clear_default_outdir
+from ..flowlog.paths import (
+    CleanupResult,
+    reconcile_outdir,
+    should_reconcile_default_outdir,
+)
 
 log = logging.getLogger("tools.flow_cases")
 
@@ -97,11 +106,159 @@ def _sentry_failure_hint(exc: Exception) -> str:
     return ""
 
 
-def _clears_default_outdir(args: argparse.Namespace) -> bool:
-    """绘制前是否要清空默认产出目录：预览 / `--no-prune` 不清，默认目录按路径判定。"""
+def _reconciles_default_outdir(args: argparse.Namespace) -> bool:
+    """画完后是否对默认产出目录做「本轮对账、其余全删」：预览 / `--no-prune` 不清。"""
     if args.list_cases or args.telemetry_only:
         return False
-    return should_clear_default_outdir(args.outdir, keep_old=not args.prune)
+    return should_reconcile_default_outdir(args.outdir, keep_old=not args.prune)
+
+
+def _reconcile_input_paths(args: argparse.Namespace, cases: list[Case]) -> list[str]:
+    """本轮输入路径：显式参数 + 实际用到的证据包/图片目录（仅位于 outdir 内者会被保护）。"""
+    raw: list[str] = []
+    raw.extend(args.case or [])
+    for value in (args.vision, args.on_error, args.log_file):
+        if value:
+            raw.append(value)
+    for values in (
+        args.local_release,
+        args.local_log,
+        args.local_debug,
+        args.evidence_dir,
+    ):
+        raw.extend(values or [])
+    for case in cases:
+        if case.root:
+            raw.append(case.root)
+        if case.log_path:
+            raw.append(case.log_path)
+        base = case.root or (os.path.dirname(case.log_path) if case.log_path else "")
+        if base:
+            for sub in ("vision", "on_error"):
+                candidate = os.path.join(base, sub)
+                if os.path.isdir(candidate):
+                    raw.append(candidate)
+    return [str(path) for path in raw if str(path)]
+
+
+def _failed_issue_files(
+    outdir: str,
+    manifest: dict,
+    failed_issues: set[str],
+    labels: dict[str, str],
+) -> set[str]:
+    """bulk 失败 issue 的旧产物：manifest 记录 + 无记录但名字可认归属的批量命名 png/mmd。
+
+    失败那一次没画出新图，目录里旧图是唯一还能看的；只认归属 `failed_issues` 的记录与
+    `<问题号>[...].png` 形状，别的文件不往这里兜。
+    """
+    if not failed_issues:
+        return set()
+    keep: set[str] = set()
+    raw_cases = manifest.get("cases")
+    records: dict = raw_cases if isinstance(raw_cases, dict) else {}
+    for name, record in records.items():
+        if os.path.basename(name) != name:
+            continue
+        issue = str(record.get("issue") or "") if isinstance(record, dict) else ""
+        if not issue:
+            issue = artifact_issue(name)[0]
+        if issue and issue in failed_issues:
+            keep.add(name)
+    try:
+        names = sorted(os.listdir(outdir))
+    except OSError:
+        names = []
+    for name in names:
+        if name in records or not name.lower().endswith(".png"):
+            continue
+        issue, rest = artifact_issue(name)
+        if issue in failed_issues and _own_rest(rest, labels.get(issue, "")):
+            keep.add(name)
+    for name in list(keep):
+        sidecar = os.path.splitext(name)[0] + ".mmd"
+        if os.path.isfile(os.path.join(outdir, sidecar)):
+            keep.add(sidecar)
+    return keep
+
+
+def _keep_scene_images(
+    manifest: dict,
+    *,
+    scene_kept: set[str],
+    local_scene_kept: set[str],
+    failed_issues: set[str],
+    target_issues: set[str],
+) -> set[str]:
+    """本轮要保留的现场图：本轮确认的 + 本次没确认新图的当前/失败 issue 旧图。"""
+    keep = set(scene_kept) | set(local_scene_kept)
+    raw_images = manifest.get("images")
+    records: dict = raw_images if isinstance(raw_images, dict) else {}
+    written_issues: set[str] = set()
+    for name in scene_kept:
+        record = records.get(name)
+        if isinstance(record, dict):
+            issue = str(record.get("issue") or "")
+            if issue:
+                written_issues.add(issue)
+    for name, record in records.items():
+        if os.path.basename(name) != name or not isinstance(record, dict):
+            continue
+        issue = str(record.get("issue") or "")
+        if not issue:
+            continue
+        if issue in failed_issues or (
+            issue in target_issues and issue not in written_issues
+        ):
+            keep.add(name)
+    return keep
+
+
+def _failed_issue_keys(
+    case: Case, manifest: dict, annotation: Any = None
+) -> set[str]:
+    """一次失败的绘制对应的 issue 键（给 `failed_issues` 用，只收能对上 manifest 的编号）。
+
+    有遥测注解时用 `annotation.chosen` / 卡片 `short_id`；没有注解（列任务阶段失败）或注解
+    没确定身份时，退回证据包目录/归档名认出的问题号、issue 形状的 label，以及 manifest 里
+    同一来源（`fingerprint.source == case.describe()`）记录上的 `issue`。普通任务名/目录名
+    不冒充问题号，认不出返回空集。
+    """
+    keys: set[str] = set()
+    if annotation is not None:
+        chosen = str(getattr(annotation, "chosen", "") or "")
+        if chosen:
+            keys.add(chosen)
+        card = getattr(annotation, "card", None)
+        card_id = str(getattr(card, "short_id", "") or "") if card is not None else ""
+        if card_id:
+            keys.add(card_id)
+    if keys:
+        return keys
+    name = issue_name_of(case)
+    if name:
+        keys.add(name)
+    label = str(case.label or "")
+    if ISSUE_RE.match(label):
+        keys.add(label)
+    try:
+        source = case.describe()
+    except (OSError, ValueError):
+        source = ""
+    records = manifest.get("cases")
+    if source and isinstance(records, dict):
+        for record in records.values():
+            if not isinstance(record, dict):
+                continue
+            issue = str(record.get("issue") or "")
+            fingerprint = record.get("fingerprint")
+            if (
+                issue
+                and isinstance(fingerprint, dict)
+                and fingerprint.get("source") == source
+            ):
+                keys.add(issue)
+    return keys
 
 
 # `--all-tasks` 整批前的启动数阈值：常规 CI 版本一般只有 2~3 次启动；更多次通常说明不是
@@ -488,8 +645,8 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     ap.add_argument(
         "--outdir",
         default=DEFAULT_OUTDIR,
-        help=f"输出目录（默认 {DEFAULT_OUTDIR}；使用默认目录时绘制前会先尝试清空旧绘图产物，"
-        "指向别处不清空）",
+        help=f"输出目录（默认 {DEFAULT_OUTDIR}；使用默认目录时画完后按本轮对账清理无关文件，"
+        "保留本轮产物、输入与对应现场图；指向别处不清空）",
     )
     ap.add_argument("--from", dest="t_from", default=None, help="起始时间")
     ap.add_argument("--to", dest="t_to", default=None, help="结束时间")
@@ -620,8 +777,8 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "--clean-flow",
         dest="clean_flow",
         action="store_true",
-        help="批量出图（--telemetry-bulk）前先清空输出目录里的 png/mmd 与 manifest，再整批重画"
-        "（自定义 --outdir 时用；默认目录本来就会在绘制前清空）。"
+        help="批量出图（--telemetry-bulk）前先显式清空输出目录里的 png/mmd、images/ 与 manifest，"
+        "再整批重画（默认目录平时画完后按本轮对账清理，这里用于想先整清再画；自定义 --outdir 也用它）。"
         "非默认目录默认是增量：manifest 里分步摘要一致就跳过，只在画完后删掉不属于本次 issue 集合、"
         "或已被本次重画取代的旧产物；同一目录下 explore-csv 落的 .log 与子目录不动",
     )
@@ -629,7 +786,7 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "--no-prune",
         dest="prune",
         action="store_false",
-        help="增量出图但保留旧产物（同时跳过默认目录的自动清空）；"
+        help="增量出图但保留旧产物（同时跳过默认目录的对账清理）；"
         "与版本/issue/task/进程/时间窗过滤及 --clean-flow 互斥",
     )
     ap.add_argument(
@@ -647,7 +804,8 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         help="批量出图：遍历本地遥测库里所有未解决 issue，每个出一张图；"
         "给了 --case 就用它给命中的 issue 出完整流程（作为补充），"
         "没命中的用该 issue 自己的证据包出完整流程（搜索根见 --evidence-dir）；"
-        "连证据包都没有才出概览卡",
+        "连证据包都没有才出概览卡。默认目录也按 manifest 增量，画完后按本轮对账清理无关文件；"
+        "自定义 --outdir 按分步摘要增量跳过，见 docs/packs.md 的「增量绘制与旧产物清理」",
     )
     ap.add_argument(
         "--fetch-evidence",
@@ -980,28 +1138,19 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             print(f"{case.label}\t{case.describe()}")
         return 0
 
-    # 输出到默认目录 temp/flow 时，绘制前先尝试清空旧绘图产物（与 `flow` 同一约定）；
-    # 显式指向别处的 --outdir 不清空（`--clean-flow` 仍可显式清自定义目录）。
-    clean_bulk = args.telemetry_bulk and args.clean_flow
-    auto_clear = not clean_bulk and _clears_default_outdir(args)
-    if clean_bulk or auto_clear:
+    # `--clean-flow` 仍是显式整清（批量出图前清 png/mmd、images/ 与 manifest）；默认目录
+    # 不再绘制前自动清空——画完后由下方 `_reconciles_default_outdir` 按本轮对账清理。
+    if args.telemetry_bulk and args.clean_flow:
         removed = clear_artifacts(args.outdir)
-        if clean_bulk:
-            if removed:
-                log.info(
-                    "批量出图前清空输出目录（--clean-flow）：%s（删掉 %d 个旧产物）",
-                    args.outdir,
-                    removed,
-                )
-            else:
-                log.info(
-                    "批量出图前清空输出目录（--clean-flow）：%s（没有旧产物）", args.outdir
-                )
-        else:
+        if removed:
             log.info(
-                "默认输出目录 %s：绘制前已尝试清空（%d 个旧绘图产物）",
+                "批量出图前清空输出目录（--clean-flow）：%s（删掉 %d 个旧产物）",
                 args.outdir,
                 removed,
+            )
+        else:
+            log.info(
+                "批量出图前清空输出目录（--clean-flow）：%s（没有旧产物）", args.outdir
             )
     os.makedirs(args.outdir, exist_ok=True)
     manifest = load_manifest(args.outdir)
@@ -1053,8 +1202,8 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     # 没有日志包命中时是 None（那就只导遥测的那张 / 一张都不导）。
     scene_sources: dict[str, tuple[Any, Case | None, FlowOptions]] = {}
     scene_invalidated: set[str] = set()
-    # 本次保留的产物名（画成功 + 按轨迹跳过的）：批量清理时只有"不在这个集合里"的旧产物会被删。
-    # 单包 / --all-tasks 不清理，也就不传它。
+    # 本次保留的产物名（画成功 + 按轨迹跳过的）：默认目录对账时只有"不在这个集合里"的旧产物
+    # 会被删；自定义目录的批量清理也用它。
     kept: set[str] = set()
     # 本次什么都没画出来的 issue：清理时保住它们的旧图（重画失败时那张是唯一能看的）
     failed_issues: set[str] = set()
@@ -1078,6 +1227,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         if args.all_tasks or args.telemetry_bulk:
             if id(case) in scan_errors:
                 failed += 1
+                failed_issues.update(_failed_issue_keys(case, manifest))
                 log.error("错误：%s: 列任务失败：%s", case.label, scan_errors[id(case)])
                 continue
             tasks = tasks_by_case.get(id(case))
@@ -1090,6 +1240,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                         tasks = [task for task in tasks if task.px == options.px]
                 except (OSError, TypeError) as exc:
                     failed += 1
+                    failed_issues.update(_failed_issue_keys(case, manifest))
                     log.error("错误：%s: 列任务失败：%s", case.label, exc)
                     continue
                 tasks_by_case[id(case)] = tasks
@@ -1216,7 +1367,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                     vision_override=args.vision,
                     on_error_override=args.on_error,
                     origin="bulk" if args.telemetry_bulk else "case",
-                    kept=kept if args.telemetry_bulk else None,
+                    kept=kept,
                     issue_label=(
                         annotation.card.label
                         if annotation is not None and annotation.card is not None
@@ -1238,6 +1389,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             break
         if not rendered_ok:
             failed += 1
+            failed_issues.update(_failed_issue_keys(case, manifest, annotation))
             log.error("错误：%s: %s", case.label, last_error)
             continue
         drawn += result is not None
@@ -1543,6 +1695,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 )
             except (OSError, ValueError) as exc:
                 failed += 1
+                failed_issues.add(card.short_id)
                 log.error("错误：%s: %s", card.short_id, exc)
                 continue
             overview_drawn += res is not None
@@ -1582,6 +1735,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     # 时回落到旧的「失败事件 + select_scene」挑图（避免跳过时一张都没有）。有 issue 身份的
     # 任务已经走上面的 `_scene_for`，不再重复导。
     local_scene_total = 0
+    local_scene_kept: set[str] = set()
     for scene_case, scene_options, scene_entry, task_scope, drawn_scene in local_scene_sources:
         entries: list[MediaEntry] = list(drawn_scene or [])
         if not entries:
@@ -1636,6 +1790,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 exc,
             )
             continue
+        local_scene_kept.update(names)
         local_scene_total += len(names)
 
     if scene_total or local_scene_total:
@@ -1690,6 +1845,50 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             "issues": [card.short_id for card in cards],
             "pruned": pruned,
         }
+    # 默认目录：按本轮对账、其余全删（保留输入、本轮产物/跳过旧图、失败 issue 旧图、
+    # manifest 与对应现场图）。自定义目录不清理；只读预览与 `--no-prune` 已在上面排除。
+    reconciled: CleanupResult | None = None
+    if _reconciles_default_outdir(args):
+        if args.telemetry_bulk and not cards:
+            # 空库/版本筛完为空：不能按"空集合"清目录（那通常意味着刷新失败或条件写错）
+            log.info("提示：本次没有可画的 issue，跳过默认目录清理")
+        elif not args.telemetry_bulk and failed:
+            log.info(
+                "提示：本轮有 %d 个绘制失败，跳过默认目录清理（保留旧产物）", failed
+            )
+        elif not args.telemetry_bulk and not kept:
+            log.info("提示：本轮没有产出任何产物，跳过默认目录清理（保留旧内容）")
+        else:
+            target_issues = (
+                {card.short_id for card in cards}
+                if args.telemetry_bulk
+                else set(scene_sources)
+            )
+            keep_files = artifact_files(args.outdir, kept, manifest)
+            if args.telemetry_bulk:
+                keep_files |= _failed_issue_files(
+                    args.outdir, manifest, failed_issues, labels_by_issue
+                )
+            keep_images = _keep_scene_images(
+                manifest,
+                scene_kept=scene_kept,
+                local_scene_kept=local_scene_kept,
+                failed_issues=failed_issues,
+                target_issues=target_issues,
+            )
+            reconciled = reconcile_outdir(
+                args.outdir,
+                keep_files=keep_files,
+                keep_images=keep_images,
+                keep_paths=_reconcile_input_paths(args, cases),
+                manifest=manifest,
+            )
+            log.info(
+                "默认输出目录 %s：已清理无关文件 %d 个、无关目录 %d 个（保留本轮产物与输入）",
+                args.outdir,
+                reconciled.files,
+                reconciled.dirs,
+            )
     save_manifest(args.outdir, manifest)
     if args.telemetry_only:
         print(f"\n共 {telemetry_shown} 个证据包（未画图）。")
@@ -1709,6 +1908,10 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         parts.append(f"清理 {pruned} 个旧产物")
     if pruned_scene:
         parts.append(f"清理 {pruned_scene} 张旧现场图")
+    if reconciled and (reconciled.files or reconciled.dirs):
+        parts.append(
+            f"默认目录对账清理 {reconciled.files} 个文件、{reconciled.dirs} 个目录"
+        )
     if scene_total or local_scene_total:
         parts.append(f"现场图 {scene_total + local_scene_total} 张")
     print(

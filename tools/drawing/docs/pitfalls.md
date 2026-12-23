@@ -11,11 +11,14 @@
 - **产出目录靠上溯级数算**：`REPO_ROOT` 在 `lib/flowlog/paths.py`，是 `tools/drawing/lib/flowlog/`
   上溯四级。再改目录层级必须同步改，否则图会静默落到 `tools/drawing/lib/flowlog/temp/flow/`。
   `tools/validation/cli.py check-python` 的 `repo-root` 检查拦这个。
-- **默认目录 `temp/flow` 绘制前会先清空旧绘图产物**（`flow` / `cases` / `latest` 同一约定）：
-  `temp/flow` 是所有子命令共用的临时目录，清空会连带删掉同目录的 `manifest.json`、`cases` 产出的
-  png/mmd 与 `images/` 里的现场图（`explore-csv` 的 `.log` 与其它文件保留）。要保留旧图用 `--out`
-  或指向别处的 `--outdir`，或 `cases --no-prune`（跳过自动清空）；只读预览（`--list*` /
-  `--telemetry-only`）不清空。
+- **默认目录 `temp/flow` 画完后按「本轮对账、其余全删」清理**（`flow` / `cases` / `latest` 同一约定）：
+  保留本轮输入、本轮产物（含 manifest 复用/跳过的旧图、bulk 失败 issue 旧图）、`manifest.json`
+  （`flow` 不用，旧文件删）与对应 `images/` 现场图；其余 `png`/`mmd`、过期现场图、没被本轮用到的
+  `.log`、未知文件与子目录递归删除（不跟随符号链接/目录联接，删不掉只警告）。不再在绘制前清空；
+  默认目录也跨轮复用 manifest 做增量。要保留旧图用 `--out` 或指向别处的 `--outdir`，或
+  `cases --no-prune`（跳过对账）；只读预览（`--list*` / `--telemetry-only`）不清理；
+  `cases --clean-flow` 仍显式整清绘图产物后再画。非批量有失败或没有产物、批量空 cards 时跳过对账；
+  输入路径就是输出目录或包含它时整次跳过，别让清理删到输入子树。
 - **`--no-thumbs` 只影响"贴不贴图"，不改变框高**（`slot_h` 与 `thumbs` 无关，
   `box_height_for` 只看该框有没有图）。别拿产物尺寸判断贴图是否生效——用 sha256 或直接看图。
 - **贴图失败会打警告，但有上限**：一次几百张图读不了时只打前 5 条 + 一条汇总。读不出来的

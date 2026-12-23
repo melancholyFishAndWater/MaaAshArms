@@ -35,12 +35,16 @@ from tools.drawing.lib.flow_from_log import DEFAULT_OUTDIR, FlowOptions, scan_ta
 
 from .cases import release_mark
 from .cases.local_release import LOCAL_LOG_RE, default_root
-from .cases.output import load_manifest, save_manifest
+from .cases.output import artifact_files, load_manifest, save_manifest
 from .cases.pack import load_case
 from .cases.runner import run_case
 from .flowlog.media import export_scene_images
 from .flowlog.logparse import TaskRef
-from .flowlog.paths import REPO_ROOT, clear_artifacts, should_clear_default_outdir
+from .flowlog.paths import (
+    REPO_ROOT,
+    reconcile_outdir,
+    should_reconcile_default_outdir,
+)
 
 log = logging.getLogger("tools.drawing.latest")
 
@@ -412,7 +416,14 @@ def _print_candidates(candidates: list[Candidate]) -> None:
         )
 
 
-def _draw_one(candidate: Candidate, args: argparse.Namespace, manifest: dict) -> bool:
+def _draw_one(
+    candidate: Candidate,
+    args: argparse.Namespace,
+    manifest: dict,
+    kept: set[str],
+    kept_images: set[str],
+) -> bool:
+    """画一个候选；成功/跳过返回 True，并把保留的产物名、现场图名收进集合。"""
     task = candidate.task
     first = getattr(task, "first_ts", None)
     options = FlowOptions(
@@ -432,6 +443,7 @@ def _draw_one(candidate: Candidate, args: argparse.Namespace, manifest: dict) ->
             force=args.force,
             manifest=manifest,
             origin="case",
+            kept=kept,
         )
     except (FileNotFoundError, ValueError, OSError, ModuleNotFoundError) as exc:
         log.error("绘制失败：%s（%s）", candidate.log_path, exc)
@@ -446,6 +458,7 @@ def _draw_one(candidate: Candidate, args: argparse.Namespace, manifest: dict) ->
         else:
             if names:
                 log.info("现场图：%d 张 → %s", len(names), os.path.join(image_dir, "images"))
+                kept_images.update(names)
     return True
 
 
@@ -492,8 +505,8 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     ap.add_argument(
         "--outdir",
         default=DEFAULT_OUTDIR,
-        help=f"输出目录（默认 {DEFAULT_OUTDIR}；使用默认目录时绘制前会先尝试清空旧绘图产物，"
-        "指向别处不清空）",
+        help=f"输出目录（默认 {DEFAULT_OUTDIR}；使用默认目录时画完后按本轮对账清理无关文件，"
+        "保留本轮产物、输入与对应现场图；指向别处不清空）",
     )
     ap.add_argument("--list", action="store_true", help="只列出选中的任务，不画图")
     ap.add_argument(
@@ -570,25 +583,50 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if args.list:
         _print_candidates(selected)
         return 0
-    if should_clear_default_outdir(args.outdir):
-        removed = clear_artifacts(args.outdir)
-        log.info(
-            "默认输出目录 %s：绘制前已尝试清空（%d 个旧绘图产物）",
-            args.outdir,
-            removed,
-        )
     os.makedirs(args.outdir, exist_ok=True)
     manifest = load_manifest(args.outdir)
     release_mark.set_enabled(True)
     ok = 0
+    kept: set[str] = set()
+    kept_images: set[str] = set()
     for candidate in selected:
-        if _draw_one(candidate, args, manifest):
+        if _draw_one(candidate, args, manifest, kept, kept_images):
             ok += 1
             save_manifest(args.outdir, manifest)
-    if not ok:
-        return 1
     if ok < len(selected):
+        # 有失败就不对账：失败任务那张旧图可能是唯一还能看的，整目录清理会把它删掉。
+        log.info(
+            "提示：本轮有 %d/%d 个任务绘制失败，跳过默认目录清理（保留旧产物）",
+            len(selected) - ok,
+            len(selected),
+        )
         return 1
+    if should_reconcile_default_outdir(args.outdir):
+        keep_paths: list[str | None] = [
+            *(args.paths or []),
+            *(candidate.log_path for candidate in selected),
+            args.log_file,
+        ]
+        for candidate in selected:
+            base = os.path.dirname(os.path.abspath(candidate.log_path))
+            keep_paths.extend(
+                [os.path.join(base, "vision"), os.path.join(base, "on_error")]
+            )
+        cleanup = reconcile_outdir(
+            args.outdir,
+            keep_files=artifact_files(args.outdir, kept, manifest),
+            keep_images=kept_images,
+            keep_stems={os.path.splitext(name)[0] for name in kept},
+            keep_paths=keep_paths,
+            manifest=manifest,
+        )
+        log.info(
+            "默认输出目录 %s：已清理无关文件 %d 个、无关目录 %d 个（保留本轮产物与输入）",
+            args.outdir,
+            cleanup.files,
+            cleanup.dirs,
+        )
+        save_manifest(args.outdir, manifest)
     return 0
 
 

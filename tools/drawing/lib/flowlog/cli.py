@@ -24,8 +24,8 @@ from .notes import stale_summary
 from .paths import (
     DEFAULT_OUTDIR,
     REPO_ROOT,
-    clear_artifacts,
-    should_clear_default_outdir,
+    reconcile_outdir,
+    should_reconcile_default_outdir,
 )
 
 from .render import FlowOptions, FlowResult, _pick_subdir, render_flow
@@ -71,7 +71,7 @@ def _uses_default_outdir(args: argparse.Namespace) -> bool:
     """这次绘制是否落进默认产出目录：显式 `--out` 永远不算，`--outdir` 按路径判断。"""
     if args.out:
         return False
-    return should_clear_default_outdir(args.outdir)
+    return should_reconcile_default_outdir(args.outdir)
 
 
 def _default_vision(args: argparse.Namespace) -> str | None:
@@ -230,13 +230,14 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     ap.add_argument(
         "--out",
         default=None,
-        help=f"输出 PNG（默认 {DEFAULT_OUTDIR}/<日志名>_<时间戳>.png，默认目录绘制前会先清空旧绘图产物；"
-        "显式指定 --out 时不清空）",
+        help=f"输出 PNG（默认 {DEFAULT_OUTDIR}/<日志名>_<时间戳>.png；使用默认目录时画完后"
+        "按本轮对账清理无关文件，显式指定 --out 时不清空）",
     )
     ap.add_argument(
         "--outdir",
         default=None,
-        help=f"只改输出目录（默认 {DEFAULT_OUTDIR}；指向默认目录时仍先清空，指向别处不清空）",
+        help=f"只改输出目录（默认 {DEFAULT_OUTDIR}；指向默认目录时画完后按本轮对账清理"
+        "无关文件，指向别处不清空）",
     )
     ap.add_argument(
         "--from",
@@ -544,14 +545,6 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    if not list_mode and _uses_default_outdir(args):
-        removed = clear_artifacts(DEFAULT_OUTDIR)
-        log.info(
-            "默认输出目录 %s：绘制前已尝试清空（%d 个旧绘图产物）",
-            DEFAULT_OUTDIR,
-            removed,
-        )
-
     try:
         result = render_flow(
             args.log,
@@ -580,6 +573,7 @@ def main(argv: list[str] | None = None) -> int:
     assert isinstance(result, FlowResult)
     image_dir = os.path.dirname(os.path.abspath(result.path))
     image_stem = os.path.splitext(os.path.basename(result.path))[0]
+    names: list[str] = []
     try:
         names = export_scene_images(image_dir, image_stem, result.scene_images)
     except (OSError, ValueError) as exc:
@@ -589,6 +583,32 @@ def main(argv: list[str] | None = None) -> int:
             log.info(
                 "现场图：%d 张 → %s", len(names), os.path.join(image_dir, "images")
             )
+    if _uses_default_outdir(args):
+        outdir = args.outdir or DEFAULT_OUTDIR
+        keep_files = {os.path.basename(result.path)}
+        if result.mermaid:
+            keep_files.add(os.path.basename(result.mermaid))
+        cleanup = reconcile_outdir(
+            outdir,
+            keep_files=keep_files,
+            keep_images=names,
+            keep_stems={image_stem},
+            keep_paths=[
+                args.log,
+                args.vision,
+                args.on_error,
+                args.log_file,
+                options.vision,
+                options.on_error,
+            ],
+            manifest=None,
+        )
+        log.info(
+            "默认输出目录 %s：已清理无关文件 %d 个、无关目录 %d 个（保留本轮产物与输入）",
+            outdir,
+            cleanup.files,
+            cleanup.dirs,
+        )
     merged = (
         f"（{result.overlay_groups} 段重复已合并 → {result.columns} 列）"
         if result.overlay_groups

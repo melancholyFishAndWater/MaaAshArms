@@ -881,7 +881,8 @@ def check_overview_render() -> list[str]:
     from tools.drawing.lib.flowlog.paths import (
         DEFAULT_OUTDIR,
         is_default_outdir,
-        should_clear_default_outdir,
+        reconcile_outdir,
+        should_reconcile_default_outdir,
     )
     from tools.sentry.lib import telemetry_index as ti
 
@@ -996,15 +997,115 @@ def check_overview_render() -> list[str]:
         _eq(is_default_outdir(None), True, "默认目录判定：没给按默认")
         _eq(is_default_outdir(DEFAULT_OUTDIR), True, "默认目录判定：绝对路径命中")
         _eq(is_default_outdir(tmp), False, "默认目录判定：子目录不算默认")
-        _eq(should_clear_default_outdir(None), True, "默认目录清空：没给按默认")
+        _eq(should_reconcile_default_outdir(None), True, "默认目录对账：没给按默认")
         _eq(
-            should_clear_default_outdir(DEFAULT_OUTDIR), True, "默认目录清空：绝对路径命中"
+            should_reconcile_default_outdir(DEFAULT_OUTDIR),
+            True,
+            "默认目录对账：绝对路径命中",
         )
-        _eq(should_clear_default_outdir(tmp), False, "默认目录清空：别的目录不清")
         _eq(
-            should_clear_default_outdir(DEFAULT_OUTDIR, keep_old=True),
+            should_reconcile_default_outdir(tmp), False, "默认目录对账：别的目录不清"
+        )
+        _eq(
+            should_reconcile_default_outdir(DEFAULT_OUTDIR, keep_old=True),
             False,
-            "默认目录清空：--no-prune 保留旧产物时不清",
+            "默认目录对账：--no-prune 保留旧产物时不清",
+        )
+
+        # 3b) 默认目录画完后的对账清理：保留本轮产物/输入/manifest/现场图，其余全删
+        rdir = _os.path.join(tmp, "reconcile")
+        _os.makedirs(_os.path.join(rdir, "images"))
+        _os.makedirs(_os.path.join(rdir, "junk", "nested"))
+        for name in (
+            "PYTHON-K.png",
+            "PYTHON-K.mmd",
+            "PYTHON-OLD.png",
+            "PYTHON-OLD.mmd",
+            "unused.log",
+            "junk/nested/x.txt",
+            "images/PYTHON-K_20261109.png",
+            "images/PYTHON-S_1.png",
+            "images/PYTHON-OLD.png",
+            "images/stray.txt",
+        ):
+            path = _os.path.join(rdir, name)
+            _os.makedirs(_os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as handle:
+                handle.write(b"x")
+        input_path = _os.path.join(rdir, "Explore_keep.log")
+        with open(input_path, "w", encoding="utf-8") as handle:
+            handle.write("x\n")
+        rmanifest: dict = {
+            "schema": 2,
+            "cases": {
+                "PYTHON-K.png": {
+                    "issue": "PYTHON-K",
+                    "mermaid": _os.path.join(rdir, "PYTHON-K.mmd"),
+                },
+                "PYTHON-OLD.png": {"issue": "PYTHON-OLD"},
+            },
+            "images": {
+                "PYTHON-K_20261109.png": {"issue": "PYTHON-K"},
+                "PYTHON-OLD.png": {"issue": "PYTHON-OLD"},
+            },
+        }
+        save_manifest(rdir, rmanifest)
+        cleaned = reconcile_outdir(
+            rdir,
+            keep_files={"PYTHON-K.png", "PYTHON-K.mmd"},
+            keep_images={"PYTHON-K_20261109.png"},
+            keep_stems={"PYTHON-S"},
+            keep_paths=[input_path],
+            manifest=rmanifest,
+        )
+        _eq((cleaned.files, cleaned.dirs), (6, 2), "对账清理计数（文件/目录）")
+        _eq(
+            _os.path.isfile(_os.path.join(rdir, "PYTHON-K.png")),
+            True,
+            "对账保留本轮产物",
+        )
+        _eq(
+            _os.path.isfile(_os.path.join(rdir, "PYTHON-OLD.png")),
+            False,
+            "对账删掉旧产物",
+        )
+        _eq(_os.path.isfile(input_path), True, "对账保留位于输出目录内的输入")
+        _eq(
+            _os.path.isfile(_os.path.join(rdir, "manifest.json")),
+            True,
+            "对账保留 manifest.json",
+        )
+        _eq(
+            _os.path.isfile(
+                _os.path.join(rdir, "images", "PYTHON-K_20261109.png")
+            ),
+            True,
+            "对账保留本轮确认的现场图",
+        )
+        _eq(
+            _os.path.isfile(_os.path.join(rdir, "images", "PYTHON-S_1.png")),
+            True,
+            "对账按 keep_stems 保留现场图",
+        )
+        _eq(
+            _os.path.isfile(_os.path.join(rdir, "images", "PYTHON-OLD.png")),
+            False,
+            "对账删掉旧现场图",
+        )
+        _eq(
+            _os.path.isdir(_os.path.join(rdir, "junk")),
+            False,
+            "对账递归删掉未知子目录",
+        )
+        _eq(
+            "PYTHON-OLD.png" in rmanifest["cases"],
+            False,
+            "对账同步删掉被清理产物的 manifest 记录",
+        )
+        _eq(
+            "PYTHON-OLD.png" in rmanifest["images"],
+            False,
+            "对账同步删掉被清理现场图的 manifest 记录",
         )
 
         # 4) 增量清理：只动 manifest 里记着的产物，按 issue 归属与"本次是否保留"判定
