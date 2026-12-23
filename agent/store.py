@@ -319,6 +319,13 @@ class Day(Generic[JSON_VAR]):
             log.error(f"更新数据失败: {e}")
         return True
 
+    def get_now(self) -> datetime:
+        """
+        获取当前时间，凌晨 5 点跨天
+        """
+        # 凌晨 5 点跨天
+        return datetime.now() - timedelta(hours=5)
+
 
 class Daily(Day, Generic[JSON_VAR]):
     def __init__(
@@ -339,8 +346,7 @@ class Daily(Day, Generic[JSON_VAR]):
         """
         相同标志
         """
-        # 凌晨 5 点跨天
-        return (datetime.now() - timedelta(hours=5)).date().isoformat()
+        return self.get_now().strftime("%Y-%m-%d")
 
 
 class Weekly(Day, Generic[JSON_VAR]):
@@ -363,7 +369,7 @@ class Weekly(Day, Generic[JSON_VAR]):
         相同标志
         """
         # 凌晨 5 点跨天
-        now = datetime.now() - timedelta(hours=5)
+        now = self.get_now()
         today = now.date()
         monday = today - timedelta(days=today.weekday())
         monday.isoformat()
@@ -390,7 +396,7 @@ class Monthly(Day, Generic[JSON_VAR]):
         相同标志
         """
         # 凌晨 5 点跨天
-        return (datetime.now() - timedelta(hours=5)).strftime("%Y-%m")
+        return self.get_now().strftime("%Y-%m")
 
 
 # ----- 每日赠礼 -----
