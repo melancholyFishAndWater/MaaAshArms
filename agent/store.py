@@ -103,7 +103,7 @@ class Store(Generic[JSON_VAR]):
                 if path.exists()
                 else self.__default
             )
-            if not type(data_) == type(self.__get_default_func):
+            if not type(data_) == type(self.__get_default_func()):
                 raise ValueError(f"类型错误, type={type(data_)}")
             return data_
         except Exception as e:
