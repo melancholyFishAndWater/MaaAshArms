@@ -6,7 +6,7 @@
 - OCR det+rec：`ocr_roi.json` 的 det 输入面积拟合 + 每多一行 20 ms
 - OCR only_rec：aspect ≤319/48 取平台中位，否则按输入宽（48×aspect）拟合
 - ColorMatch：`color_roi.json` 的 `fits`（A/B/C）
-- FeatureMatch / NN：取各 ROI 的中位（ROI 面积不影响）
+- FeatureMatch（SIFT/ORB/BRISK/KAZE/AKAZE）/ NN：取各 ROI 的中位（ROI 只做 mask）
 
     python tools/recognition-cost/cli.py cost tm 1280x720
     python tools/recognition-cost/cli.py cost tm path/to/screenshot.png
@@ -42,6 +42,10 @@ TYPE_LABELS: dict[str, str] = {
     "color-connected": "ColorMatch（RGB，connected=true）",
     "color-hsv": "ColorMatch（HSV，connected=false）",
     "feature": "FeatureMatch（SIFT）",
+    "feature-orb": "FeatureMatch（ORB）",
+    "feature-brisk": "FeatureMatch（BRISK）",
+    "feature-kaze": "FeatureMatch（KAZE）",
+    "feature-akaze": "FeatureMatch（AKAZE）",
     "nn-classify": "NeuralNetworkClassify",
     "nn-detect": "NeuralNetworkDetect",
     "nn": "NeuralNetwork classify/detect",
@@ -57,7 +61,16 @@ for _canonical, _aliases in {
     "color-connected": ("color-connected", "color-conn", "connected", "color-b",
                         "cm-connected", "cm-conn"),
     "color-hsv": ("color-hsv", "hsv", "color-c", "cm-hsv"),
-    "feature": ("feature", "featurematch", "feature-match", "fm", "sift"),
+    "feature": ("feature", "featurematch", "feature-match", "fm", "sift",
+                "feature-sift", "fm-sift"),
+    "feature-orb": ("feature-orb", "feature_orb", "fm-orb", "orb",
+                    "featurematch-orb"),
+    "feature-brisk": ("feature-brisk", "feature_brisk", "fm-brisk", "brisk",
+                      "featurematch-brisk"),
+    "feature-kaze": ("feature-kaze", "feature_kaze", "fm-kaze", "kaze",
+                     "featurematch-kaze"),
+    "feature-akaze": ("feature-akaze", "feature_akaze", "fm-akaze", "akaze",
+                      "featurematch-akaze"),
     "nn-classify": ("nn-classify", "nn_classify", "classify", "nnc", "nn-class"),
     "nn-detect": ("nn-detect", "nn_detect", "detect", "nnd", "nn-det"),
     "nn": ("nn", "neuralnetwork", "neural-network"),
@@ -376,12 +389,38 @@ def _color_estimate(kind: str, width: int, height: int) -> Estimate:
     return Estimate(kind, TYPE_LABELS[kind], width, height, ms, model, note=note)
 
 
-def _feature_estimate(width: int, height: int) -> Estimate:
-    values = [float(case["cost_median"]) for case in _load("feature_roi.json")["cases"].values()]
+FEATURE_DETECTORS: dict[str, str] = {
+    "feature": "SIFT",
+    "feature-orb": "ORB",
+    "feature-brisk": "BRISK",
+    "feature-kaze": "KAZE",
+    "feature-akaze": "AKAZE",
+}
+
+
+def _feature_estimate(kind: str, width: int, height: int) -> Estimate:
+    detector = FEATURE_DETECTORS[kind]
+    data = _load("feature_roi.json")
+    values: list[float] = []
+    for case in data["cases"].values():
+        spec = case.get("spec", {})
+        case_detector = str(spec.get("detector", "SIFT")).upper()
+        if case_detector in {"(DEFAULT)", "DEFAULT", ""}:
+            case_detector = "SIFT"
+        if case_detector == detector:
+            values.append(float(case["cost_median"]))
+    if not values:
+        available = sorted({
+            str(case.get("spec", {}).get("detector", "SIFT")).upper()
+            for case in data["cases"].values()
+        })
+        raise ValueError(
+            f"feature_roi.json 没有 {detector} 的测量数据（可用：{', '.join(available)}）")
     median = statistics.median(values)
-    model = (f"feature_roi.json 的 {len(values)} 个 ROI 中位（{min(values):.0f}–{max(values):.0f} ms）；"
+    model = (f"feature_roi.json 的 {detector} {len(values)} 个 ROI 中位"
+             f"（{min(values):.0f}–{max(values):.0f} ms）；"
              "检测在整帧做，ROI 只做 mask")
-    return Estimate("feature", TYPE_LABELS["feature"], width, height, median, model)
+    return Estimate(kind, TYPE_LABELS[kind], width, height, median, model)
 
 
 def _nn_estimate(group: str, width: int, height: int) -> Estimate:
@@ -409,8 +448,8 @@ def estimate(kind: str, width: int, height: int, lines: int = 1,
         return [_onlyrec_estimate(width, height)]
     if kind in {"color", "color-connected", "color-hsv"}:
         return [_color_estimate(kind, width, height)]
-    if kind == "feature":
-        return [_feature_estimate(width, height)]
+    if kind in FEATURE_DETECTORS:
+        return [_feature_estimate(kind, width, height)]
     if kind == "nn":
         return [_nn_estimate("classify", width, height), _nn_estimate("detect", width, height)]
     if kind in {"nn-classify", "nn-detect"}:

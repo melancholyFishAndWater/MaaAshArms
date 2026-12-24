@@ -2,30 +2,38 @@
   "meta": {
     "maafw": "v5.15.0",
     "binary_path": "E:\\SharedFile\\project\\Github\\MaaAshArms\\deps\\bin",
-    "created": "2026-12-17T22:11:52+08:00",
-    "repeat": 11,
+    "created": "2026-12-24T02:01:46+08:00",
+    "repeat": 5,
     "warmup_rounds": 1,
-    "burn_seconds": 10.0,
-    "patch": "LevelArrowGreen.png",
+    "burn_seconds": 5.0,
+    "patch": "TavernButton1.png",
     "patch_pos": [
       8,
       8
+    ],
+    "ratio": 0.75,
+    "frame": "debug\\on_error\\2026.12.18-23.49.44.186_FactoryClickCharacter.png",
+    "detectors": [
+      "SIFT",
+      "ORB",
+      "BRISK",
+      "KAZE",
+      "AKAZE"
     ],
     "rois": [
       "128x128",
       "256x256",
       "512x512",
       "640x360",
-      "640x640",
       "960x540",
       "1280x720"
     ]
   },
   "cases": {
-    "feature-default-128x128": {
+    "feature-SIFT-128x128": {
       "spec": {
-        "case": "feature-default-128x128",
-        "detector": "(default)",
+        "case": "feature-SIFT-128x128",
+        "detector": "SIFT",
         "roi": [
           0,
           0,
@@ -38,33 +46,21 @@
           8
         ]
       },
-      "n": 11,
-      "n_cost": 11,
-      "n_ok": 11,
-      "cost_median": 707.0,
-      "cost_min": 407.0,
-      "cost_max": 1228.0,
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 1518.0,
+      "cost_min": 1358.0,
+      "cost_max": 1896.0,
       "cost_raw": [
-        544.0,
-        791.0,
-        615.0,
-        707.0,
-        1223.0,
-        1228.0,
-        850.0,
-        841.0,
-        539.0,
-        444.0,
-        407.0
+        1518.0,
+        1896.0,
+        1625.0,
+        1365.0,
+        1358.0
       ],
-      "wall_median": 716.7591999968863,
+      "wall_median": 1533.188000001246,
       "boxes": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
         1,
         1,
         1,
@@ -72,10 +68,162 @@
         1
       ]
     },
-    "feature-default-256x256": {
+    "feature-ORB-128x128": {
       "spec": {
-        "case": "feature-default-256x256",
-        "detector": "(default)",
+        "case": "feature-ORB-128x128",
+        "detector": "ORB",
+        "roi": [
+          0,
+          0,
+          128,
+          128
+        ],
+        "area": 16384,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 223.0,
+      "cost_min": 187.0,
+      "cost_max": 283.0,
+      "cost_raw": [
+        283.0,
+        229.0,
+        223.0,
+        187.0,
+        201.0
+      ],
+      "wall_median": 238.532799994573,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-BRISK-128x128": {
+      "spec": {
+        "case": "feature-BRISK-128x128",
+        "detector": "BRISK",
+        "roi": [
+          0,
+          0,
+          128,
+          128
+        ],
+        "area": 16384,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 505.0,
+      "cost_min": 366.0,
+      "cost_max": 556.0,
+      "cost_raw": [
+        556.0,
+        520.0,
+        505.0,
+        380.0,
+        366.0
+      ],
+      "wall_median": 521.2765999967814,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-KAZE-128x128": {
+      "spec": {
+        "case": "feature-KAZE-128x128",
+        "detector": "KAZE",
+        "roi": [
+          0,
+          0,
+          128,
+          128
+        ],
+        "area": 16384,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 3988.0,
+      "cost_min": 2414.0,
+      "cost_max": 4261.0,
+      "cost_raw": [
+        4023.0,
+        4261.0,
+        3988.0,
+        2414.0,
+        3437.0
+      ],
+      "wall_median": 4006.6298999954597,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-AKAZE-128x128": {
+      "spec": {
+        "case": "feature-AKAZE-128x128",
+        "detector": "AKAZE",
+        "roi": [
+          0,
+          0,
+          128,
+          128
+        ],
+        "area": 16384,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 489.0,
+      "cost_min": 445.0,
+      "cost_max": 702.0,
+      "cost_raw": [
+        489.0,
+        549.0,
+        702.0,
+        445.0,
+        483.0
+      ],
+      "wall_median": 503.18870000046445,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-SIFT-256x256": {
+      "spec": {
+        "case": "feature-SIFT-256x256",
+        "detector": "SIFT",
         "roi": [
           0,
           0,
@@ -88,33 +236,21 @@
           8
         ]
       },
-      "n": 11,
-      "n_cost": 11,
-      "n_ok": 11,
-      "cost_median": 765.0,
-      "cost_min": 436.0,
-      "cost_max": 1082.0,
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 1517.0,
+      "cost_min": 1043.0,
+      "cost_max": 1802.0,
       "cost_raw": [
-        990.0,
-        765.0,
-        726.0,
-        559.0,
-        1082.0,
-        1014.0,
-        838.0,
-        916.0,
-        531.0,
-        436.0,
-        465.0
+        1733.0,
+        1517.0,
+        1802.0,
+        1043.0,
+        1411.0
       ],
-      "wall_median": 775.8095000026515,
+      "wall_median": 1531.285500001104,
       "boxes": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
         1,
         1,
         1,
@@ -122,10 +258,162 @@
         1
       ]
     },
-    "feature-default-512x512": {
+    "feature-ORB-256x256": {
       "spec": {
-        "case": "feature-default-512x512",
-        "detector": "(default)",
+        "case": "feature-ORB-256x256",
+        "detector": "ORB",
+        "roi": [
+          0,
+          0,
+          256,
+          256
+        ],
+        "area": 65536,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 235.0,
+      "cost_min": 162.0,
+      "cost_max": 336.0,
+      "cost_raw": [
+        268.0,
+        219.0,
+        336.0,
+        162.0,
+        235.0
+      ],
+      "wall_median": 249.24829999508802,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-BRISK-256x256": {
+      "spec": {
+        "case": "feature-BRISK-256x256",
+        "detector": "BRISK",
+        "roi": [
+          0,
+          0,
+          256,
+          256
+        ],
+        "area": 65536,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 501.0,
+      "cost_min": 317.0,
+      "cost_max": 657.0,
+      "cost_raw": [
+        640.0,
+        657.0,
+        485.0,
+        317.0,
+        501.0
+      ],
+      "wall_median": 517.7249999978812,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-KAZE-256x256": {
+      "spec": {
+        "case": "feature-KAZE-256x256",
+        "detector": "KAZE",
+        "roi": [
+          0,
+          0,
+          256,
+          256
+        ],
+        "area": 65536,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 3234.0,
+      "cost_min": 2334.0,
+      "cost_max": 4632.0,
+      "cost_raw": [
+        4281.0,
+        3234.0,
+        3122.0,
+        2334.0,
+        4632.0
+      ],
+      "wall_median": 3248.270500000217,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-AKAZE-256x256": {
+      "spec": {
+        "case": "feature-AKAZE-256x256",
+        "detector": "AKAZE",
+        "roi": [
+          0,
+          0,
+          256,
+          256
+        ],
+        "area": 65536,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 760.0,
+      "cost_min": 429.0,
+      "cost_max": 999.0,
+      "cost_raw": [
+        999.0,
+        526.0,
+        959.0,
+        429.0,
+        760.0
+      ],
+      "wall_median": 778.6713000023155,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-SIFT-512x512": {
+      "spec": {
+        "case": "feature-SIFT-512x512",
+        "detector": "SIFT",
         "roi": [
           0,
           0,
@@ -138,33 +426,135 @@
           8
         ]
       },
-      "n": 11,
-      "n_cost": 11,
-      "n_ok": 11,
-      "cost_median": 724.0,
-      "cost_min": 445.0,
-      "cost_max": 2069.0,
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 1644.0,
+      "cost_min": 1280.0,
+      "cost_max": 2163.0,
       "cost_raw": [
-        2069.0,
-        1249.0,
-        749.0,
-        644.0,
-        1553.0,
-        994.0,
-        641.0,
-        724.0,
-        445.0,
-        482.0,
-        487.0
+        1915.0,
+        1640.0,
+        2163.0,
+        1280.0,
+        1644.0
       ],
-      "wall_median": 735.4134999986854,
+      "wall_median": 1661.5091999992728,
       "boxes": [
+        2,
         1,
         1,
-        1,
-        1,
-        1,
-        1,
+        4,
+        2
+      ]
+    },
+    "feature-ORB-512x512": {
+      "spec": {
+        "case": "feature-ORB-512x512",
+        "detector": "ORB",
+        "roi": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "area": 262144,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 238.0,
+      "cost_min": 189.0,
+      "cost_max": 472.0,
+      "cost_raw": [
+        316.0,
+        195.0,
+        472.0,
+        189.0,
+        238.0
+      ],
+      "wall_median": 252.80039999779547,
+      "boxes": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "feature-BRISK-512x512": {
+      "spec": {
+        "case": "feature-BRISK-512x512",
+        "detector": "BRISK",
+        "roi": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "area": 262144,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 653.0,
+      "cost_min": 413.0,
+      "cost_max": 712.0,
+      "cost_raw": [
+        673.0,
+        653.0,
+        712.0,
+        413.0,
+        512.0
+      ],
+      "wall_median": 669.9081999977352,
+      "boxes": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "feature-KAZE-512x512": {
+      "spec": {
+        "case": "feature-KAZE-512x512",
+        "detector": "KAZE",
+        "roi": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "area": 262144,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 3393.0,
+      "cost_min": 2295.0,
+      "cost_max": 5038.0,
+      "cost_raw": [
+        4609.0,
+        3176.0,
+        5038.0,
+        2295.0,
+        3393.0
+      ],
+      "wall_median": 3410.393900005147,
+      "boxes": [
         1,
         1,
         1,
@@ -172,10 +562,48 @@
         1
       ]
     },
-    "feature-default-640x360": {
+    "feature-AKAZE-512x512": {
       "spec": {
-        "case": "feature-default-640x360",
-        "detector": "(default)",
+        "case": "feature-AKAZE-512x512",
+        "detector": "AKAZE",
+        "roi": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "area": 262144,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 568.0,
+      "cost_min": 443.0,
+      "cost_max": 804.0,
+      "cost_raw": [
+        804.0,
+        568.0,
+        675.0,
+        443.0,
+        491.0
+      ],
+      "wall_median": 585.4631999973208,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-SIFT-640x360": {
+      "spec": {
+        "case": "feature-SIFT-640x360",
+        "detector": "SIFT",
         "roi": [
           0,
           0,
@@ -188,83 +616,59 @@
           8
         ]
       },
-      "n": 11,
-      "n_cost": 11,
-      "n_ok": 11,
-      "cost_median": 694.0,
-      "cost_min": 464.0,
-      "cost_max": 1857.0,
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 1550.0,
+      "cost_min": 1298.0,
+      "cost_max": 2071.0,
       "cost_raw": [
-        1449.0,
-        1137.0,
-        733.0,
-        686.0,
-        1857.0,
-        1118.0,
-        574.0,
-        694.0,
-        464.0,
-        483.0,
-        500.0
+        2071.0,
+        1677.0,
+        1550.0,
+        1375.0,
+        1298.0
       ],
-      "wall_median": 704.52259999729,
+      "wall_median": 1571.62000000244,
       "boxes": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
+        3,
+        2,
+        2,
+        3,
         1
       ]
     },
-    "feature-default-640x640": {
+    "feature-ORB-640x360": {
       "spec": {
-        "case": "feature-default-640x640",
-        "detector": "(default)",
+        "case": "feature-ORB-640x360",
+        "detector": "ORB",
         "roi": [
           0,
           0,
           640,
-          640
+          360
         ],
-        "area": 409600,
+        "area": 230400,
         "patch_pos": [
           8,
           8
         ]
       },
-      "n": 11,
-      "n_cost": 11,
-      "n_ok": 11,
-      "cost_median": 747.0,
-      "cost_min": 513.0,
-      "cost_max": 1293.0,
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 180.0,
+      "cost_min": 137.0,
+      "cost_max": 323.0,
       "cost_raw": [
-        1230.0,
-        747.0,
-        776.0,
-        784.0,
-        1002.0,
-        1293.0,
-        645.0,
-        733.0,
-        642.0,
-        513.0,
-        517.0
+        176.0,
+        323.0,
+        240.0,
+        137.0,
+        180.0
       ],
-      "wall_median": 758.0002000031527,
+      "wall_median": 193.07020000269404,
       "boxes": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
         1,
         1,
         1,
@@ -272,10 +676,124 @@
         1
       ]
     },
-    "feature-default-960x540": {
+    "feature-BRISK-640x360": {
       "spec": {
-        "case": "feature-default-960x540",
-        "detector": "(default)",
+        "case": "feature-BRISK-640x360",
+        "detector": "BRISK",
+        "roi": [
+          0,
+          0,
+          640,
+          360
+        ],
+        "area": 230400,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 433.0,
+      "cost_min": 372.0,
+      "cost_max": 680.0,
+      "cost_raw": [
+        433.0,
+        680.0,
+        607.0,
+        372.0,
+        390.0
+      ],
+      "wall_median": 449.50729999982286,
+      "boxes": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "feature-KAZE-640x360": {
+      "spec": {
+        "case": "feature-KAZE-640x360",
+        "detector": "KAZE",
+        "roi": [
+          0,
+          0,
+          640,
+          360
+        ],
+        "area": 230400,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 2700.0,
+      "cost_min": 2363.0,
+      "cost_max": 3788.0,
+      "cost_raw": [
+        2700.0,
+        3788.0,
+        3733.0,
+        2363.0,
+        2599.0
+      ],
+      "wall_median": 2714.847399998689,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-AKAZE-640x360": {
+      "spec": {
+        "case": "feature-AKAZE-640x360",
+        "detector": "AKAZE",
+        "roi": [
+          0,
+          0,
+          640,
+          360
+        ],
+        "area": 230400,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 637.0,
+      "cost_min": 411.0,
+      "cost_max": 800.0,
+      "cost_raw": [
+        637.0,
+        800.0,
+        674.0,
+        492.0,
+        411.0
+      ],
+      "wall_median": 659.6511999960057,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-SIFT-960x540": {
+      "spec": {
+        "case": "feature-SIFT-960x540",
+        "detector": "SIFT",
         "roi": [
           0,
           0,
@@ -288,33 +806,59 @@
           8
         ]
       },
-      "n": 11,
-      "n_cost": 11,
-      "n_ok": 11,
-      "cost_median": 722.0,
-      "cost_min": 497.0,
-      "cost_max": 1083.0,
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 1710.0,
+      "cost_min": 1307.0,
+      "cost_max": 1897.0,
       "cost_raw": [
-        1028.0,
-        692.0,
-        719.0,
-        1083.0,
-        1008.0,
-        722.0,
-        810.0,
-        747.0,
-        610.0,
-        497.0,
-        564.0
+        1710.0,
+        1852.0,
+        1897.0,
+        1359.0,
+        1307.0
       ],
-      "wall_median": 733.015500001784,
+      "wall_median": 1729.4937999977265,
       "boxes": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
+        2,
+        2,
+        4,
+        3,
+        2
+      ]
+    },
+    "feature-ORB-960x540": {
+      "spec": {
+        "case": "feature-ORB-960x540",
+        "detector": "ORB",
+        "roi": [
+          0,
+          0,
+          960,
+          540
+        ],
+        "area": 518400,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 227.0,
+      "cost_min": 165.0,
+      "cost_max": 296.0,
+      "cost_raw": [
+        296.0,
+        192.0,
+        249.0,
+        227.0,
+        165.0
+      ],
+      "wall_median": 242.08669999643462,
+      "boxes": [
         1,
         1,
         1,
@@ -322,10 +866,124 @@
         1
       ]
     },
-    "feature-default-1280x720": {
+    "feature-BRISK-960x540": {
       "spec": {
-        "case": "feature-default-1280x720",
-        "detector": "(default)",
+        "case": "feature-BRISK-960x540",
+        "detector": "BRISK",
+        "roi": [
+          0,
+          0,
+          960,
+          540
+        ],
+        "area": 518400,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 701.0,
+      "cost_min": 566.0,
+      "cost_max": 732.0,
+      "cost_raw": [
+        728.0,
+        685.0,
+        732.0,
+        701.0,
+        566.0
+      ],
+      "wall_median": 714.9162999994587,
+      "boxes": [
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "feature-KAZE-960x540": {
+      "spec": {
+        "case": "feature-KAZE-960x540",
+        "detector": "KAZE",
+        "roi": [
+          0,
+          0,
+          960,
+          540
+        ],
+        "area": 518400,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 3432.0,
+      "cost_min": 2806.0,
+      "cost_max": 3634.0,
+      "cost_raw": [
+        2806.0,
+        3472.0,
+        3432.0,
+        3258.0,
+        3634.0
+      ],
+      "wall_median": 3445.2405999982147,
+      "boxes": [
+        2,
+        2,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-AKAZE-960x540": {
+      "spec": {
+        "case": "feature-AKAZE-960x540",
+        "detector": "AKAZE",
+        "roi": [
+          0,
+          0,
+          960,
+          540
+        ],
+        "area": 518400,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 728.0,
+      "cost_min": 550.0,
+      "cost_max": 2174.0,
+      "cost_raw": [
+        575.0,
+        728.0,
+        550.0,
+        890.0,
+        2174.0
+      ],
+      "wall_median": 743.7410999991698,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "feature-SIFT-1280x720": {
+      "spec": {
+        "case": "feature-SIFT-1280x720",
+        "detector": "SIFT",
         "roi": [
           0,
           0,
@@ -338,38 +996,178 @@
           8
         ]
       },
-      "n": 11,
-      "n_cost": 11,
-      "n_ok": 11,
-      "cost_median": 860.0,
-      "cost_min": 583.0,
-      "cost_max": 2225.0,
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 1692.0,
+      "cost_min": 1405.0,
+      "cost_max": 2768.0,
       "cost_raw": [
-        1017.0,
-        748.0,
-        782.0,
-        2225.0,
-        1190.0,
-        1074.0,
-        1001.0,
-        860.0,
-        592.0,
-        615.0,
-        583.0
+        1405.0,
+        2131.0,
+        1578.0,
+        1692.0,
+        2768.0
       ],
-      "wall_median": 869.6867999969982,
+      "wall_median": 1708.0262000017683,
+      "boxes": [
+        4,
+        3,
+        2,
+        5,
+        5
+      ]
+    },
+    "feature-ORB-1280x720": {
+      "spec": {
+        "case": "feature-ORB-1280x720",
+        "detector": "ORB",
+        "roi": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "area": 921600,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 266.0,
+      "cost_min": 170.0,
+      "cost_max": 469.0,
+      "cost_raw": [
+        170.0,
+        469.0,
+        241.0,
+        266.0,
+        323.0
+      ],
+      "wall_median": 283.3431999970344,
+      "boxes": [
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "feature-BRISK-1280x720": {
+      "spec": {
+        "case": "feature-BRISK-1280x720",
+        "detector": "BRISK",
+        "roi": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "area": 921600,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 1241.0,
+      "cost_min": 904.0,
+      "cost_max": 1396.0,
+      "cost_raw": [
+        904.0,
+        1275.0,
+        1241.0,
+        1226.0,
+        1396.0
+      ],
+      "wall_median": 1255.4111999997986,
       "boxes": [
         4,
         4,
         4,
         4,
-        4,
-        4,
-        4,
-        4,
-        4,
-        4,
         4
+      ]
+    },
+    "feature-KAZE-1280x720": {
+      "spec": {
+        "case": "feature-KAZE-1280x720",
+        "detector": "KAZE",
+        "roi": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "area": 921600,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 3974.0,
+      "cost_min": 3306.0,
+      "cost_max": 5321.0,
+      "cost_raw": [
+        3306.0,
+        3695.0,
+        4529.0,
+        3974.0,
+        5321.0
+      ],
+      "wall_median": 3988.4479000029387,
+      "boxes": [
+        1,
+        1,
+        2,
+        2,
+        1
+      ]
+    },
+    "feature-AKAZE-1280x720": {
+      "spec": {
+        "case": "feature-AKAZE-1280x720",
+        "detector": "AKAZE",
+        "roi": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "area": 921600,
+        "patch_pos": [
+          8,
+          8
+        ]
+      },
+      "n": 5,
+      "n_cost": 5,
+      "n_ok": 5,
+      "cost_median": 841.0,
+      "cost_min": 542.0,
+      "cost_max": 879.0,
+      "cost_raw": [
+        853.0,
+        542.0,
+        879.0,
+        748.0,
+        841.0
+      ],
+      "wall_median": 860.0095000001602,
+      "boxes": [
+        1,
+        1,
+        1,
+        1,
+        1
       ]
     }
   }

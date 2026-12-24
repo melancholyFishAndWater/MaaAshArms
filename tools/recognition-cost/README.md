@@ -22,6 +22,7 @@ python tools/recognition-cost/cli.py cost tm 1280x720 --json
 python tools/recognition-cost/cli.py cost ocr 1280*720 --lines 1
 python tools/recognition-cost/cli.py cost tm 512x512 --templates 8
 python tools/recognition-cost/cli.py cost ocr 1280x720 --words 4
+python tools/recognition-cost/cli.py cost feature-orb 1280x720
 
 # ROI 也可以直接传图片或图片文件夹（文件夹递归扫描）
 python tools/recognition-cost/cli.py cost tm Base/HelpButton.png
@@ -48,7 +49,11 @@ python tools/recognition-cost/cli.py cost tm D:/screenshots/
 | ColorMatch（RGB，不连域） | `color` / `colormatch` / `rgb` / `cm` | 0.131 ms/万 px²（`color_roi.json` fits.A） |
 | ColorMatch（connected=true） | `color-connected` / `connected` / `color-b` / `cm-connected` | 0.231 ms/万 px²（fits.B） |
 | ColorMatch（HSV） | `color-hsv` / `hsv` / `color-c` / `cm-hsv` | 0.201 ms/万 px²（fits.C） |
-| FeatureMatch（SIFT） | `feature` / `featurematch` / `fm` / `sift` | 7 个 ROI 中位 724 ms（面积不影响） |
+| FeatureMatch（SIFT，默认） | `feature` / `featurematch` / `fm` / `sift` / `feature-sift` | 6 个 ROI 中位 1597 ms（1517–1710） |
+| FeatureMatch（ORB） | `feature-orb` / `fm-orb` / `orb` | 6 个 ROI 中位 231 ms（180–266） |
+| FeatureMatch（BRISK） | `feature-brisk` / `fm-brisk` / `brisk` | 6 个 ROI 中位 579 ms（433–1241） |
+| FeatureMatch（KAZE） | `feature-kaze` / `fm-kaze` / `kaze` | 6 个 ROI 中位 3412.5 ms（2700–3988） |
+| FeatureMatch（AKAZE） | `feature-akaze` / `fm-akaze` / `akaze` | 6 个 ROI 中位 683 ms（489–841） |
 | NeuralNetworkClassify | `nn-classify` / `classify` / `nnc` | 8 个 ROI 中位 0.5 ms（范围 0–5 ms） |
 | NeuralNetworkDetect | `nn-detect` / `detect` / `nnd` | 8 个 ROI 中位 16 ms（范围 13–17 ms） |
 | NN 两类一起看 | `nn` | 上面两行都输出 |
@@ -87,7 +92,7 @@ ROI：1280×720 = 921,600 px^2（92.16 万 px^2）
 
 ## 输入
 
-`data/` 下的六份 JSON 是 2026-12-17 的离线基准快照（MaaFW v5.15.0、CPU、`CustomController` + 内存帧）：
+`data/` 下的六份 JSON 是离线基准快照（MaaFW v5.15.0、CPU、`CustomController` + 内存帧；`feature_roi.json` 为 2026-12-24 重测，其余为 2026-12-17）：
 
 | 文件 | 内容 | 来源实验 |
 | --- | --- | --- |
@@ -95,20 +100,20 @@ ROI：1280×720 = 921,600 px^2（92.16 万 px^2）
 | `ocr_roi.json` | OCR det+rec / only_rec 的面积、宽度、高度、行数、aspect | `ocr_roi` |
 | `counts_roi.json` | Template 候选图片数、OCR 候选词数 | `counts_roi` |
 | `color_roi.json` | ColorMatch RGB/连域/HSV 的面积扫描 + TM 同 run 对照 | `color_roi` |
-| `feature_roi.json` | FeatureMatch（SIFT）的 ROI 面积扫描 | `feature_roi` |
+| `feature_roi.json` | FeatureMatch 五检测器（SIFT/ORB/BRISK/KAZE/AKAZE）的 ROI 面积扫描（TavernButton1 165×153 模板，ratio 0.75） | `feature_roi` |
 | `nn_roi.json` | NeuralNetworkClassify/Detect 的 ROI 面积扫描（最小 ONNX 模型） | `nn_roi` |
 
 测量方法、样本量、公式与已知偏差见 [`docs/methodology.md`](docs/methodology.md)。数据是快照：**改图不改数据；要换数据得重跑对应实验**（实验脚本目前是一次性脚本，不在本工具内）。
 
 ## 输出
 
-默认写到 `temp/recognition-cost/charts/`（`temp/` 在 `.gitignore`），共 19 张：
+默认写到 `temp/recognition-cost/charts/`（`temp/` 在 `.gitignore`），共 20 张：
 
 - `lines`：`tm-area` / `tm-green-mask` / `ocr-detrec-{full,small,large,detinput}` / `onlyrec-{area,aspect}`（8 张）
 - `compare`：`compare-{tm,ocr,onlyrec,recognizers}`（4 张）
 - `counts`：`counts-{tm-templates,ocr-words}` + `compare-counts`（3 张）
 - `color`：`compare-color` + `color-roi`（2 张）
-- `feature`：`feature-roi`（1 张）
+- `feature`：`feature-roi` / `feature-detectors`（2 张）
 - `nn`：`nn-roi`（1 张）
 
 图轴约定：面积轴封顶 1280×720 = 92.16 万 px²；OCR 的 det 输入轴封顶 960×544 = 52.2 万 px²。
@@ -123,7 +128,7 @@ tools/recognition-cost/
 │   ├── plot_compare.py   # TM / OCR / only_rec 合并对照
 │   ├── plot_counts.py    # 候选数量图
 │   ├── plot_color.py     # ColorMatch 图
-│   ├── plot_feature.py   # FeatureMatch 图
+│   ├── plot_feature.py   # FeatureMatch 五检测器图
 │   ├── plot_nn.py        # NN 图
 │   ├── chart_args.py     # charts 的 --only / --data-dir 纯逻辑校验（不依赖 matplotlib）
 │   ├── cost.py           # `cost` 子命令：识别类型别名、ROI（尺寸/图片/文件夹）解析、成本拟合

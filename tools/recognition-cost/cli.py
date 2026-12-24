@@ -11,10 +11,10 @@
     python tools/recognition-cost/cli.py cost tm path/to/screenshots/
     python tools/recognition-cost/cli.py selftest
 
-`charts` 从 `--data-dir`（默认本目录 `data/`）读六份 JSON 快照，把 19 张 PNG 写到
+`charts` 从 `--data-dir`（默认本目录 `data/`）读六份 JSON 快照，把 20 张 PNG 写到
 `--out-dir`（默认 `temp/recognition-cost/charts/`）。`cost` 用同一份快照按识别类型和
 ROI 宽×高估算单次识别成本（识别类型支持简写，ROI 支持 `1280x720` / `1280*720`、
-图片文件或图片文件夹）。
+图片文件或图片文件夹；FeatureMatch 支持 SIFT/ORB/BRISK/KAZE/AKAZE）。
 `selftest` 只跑纯逻辑断言，不写文件。
 """
 
@@ -129,7 +129,8 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     cost.add_argument(
         "recognition", metavar="识别类型",
         help="tm / tm-green / ocr / onlyrec / color / color-connected / color-hsv / "
-             "feature / nn-classify / nn-detect / nn",
+             "feature / feature-orb / feature-brisk / feature-kaze / feature-akaze / "
+             "nn-classify / nn-detect / nn",
     )
     cost.add_argument("roi", metavar="ROI面积",
                       help="宽×高（1280x720 / 1280*720 / 1280×720），或图片文件、图片文件夹")

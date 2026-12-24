@@ -58,7 +58,10 @@ def run() -> int:
     assert cost.resolve_type("tmpl") == "tm"
     assert cost.resolve_type("only_rec") == "onlyrec"
     assert cost.resolve_type("FM") == "feature"
-    checks += 4
+    assert cost.resolve_type("sift") == "feature"
+    assert cost.resolve_type("feature-orb") == "feature-orb"
+    assert cost.resolve_type("AKAZE") == "feature-akaze"
+    checks += 7
 
     assert cost.det_input(1280, 720) == roi_metrics.det_input(1280, 720)
     assert cost.det_input(172, 59) == roi_metrics.det_input(172, 59)
@@ -93,7 +96,14 @@ def run() -> int:
     checks += 1
 
     feature = cost.estimate("feature", 100, 100)[0]
-    assert 690 <= feature.ms <= 860
+    assert 1500 <= feature.ms <= 1700
+    checks += 1
+
+    for kind, detector in (("feature-orb", "ORB"), ("feature-brisk", "BRISK"),
+                           ("feature-kaze", "KAZE"), ("feature-akaze", "AKAZE")):
+        result = cost.estimate(kind, 100, 100)[0]
+        assert result.ms > 0
+        assert detector in result.label
     checks += 1
 
     nn = cost.estimate("nn", 64, 64)
