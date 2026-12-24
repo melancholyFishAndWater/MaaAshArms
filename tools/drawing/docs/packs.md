@@ -144,10 +144,10 @@ flowchart LR
   又被旧图占位）时也按自己的旧图处理，直接覆盖——否则那张旧卡会永远占着规范名，新卡只能叫
   `<SHORT>_<哈希>.png`（实测 `PYTHON-V`：旧卡 25 次 / `.65` 留在目录里，新卡被挤到哈希名，用户看到的是旧内容）。
   只有名字上是**别的**产物（别的 issue 的记录、单包流程图的记录、认不出问题号的文件）才追加哈希让路。
-- **默认目录按本轮对账、其余全删**：`flow` / `cases` / `latest` 使用默认 `temp/flow` 时，画完后
+- **默认目录按本轮对账、旧图缓存**：`flow` / `cases` / `latest` 使用默认 `temp/flow` 时，画完后
   保留本轮输入、本轮产物（含按 manifest 复用/跳过的旧图、批量失败 issue 的旧图）、`manifest.json`
-  （`flow` 不用 manifest，旧文件删）与对应 `images/` 现场图；其余文件与子目录（上一轮其他目标的
-  `png`/`mmd`、过期现场图、没被本轮用到的 `.log`、未知文件/目录）递归删除，不跟随符号链接/目录联接。
+  （`flow` 不用 manifest，旧文件删）与对应 `images/` 现场图。旧图、边文件和现场图移入 `temp/flow-cache/`；
+  没被本轮用到的 `.log`、未知文件/目录递归删除，不跟随符号链接/目录联接。
   默认目录因此也跨轮复用 manifest 做增量（分步摘要一致就跳过）；要保留某轮旧图不参与对账，用指向
   别处的 `--outdir`、`cases --no-prune`（跳过默认目录对账），或 `--clean-flow` 显式整清后重画。
   非批量模式本轮有绘制失败或没有产出任何产物、批量模式空库（`cards` 为空）时跳过对账；输入就是
@@ -208,9 +208,12 @@ flowchart LR
 `<csv 名>.log`、子目录、用户自己放的 png（认不出问题号）一律不碰。
 删掉几个会在终端逐条打 `删掉旧产物（<理由>）：<文件名>`，收尾统计里也有一项 `清理 N 个旧产物`。
 
-默认目录（`temp/flow`，含显式 `--outdir temp/flow`）在 `prune_artifacts` / `prune_scene` 之后还会做
-整目录对账：按本轮保留集合（`kept`、失败 issue 旧图、对应 `.mmd` 与现场图、输入路径）保留，
-**其余文件与子目录兜底全删**（`flowlog/paths.py:reconcile_outdir`）。自定义 `--outdir` 不做这一步；
+默认目录（`temp/flow`，含显式 `--outdir temp/flow`）不先跑 `prune_artifacts` / `prune_scene`，
+统一由 `flowlog/paths.py:reconcile_outdir` 保留本轮集合（`kept`、失败 issue 旧图、对应 `.mmd` 与现场图、输入路径）。
+`flowlog/cache.py` 将其他绘图移入同级 `flow-cache/`，缓存记录独立于当前 manifest。下次先按输入与参数摘要查找，
+再核对渲染轨迹，命中才移回；无轨迹的旧图只归档，不按文件名猜。`flow` 的时间戳不参与匹配，
+`cases` 与 `latest` 共用任务图缓存。需要 `.mmd` 却缺少边文件时重画。`--force`、`--clean-flow` 绕过复用。
+缓存没有自动过期策略，清掉缓存目录只会让后续任务重新绘制。自定义 `--outdir` 不做这一步；
 `cases --no-prune` 与只读预览也不做。保留集合怎么算见 `_failed_issue_files` / `_keep_scene_images`；
 删不掉只打 warning，不阻断绘制。
 

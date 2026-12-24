@@ -24,6 +24,7 @@ from tools.drawing.lib.flow_from_log import (
 )
 
 from .evidence import _evidence_event_note
+from ..flowlog.cache import flow_key, lookup, restore
 from .output import (
     STALE_SUFFIX,
     _stale_record,
@@ -146,6 +147,8 @@ def run_case(
         "renderer": RENDERER_VERSION,
     }
     old = None if force else find_existing(outdir, manifest, name, fingerprint)
+    if old and mermaid and not os.path.isfile(os.path.join(outdir, os.path.splitext(old[0])[0] + '.mmd')):
+        old = None
     matched = old[0] if old else ""
     trace_extra = {
         "code": code_stages(),
@@ -160,6 +163,13 @@ def run_case(
     }
     if origin == "bulk" and on_error_override is not None:
         trace_extra["input"]["verified_scene_v1"] = _verified_scene_signature(on_error_override)
+    for label, source in (("vision_override", vision_override), ("on_error_override", on_error_override)):
+        if isinstance(source, (str, os.PathLike)):
+            trace_extra["input"][label] = os.path.abspath(source)
+    hit = None if force or old else lookup(outdir, flow_key(trace_extra, case_options), mermaid)
+    if hit:
+        matched = hit[1]['name']
+        old = (matched, hit[1]['record'])
     result = render_flow(
         case.log_source(),
         vision=vision,
@@ -169,14 +179,16 @@ def run_case(
         mermaid=mermaid,
         trace_extra=trace_extra,
         recorded_stages=(old[1].get("trace_stages") if old else None) or None,
-        existing=os.path.join(outdir, matched) if matched else None,
+        existing=str(hit[0]) if hit else (os.path.join(outdir, matched) if matched else None),
     )
     assert isinstance(result, FlowResult)
     if result.skipped:
         # 名字可能因为「已修复待发版」标记变化而与旧记录不同：只改名，不重画。
         # 图的内容没变（绘图逻辑与数据步都没动），所以这里既不重渲染也不动 RENDERER_VERSION。
         final = name if fixed else _target_name(name, matched or name)
-        if matched and matched != final:
+        if hit:
+            restore(hit, outdir, final, manifest, mermaid)
+        elif matched and matched != final:
             rename_artifact(outdir, manifest, matched, final)
         final_path = os.path.join(outdir, final)
         log.info("跳过（%s）：%s", result.skip_reason, final_path)

@@ -4,11 +4,11 @@
 `<仓库根>/temp/flow`，不写到日志旁边。改目录层级要同步改 `parents[N]`，
 `check_python.py` 的 repo-root 检查会拦级数不符。
 
-默认产出目录 `temp/flow` 的约定（2026-12-23 起）：**按本轮对账、其余全删**。
+默认产出目录 `temp/flow` 按本轮对账，旧绘图移入同级 flow-cache。
 `flow` / `cases` / `latest` 画完后调用 `reconcile_outdir()`：保留本轮输入、本轮产物
 （含按 manifest 复用/跳过的旧图、bulk 失败 issue 按现有规则保留的旧图）、`manifest.json`
 （仅维护 manifest 的 `cases` / `latest`；`flow` 不用 manifest，旧文件按无关文件删）以及
-这些产物对应的 `images/` 现场图；其余文件与子目录递归删除，不跟随符号链接/目录联接。
+这些产物对应的 `images/` 现场图；非绘图杂项递归删除，不跟随符号链接/目录联接。
 只读预览（`--list*` / `--telemetry-only`）与 `cases --no-prune` 不清理，自定义
 `--out` / `--outdir` 保持现状不清空。
 
@@ -61,10 +61,10 @@ def is_default_outdir(outdir: str | os.PathLike[str] | None) -> bool:
 def should_reconcile_default_outdir(
     outdir: str | os.PathLike[str] | None, *, keep_old: bool = False
 ) -> bool:
-    """画完后是否对默认产出目录做「本轮对账、其余全删」。
+    """画完后是否对默认产出目录做本轮对账。
 
     约定：输出到默认 `temp/flow` 时，`flow` / `cases` / `latest` 画完后保留本轮产物、输入
-    与对应现场图，其余全删；`--outdir` 指向别处不清、`keep_old`（`cases --no-prune`）显式
+    与对应现场图，其余绘图缓存；`--outdir` 指向别处不清、`keep_old`（`cases --no-prune`）显式
     要求保留旧产物时也不清。只读预览（`--list*` / `--telemetry-only`）由调用方先排除。
     """
     if keep_old:
@@ -327,6 +327,8 @@ def _reconcile_scene(
             continue
         if _keep_scene_name(key, image_keys, stems):
             continue
+        if is_default_outdir(root) and path.suffix.lower() in ('.png', '.jpg', '.jpeg'):
+            continue  # 缓存移动失败，保留原件
         if _delete_file(path, root, tally, "旧现场图（不在本轮保留集合内）"):
             deleted_images.append(name)
     try:
@@ -378,7 +380,7 @@ def reconcile_outdir(
     keep_paths: Iterable[str | os.PathLike[str] | None] = (),
     manifest: dict | None = None,
 ) -> CleanupResult:
-    """按本轮对账清理 `outdir`：保留输入/产物/现场图，其余文件与子目录全删。
+    """按本轮对账清理 `outdir`：保留输入/产物/现场图，缓存旧图，删除其余杂项。
 
     参数：
 
@@ -429,9 +431,22 @@ def reconcile_outdir(
         log.warning("提示：读不了输出目录 %s（%s），跳过清理", root, exc)
         return CleanupResult()
 
+    if is_default_outdir(root):
+        from .cache import archive
+
+        moved = archive(root, top_names, manifest, file_keys | protected,
+                        image_keys, stems, scene_key in protected)
+        tally.files += moved
+        # 移动失败也不能回退到直接删除。
+        file_keys.update(os.path.normcase(n) for n in top_names
+                         if n.lower().endswith(ARTIFACT_SUFFIXES)
+                         and not _is_link(root / n) and (root / n).is_file())
+
     for name in top_names:
         path = root / name
         key = os.path.normcase(name)
+        if not os.path.lexists(path):
+            continue
         if key in protected:
             log.debug("保留本轮输入：%s", name)
             continue

@@ -5,10 +5,11 @@ PNG；也能把白板目录里的图片统一成 png 并改写引用。
 
 只读本地证据：不联网、不驱动设备、不改日志与输入图片。产物默认落在**仓库根的 `temp/flow/`**。
 使用默认产出目录（没给 `--out` / `--outdir`，或 `--outdir` 指向 `temp/flow`）时，`flow` / `cases` /
-`latest` 画完后按**本轮对账、其余全删**清理目录：保留本轮输入、本轮产物（含按 `manifest.json`
+`latest` 画完后按**本轮对账、旧图缓存**清理目录：保留本轮输入、本轮产物（含按 `manifest.json`
 复用/跳过的旧图、批量模式失败 issue 按现有规则保留的旧图）、`manifest.json`（`cases` / `latest`；
-`flow` 不用 manifest，旧文件按无关文件删）与这些产物对应的 `images/` 现场图；其余文件与子目录
-（上一轮其他目标的 `png` / `mmd`、过期现场图、没被本轮用到的 `.log`、未知文件与子目录）递归删除，
+`flow` 不用 manifest）与这些产物对应的 `images/` 现场图。旧图、Mermaid 和现场图移入固定的
+`temp/flow-cache/`，再次需要且轨迹一致时自动移回，不重新绘制。无需额外参数。
+没被本轮用到的 `.log`、未知文件与子目录仍递归删除，
 不跟随符号链接/目录联接，删不掉只警告、不阻断本次绘制。显式给 `--out` 或指向别处的 `--outdir`
 时不清空；只读预览（`--list*` / `--telemetry-only`）与 `cases --no-prune` 也不清理；
 `cases --clean-flow` 仍是显式整清绘图产物后再画。`cases` / `latest` 用默认目录时也靠

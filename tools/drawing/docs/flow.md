@@ -59,8 +59,8 @@ flowchart TD
 6. 绘制层：`draw_flow()` 建立 Vision/OnError 索引，贴缩略图，计算框、端口、连线、
    父节点分组、角标和图例；写临时 PNG 后 `os.replace()`。
 7. 输出层：使用默认目录 `temp/flow`（没给 `--out` / `--outdir`，或 `--outdir` 就指向它）时，
-   画完图并复制现场图后按「本轮对账、其余全删」清理：保留本轮输入、本轮产物（含同 stem 旧现场图）、
-   `images/` 里本轮确认的图；删除旧产物、旧现场图、无关 `.log`、未知文件与子目录（`flow` 不用
+   画完图并复制现场图后按本轮对账：保留本轮输入、本轮产物（含同 stem 旧现场图）、
+   `images/` 里本轮确认的图；旧绘图移到 `temp/flow-cache/`，按轨迹移回复用。删除无关 `.log`、未知文件与子目录（`flow` 不用
    manifest，旧 `manifest.json` 按无关文件删；删不掉只警告）。渲染抛错时不清理。显式 `--out` 或
    别的 `--outdir` 不清空（`--outdir` 仍指向 `temp/flow` 就按默认目录处理）；输入就是或包含
    输出目录时整次跳过清理。随后返回 `FlowResult`，输出步骤/框/轮次/尺寸和注记；`--list`

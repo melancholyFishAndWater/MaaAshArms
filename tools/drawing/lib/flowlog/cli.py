@@ -12,7 +12,9 @@ import logging
 import os
 import sys
 from datetime import datetime
+from pathlib import Path
 
+from .cache import flow_key, lookup, remember_single, restore, single_trace
 from .logparse import scan_tasks
 
 from .media import export_scene_images
@@ -28,7 +30,7 @@ from .paths import (
     should_reconcile_default_outdir,
 )
 
-from .render import FlowOptions, FlowResult, _pick_subdir, render_flow
+from .render import FlowOptions, FlowResult, _log_basename, _pick_subdir, render_flow
 
 from .stale import VERSION_SOURCE_CLI, VERSION_SOURCE_TELEMETRY
 
@@ -545,10 +547,30 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
+    extra = hit = None
+    outdir = args.outdir or DEFAULT_OUTDIR
+    target = args.out
+    if not list_mode and _uses_default_outdir(args) and os.path.isfile(args.log):
+        # 同秒内画不同任务也不能覆盖上一张还没入缓存的图。
+        base = f"{_log_basename(args.log)}_{datetime.now():%Y%m%d-%H%M%S}"
+        candidate = os.path.join(outdir, base + '.png')
+        suffix = 0
+        while os.path.lexists(candidate):
+            suffix += 1
+            candidate = os.path.join(outdir, f'{base}-{suffix}.png')
+            target = candidate
+        try:
+            extra = single_trace(args.log, options)
+            hit = lookup(outdir, flow_key(extra, options, single=True), args.mermaid)
+        except OSError as exc:
+            log.warning('读取缓存失败，正常绘制：%s', exc)
     try:
         result = render_flow(
             args.log,
-            out=args.out,
+            trace_extra=extra,
+            existing=str(hit[0]) if hit else None,
+            recorded_stages=hit[1]['record']['trace_stages'] if hit else None,
+            out=target,
             outdir=args.outdir,
             options=options,
             mermaid=args.mermaid,
@@ -571,11 +593,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     assert isinstance(result, FlowResult)
+    if hit and result.skipped:
+        rec = restore(hit, outdir, hit[1]['name'], None, args.mermaid)
+        result.path, result.mermaid = rec['path'], rec['mermaid']
+        for field in ('width', 'height', 'steps', 'boxes', 'rounds', 'columns', 'overlay_groups'):
+            setattr(result, field, rec[field])
+        result.trace_stages = rec['trace_stages']
     image_dir = os.path.dirname(os.path.abspath(result.path))
     image_stem = os.path.splitext(os.path.basename(result.path))[0]
     names: list[str] = []
     try:
-        names = export_scene_images(image_dir, image_stem, result.scene_images)
+        if not result.skipped:
+            names = export_scene_images(image_dir, image_stem, result.scene_images)
     except (OSError, ValueError) as exc:
         log.warning("提示：现场图复制失败（%s），本次只出流程图：%s", exc, image_dir)
     else:
@@ -603,6 +632,11 @@ def main(argv: list[str] | None = None) -> int:
             ],
             manifest=None,
         )
+        if result.trace_stages:
+            remember_single(Path(outdir), dict(origin='flow', name=os.path.basename(result.path),
+                trace_stages=result.trace_stages, width=result.width, height=result.height,
+                steps=result.steps, boxes=result.boxes, rounds=result.rounds,
+                columns=result.columns, overlay_groups=result.overlay_groups))
         log.info(
             "默认输出目录 %s：已清理无关文件 %d 个、无关目录 %d 个（保留本轮产物与输入）",
             outdir,

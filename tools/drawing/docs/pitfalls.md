@@ -11,9 +11,9 @@
 - **产出目录靠上溯级数算**：`REPO_ROOT` 在 `lib/flowlog/paths.py`，是 `tools/drawing/lib/flowlog/`
   上溯四级。再改目录层级必须同步改，否则图会静默落到 `tools/drawing/lib/flowlog/temp/flow/`。
   `tools/validation/cli.py check-python` 的 `repo-root` 检查拦这个。
-- **默认目录 `temp/flow` 画完后按「本轮对账、其余全删」清理**（`flow` / `cases` / `latest` 同一约定）：
+- **默认目录 `temp/flow` 画完后按「本轮对账、旧图缓存」清理**（`flow` / `cases` / `latest` 同一约定）：
   保留本轮输入、本轮产物（含 manifest 复用/跳过的旧图、bulk 失败 issue 旧图）、`manifest.json`
-  （`flow` 不用，旧文件删）与对应 `images/` 现场图；其余 `png`/`mmd`、过期现场图、没被本轮用到的
+  （`flow` 不用，旧文件删）与对应 `images/` 现场图；其余 `png`/`mmd`、过期现场图移入 `temp/flow-cache/`。没被本轮用到的
   `.log`、未知文件与子目录递归删除（不跟随符号链接/目录联接，删不掉只警告）。不再在绘制前清空；
   默认目录也跨轮复用 manifest 做增量。要保留旧图用 `--out` 或指向别处的 `--outdir`，或
   `cases --no-prune`（跳过对账）；只读预览（`--list*` / `--telemetry-only`）不清理；

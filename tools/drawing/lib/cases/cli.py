@@ -107,7 +107,7 @@ def _sentry_failure_hint(exc: Exception) -> str:
 
 
 def _reconciles_default_outdir(args: argparse.Namespace) -> bool:
-    """画完后是否对默认产出目录做「本轮对账、其余全删」：预览 / `--no-prune` 不清。"""
+    """默认目录按本轮对账、缓存旧绘图：预览 / `--no-prune` 不清。"""
     if args.list_cases or args.telemetry_only:
         return False
     return should_reconcile_default_outdir(args.outdir, keep_old=not args.prune)
@@ -1141,6 +1141,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     # `--clean-flow` 仍是显式整清（批量出图前清 png/mmd、images/ 与 manifest）；默认目录
     # 不再绘制前自动清空——画完后由下方 `_reconciles_default_outdir` 按本轮对账清理。
     if args.telemetry_bulk and args.clean_flow:
+        args.force = True
         removed = clear_artifacts(args.outdir)
         if removed:
             log.info(
@@ -1806,6 +1807,9 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             log.info("提示：--clean-flow 已经清空过输出目录，本次不再单独清理")
         elif not args.prune:
             log.info("提示：--no-prune，本次不清理旧产物")
+        elif cards and _reconciles_default_outdir(args):
+            # 统一由下方对账缓存，不能先按 issue 删除原图和现场图。
+            log.debug("默认目录统一对账并缓存旧产物")
         elif cards:
             pruned = prune_artifacts(
                 args.outdir,
@@ -1845,7 +1849,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             "issues": [card.short_id for card in cards],
             "pruned": pruned,
         }
-    # 默认目录：按本轮对账、其余全删（保留输入、本轮产物/跳过旧图、失败 issue 旧图、
+    # 默认目录：按本轮对账、缓存旧图（保留输入、本轮产物/跳过旧图、失败 issue 旧图、
     # manifest 与对应现场图）。自定义目录不清理；只读预览与 `--no-prune` 已在上面排除。
     reconciled: CleanupResult | None = None
     if _reconciles_default_outdir(args):

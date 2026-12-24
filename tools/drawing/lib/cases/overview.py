@@ -21,6 +21,8 @@ from .output import _own_rest, _safe_part, artifact_issue, find_existing, rename
 from .pack import _fmt_local, _telemetry_module
 from .release_mark import mark_suffix
 from .signature import code_stages
+from ..flowlog.cache import lookup, restore
+from ..flowlog.trace import notes_payload, stage_digest
 from .tasker_observations import tasker_observations
 
 log = logging.getLogger("tools.flow_cases")
@@ -158,6 +160,17 @@ def run_overview(
     )
     target = os.path.join(outdir, name)
     old = None if force else find_existing(outdir, manifest, name, fingerprint)
+    if old and mermaid and not os.path.isfile(os.path.join(outdir, os.path.splitext(old[0])[0] + '.mmd')):
+        old = None
+    title = f"遥测问题 {card.short_id}"
+    subtitle = f"{card.count or 0} 次 · {card.status or '?'}"
+    hit = None if force or old else lookup(outdir, 'card:' + stage_digest(fingerprint), mermaid)
+    if hit:
+        stages = hit[1]['record']['trace_stages']
+        card_hash = stage_digest(dict(title=title, subtitle=subtitle, fields=fields,
+                                      images=[os.path.basename(p) for p in images], notes=notes_payload(notes)))
+        if stages.get('card') == card_hash and stages.get('raster_impl') == code_stages()['raster_impl']:
+            old = (name, restore(hit, outdir, name, manifest, mermaid))
     if old is not None and old[0] != name:
         # 只有「已修复待发版」标记（或日志时间标签）那段变了：先把上一轮的卡改名、
         # 不重画，之后 `render_overview` 的"文件还在就跳过"才认得出来。
@@ -166,8 +179,8 @@ def run_overview(
     try:
         result = render_overview(
             target,
-            title=f"遥测问题 {card.short_id}",
-            subtitle=f"{card.count or 0} 次 · {card.status or '?'}",
+            title=title,
+            subtitle=subtitle,
             fields=fields,
             images=images,
             notes=notes,
