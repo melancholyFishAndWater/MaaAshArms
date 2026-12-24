@@ -11,8 +11,9 @@ from maa.context import (
     Rect,
     RecognitionDetail,
     OCRResult,
+    OrRecognitionResult,
 )
-from maa.pipeline import JOCR, JActionType, JStopTask
+from maa.pipeline import JOCR, JActionType, JStopTask, JOr
 
 from agentlog import log
 from params import parse_attach
@@ -345,47 +346,90 @@ class EntrustProbeStageTextReco(CustomRecognition):
 # 返回上一章还是下一章的box
 @AgentServer.custom_recognition("EntrustClickSwitchChapterReco")
 class EntrustClickSwitchChapterReco(CustomRecognition):
+    # 当前章节名
+    _current_chapter_name: str = CHAPTER_NAMES[0]
+    # 上一次是否点击的是下一章
+    _last_click_next: bool = False
+    # 章节名: 索引
+    _dict: dict[str, int] = {name: index for index, name in enumerate(CHAPTER_NAMES)}
+
+    def get_format(self, chapter_name: str) -> str:
+        _index: int = self._dict[chapter_name]
+        return f"{_index}_{chapter_name}"
+
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
         node_name = argv.node_name
 
-        # 1) 识别当前章节
-        ocr_r = context.run_recognition_direct(
-            JRecognitionType.OCR, JOCR([".+"], roi=(6, 119, 383, 354)), argv.image
-        )
-        if ocr_r is None or not ocr_r.hit:
-            log.debug(f"{node_name} 识别当前章节名失败")
-            return
+        # 1) 初始化 targets 列表
+        # 命名规则为 index_章节名
+        current_index = self._dict[self._current_chapter_name]
+        current_formatted = self._current_chapter_name
 
-        # 2.1) 遍历章节名列表 找到当前章节名
-        for i in CHAPTER_NAMES:
-            # 2.2) 目标大关字符串拆成子串列表
-            str_targets: list[str] = [i[0], i[1]] + ([i[-1]] if i[-1] in "上下" else [])
+        # 1.1) 左侧候选
+        left_candidates = [
+            f"{i}_{CHAPTER_NAMES[i]}" for i in range(current_index - 1, -1, -1)
+        ]
 
-            # 2.3) 遍历识别结果
-            current_chapter_name = None
-            for j in ocr_r.filtered_results:
-                assert type(j) == OCRResult
-                text = j.text.replace(" ", "")
-                # 校验子串
-                if all(k in text for k in str_targets):
-                    current_chapter_name = i
-                    break
+        # 1.2) 右侧候选
+        right_candidates = [
+            f"{i}_{CHAPTER_NAMES[i]}"
+            for i in range(current_index + 1, len(CHAPTER_NAMES))
+        ]
 
-            # 2.4) 如果找到当前章节名 则跳出循环
-            if current_chapter_name is not None:
-                break
+        # 1.3) 排列候选优先级 下一个章节优先
+        if self._last_click_next:
+            preferred, other = right_candidates, left_candidates
         else:
-            log.debug(f"{node_name} 查找当前关卡名索引失败")
+            preferred, other = left_candidates, right_candidates
+        if not preferred:
+            preferred, other = other, preferred
+
+        # 1.4) 分组 第一候选 > 第二候选 > 其他候选
+        second_group = [f"{current_index}_{current_formatted}"] + preferred[1:]
+        groups = [[preferred[0]], second_group]
+        if other:
+            groups.append(other)
+
+        # 2) 识别当前章节 当前节点优先
+        for i in groups:
+            or_r = context.run_recognition_direct(
+                JRecognitionType.Or,
+                JOr(
+                    [
+                        {
+                            "recognition": "TemplateMatch",
+                            "template": [f"Entrust/Chapters/{j}.png"],
+                            "green_mask": True,
+                            "threshold": 0.95,
+                            "roi": (0, 340, 523, 249),
+                            "sub_name": j.split("_", 1)[1],
+                        }
+                        for j in i
+                    ]
+                ),
+                argv.image,
+            )
+            if or_r is None or not or_r.hit:
+                log.debug(f"{node_name} 识别章节失败 下一轮候选")
+                continue
+            assert or_r.best_result
+            assert type(best := or_r.best_result) is OrRecognitionResult
+            subs = best.sub_results
+            hit_detail = next(i for i in subs if i.hit)
+            self._current_chapter_name = hit_detail.name
+            break
+        else:
+            log.warn(f"{node_name} 未识别到当前章节名")
             return
 
-        # 3) 获取当前章节索引和目标章节索引
-        current_index = CHAPTER_NAMES.index(current_chapter_name)
-        target_index = CHAPTER_NAMES.index(target_chapter)
+        # 2) 获取当前章节索引和目标章节索引
+        current_index = self._dict[self._current_chapter_name]
+        target_index = self._dict[target_chapter]
         log.debug(f"{node_name} current: {current_index}, target: {target_index}")
 
-        # 4) 返回点击区域 不容易识别到下一章的文字 直接点击固定区域 识别是否完成此章节会容易点且方便
+        # 3) 返回点击区域 不容易识别到下一章的文字 直接点击固定区域 识别是否完成此章节会容易点且方便
         if current_index < target_index:
             ocr_r2 = context.run_recognition_direct(
                 JRecognitionType.OCR,
@@ -401,8 +445,10 @@ class EntrustClickSwitchChapterReco(CustomRecognition):
                 context.run_action_direct(JActionType.StopTask, JStopTask())
                 return
 
+            self._last_click_next = True
             return [1247, 280, 1, 1]  # 下一章
         elif current_index > target_index:
+            self._last_click_next = False
             return [37, 279, 1, 1]  # 上一章
 
 
