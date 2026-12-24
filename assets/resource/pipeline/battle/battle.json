@@ -437,6 +437,7 @@
         ],
         "post_wait_freezes": 500,
         "next": [
+            "[JumpBack]BaseProbeBlackPage",
             "[JumpBack]BattleClickFinish", // INFO 训练所无完成按钮 因此使用jp使其通用
             "[JumpBack]BattleClickTap",
             "[JumpBack]BattleClickSkip",
@@ -458,6 +459,7 @@
         "desc": "[jp] 点击完成按钮",
         "recognition": "TemplateMatch",
         "template": "Battle/FinishButton.png",
+        "method": 10001,
         "roi": [
             640,
             625,
