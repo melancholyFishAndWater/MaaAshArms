@@ -217,7 +217,7 @@
             "label": "自动代理（只能单独启动）",
             "entry": "TaskReplays",
             "default_check": false,
-            "description": "自动进行代理作战。<br/>[color:red]必须在[/color]主线或战役的编队界面、战斗中、战斗确认界面启动。<br/>战斗编队页面启动必须设置好代理指挥次数。",
+            "description": "自动进行代理作战。<br/><span style='color:red'>必须在</span>主线或战役的编队界面、战斗中、战斗确认界面启动。<br/>战斗编队页面启动必须设置好代理指挥次数。",
             "option": [
                 "battle_replays_number"
             ],
@@ -241,7 +241,7 @@
             "label": "自动活动（只能单独启动）",
             "entry": "TaskActivity",
             "default_check": false,
-            "description": "使用自律作战，依次进行活动战斗。<br/>当战斗失败或需要建造DOLLS时, 任务停止。<br/>[color:red]必须在[/color]获得关卡选择页面启动。",
+            "description": "使用自律作战，依次进行活动战斗。<br/>当战斗失败或需要建造DOLLS时, 任务停止。<br/><span style='color:red'>必须在</span>获得关卡选择页面启动。",
             "option": [
                 "activity_A"
             ],
