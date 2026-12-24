@@ -224,13 +224,17 @@ class Date(Generic[JSON_VAR]):
             task_name (str): 任务名称.
         """
         # 持久化的数据 dict[过时标志, 数据]
+        self._default = default
         self._data = Store[dict[str, JSON_VAR]](
             state, lambda: {self._get_same_flag(): default}
         )
         self._task_name = task_name
 
     def get_value(self) -> JSON_VAR:
-        return self._data.value[self._get_same_flag()]
+        flag = self._get_same_flag()
+        if flag in self._data.value:
+            return self._data.value[flag]
+        return deepcopy(self._default)
 
     def get_now(self) -> datetime:
         """
@@ -409,7 +413,7 @@ class FactoryStopDailyReco(CustomRecognition):
 
         # 若启用每日一次，则将今日建造次数写入
         if _factory.is_enable(argv):
-            factory.built_times = _factory.get_value
+            factory.built_times = _factory.get_value()
         else:
             factory.built_times = 0
         return r

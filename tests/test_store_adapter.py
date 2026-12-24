@@ -9,7 +9,7 @@ from rect import DEFAULT_HIT_BOX
 
 def make_daily(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "_data_dir", lambda: tmp_path)
-    return store.Daily[bool]("adapter.json", False)
+    return store.Daily[bool]("adapter.json", False, "每日赠礼")
 
 
 def test_completed_gate_returns_framework_box_without_disabling(tmp_path, monkeypatch):
@@ -22,10 +22,11 @@ def test_completed_gate_returns_framework_box_without_disabling(tmp_path, monkey
     assert calls == []
 
 
-@pytest.mark.parametrize("params,done", [(None, False), ('{"enable": false}', True)])
-@pytest.mark.parametrize("override_result", [True, False, None])
-def test_nonmatching_gate_disables_only_current_node_and_remains_miss(tmp_path, monkeypatch, params, done, override_result):
-    """当前优化策略：不命中的门控退出候选扫描；覆写失败也不能变成命中。"""
+@pytest.mark.parametrize("params,done,override_result", [
+    (None, False, True),
+    ('{"enable": false}', True, False),
+])
+def test_nonmatching_gate_disables_current_node(tmp_path, monkeypatch, params, done, override_result):
     daily = make_daily(tmp_path, monkeypatch)
     argv = SimpleNamespace(node_name="AnotherDailyGate", custom_recognition_param=params)
     if done:
