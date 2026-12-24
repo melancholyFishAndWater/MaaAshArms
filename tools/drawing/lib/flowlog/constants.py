@@ -75,7 +75,8 @@ from ....logs.lib.formats import (
 # 32：已修复待发版的 issue 不再叠加疑似过时文字与后缀。
 # 33：父节点分组角标在 jumpback_stack 压栈后带栈深：`1 jp-<父节点名>`，嵌套压栈 `2 ...`；
 #     数据取 push/pop jumpback_stack 行，普通节点不写数字。
-RENDERER_VERSION = 33
+# 34：补画 StopTask 成功后没有 node done 的终止节点。
+RENDERER_VERSION = 34
 
 # 框里最多列几个候选，多的折成"另 N 项"（`--list` 不受这个限制）。
 # 默认只列 2 个：父节点名字 + 本次真跑的那个候选是这一行最要紧的两件事，
@@ -140,6 +141,10 @@ TASKER_TASK_RE = re.compile(
 # `action_id` 与 `box`——两者对应完全相反的排查方向（动作/坐标 vs 识别/ROI）。
 # 同一事件日志里会出现两条（MFA 进程与 agent 进程各发一次 EventDispatcher 通知，相差 1 ms），
 # 所以只认 `[msg=…][details=…]` 这一种写法，再按 (节点, task, action_id, 动作名) + 时间窗去重。
+STOP_ACTION_RE = re.compile(
+    r"\[(?:msg|message)=Node\.Action\.Succeeded\]\s*"
+    r"\[details(?:_json)?=(\{.*\})\]\s*(?:\[[^\]]*\]\s*)?$"
+)
 ACTION_FAILED_RE = re.compile(
     r"\[msg=Node\.Action\.Failed\]\s*\[details=(\{.*\})\]\s*$"
 )

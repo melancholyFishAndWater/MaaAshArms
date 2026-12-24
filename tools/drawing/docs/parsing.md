@@ -2,6 +2,9 @@
 
 日志里有什么就画什么。以下几条决定了图上的字面含义与"为什么少了/多了某几步"。
 
+- **主动结束**：`StopTask` 成功后可能直接出现 `need_to_stop`，没有 `PipelineTask node done`。
+  按 `Node.Action.Succeeded` 的 `(Px, task_id, action_id)` 补画一次，已有完成记录时不重复。
+  对应识别以同任务的最终识别事件为准（`inverse` 反转前原始 `box` 可为空）。仅有停止请求不推断动作成功。
 - **父节点的来源**：`Node.NextList.Starting/Succeeded/Failed` 事件（`name` = 正在评估 next 表的节点、
   `list` = 那一刻排着的候选）。它是**调用图不是树**；套框与配色见 [layout.md](./layout.md)。
 - **jumpback 栈深**：`push jumpback_stack: X` 的 X 是刚被 `[JumpBack]` 候选命中的节点的

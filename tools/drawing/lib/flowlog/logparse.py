@@ -38,6 +38,7 @@ from .constants import (
     RECO_RE,
     RECO_EVENT_CTX_RE,
     RECO_EVENT_ON_RE,
+    STOP_ACTION_RE,
     TASKER_TASK_RE,
     TASK_END_RE,
     TASK_START_RE,
@@ -317,9 +318,10 @@ def parse_log(
     pipeline_failures: list[tuple[datetime, str, int | None, str]] = []
     task_failed: list[tuple[datetime, int | None]] = []
     # `Node.Recognition.Succeeded/Failed` 事件总线记录：OnEventNotify 优先，ctx_event_sink 兜底。
-    # 只在 `--list-reco` 的 `reco [result=]` 为空时使用；正常画图不读这两份。
+    # 除 --list-reco 兜底外，还用于关联 StopTask 反转后的最终识别结果。
     event_reco_on: list[Step] = []
     event_reco_ctx: list[Step] = []
+    stops: dict[tuple[str, int, int], Step] = {}
     # jumpback_stack：`push/pop jumpback_stack` 行没有 task_id，只能在读入顺序里按
     # (Px, Tx) 的栈状态演算；栈深挂到它前面刚完成的那个 node done 上。
     stack_frames: dict[tuple[str, str], list[str]] = {}
@@ -668,6 +670,48 @@ def parse_log(
             )
             continue
 
+        # StopTask 成功后 run_next 可直接 need_to_stop，跳过 node done。
+        # 只认带任务身份的动作成功事件；外部停止也会写 need_to_stop。
+        stop = STOP_ACTION_RE.search(msg) if "StopTask" in msg else None
+        if stop and (target_px is None or line_px == target_px):
+            try:
+                info = json.loads(stop.group(1))
+            except json.JSONDecodeError:
+                continue
+            action_info = info.get("action_details")
+            if (
+                not isinstance(action_info, dict)
+                or action_info.get("action") != "StopTask"
+            ):
+                continue
+            tid = info.get("task_id")
+            aid = info.get("action_id", action_info.get("action_id"))
+            name = info.get("name") or action_info.get("name")
+            if (
+                not isinstance(tid, int)
+                or not isinstance(aid, int)
+                or not isinstance(name, str)
+                or not name
+                or (task_id is not None and tid != task_id)
+                or (not keep_internal and INTERNAL_NAME_RE.match(name))
+                or action_info.get("success") is False
+            ):
+                continue
+            stop_key = (line_px, tid, aid)
+            if stop_key not in stops:
+                terminal = Step(
+                    ts=ts,
+                    name=name,
+                    completed=True,
+                    task_id=tid,
+                    action="StopTask",
+                    action_ok=True,
+                    action_id=aid,
+                    stack_depth=len(stack_frames.get((line_px, line_tx), [])),
+                )
+                stops[stop_key] = attach_parent(terminal, line_px)
+            continue
+
         # 动作失败事件（Node.Action.Failed）：比框架随后补的 `node not completed` 早且精确
         mf = ACTION_FAILED_RE.search(msg)
         if mf:
@@ -943,6 +987,37 @@ def parse_log(
     event_merged.sort(key=lambda step: step.ts)
     out.reco_event_attempts = event_merged
 
+    # 不让补画的一步阻断仅事件模式。反转前的原始 reco 可能是 miss，
+    # 用同一任务最后一次识别终态关联，不能按名字回找较早轮次的成功记录。
+    done = {(s.px, s.task_id, s.action_id) for s in out.steps} if stops else set()
+    for stop_key, terminal in stops.items():
+        if stop_key in done:
+            continue
+        hit = next(
+            (
+                s
+                for s in reversed(event_merged)
+                if s.px == terminal.px
+                and s.task_id == terminal.task_id
+                and s.ts <= terminal.ts
+            ),
+            None,
+        )
+        if hit and hit.completed and hit.name == terminal.name:
+            terminal.reco_id = hit.reco_id
+            terminal.algorithm = hit.algorithm
+            terminal.box = hit.box
+            terminal.texts = hit.texts
+            if hit.reco_id is not None:
+                for attempt in reversed(out.attempts):
+                    if attempt.px == hit.px and attempt.reco_id == hit.reco_id:
+                        attempt.completed, attempt.kind, attempt.box = (
+                            True,
+                            "hit",
+                            hit.box,
+                        )
+                        break
+
     # `--task-id` 时识别记录没有自带归属，先在正常/仅事件任务判定窗口可用时记下；
     # `_synthesize_steps()` 如果自己又夹了更窄的窗口，会覆盖成实际过滤用的那一段。
     if task_id is not None and out.span is not None:
@@ -962,6 +1037,18 @@ def parse_log(
         out.attempt_span = None
     _drop_sub_recognition_attempts(out, task_id)
     _synthesize_steps(out, task_id)
+    for stop_key, terminal in stops.items():
+        if stop_key in done:
+            continue
+        if out.derived_from == "attempts" and terminal.reco_id is not None:
+            out.steps = [
+                s
+                for s in out.steps
+                if (s.px, s.reco_id) != (terminal.px, terminal.reco_id)
+            ]
+        out.steps.append(terminal)
+    if stops:
+        out.steps.sort(key=lambda s: s.ts)
     # 父节点覆盖率的账按**最终进图的步骤**算（过滤与合成都已结束）
     for step in out.steps:
         if step.parent_source == "nextlist":
