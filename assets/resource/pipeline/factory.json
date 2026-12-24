@@ -161,10 +161,10 @@
         "custom_recognition": "FactoryClickRewardReco", // 返回红叉位置
         "action": "Click",
         "target_offset": [
-            -892,
-            154,
-            -31,
-            -31
+            -882,
+            165,
+            -47,
+            -45
         ],
         "rate_limit": 3000,
         "post_wait_freezes": 1500,
