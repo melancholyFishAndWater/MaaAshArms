@@ -316,14 +316,12 @@
             "Node.Recognition.Succeeded": "道具不足 任务结束"
         }
     },
-    // 终止动作-没有自律和代理
-    // INFO Or + 顶层 inverse = 自律/代理的四个探针都不存在；And + inverse 是德摩根的错误展开（几乎恒真）
+    // 终止动作-没有自律和代理、
     "BattleStopNoReplayAuto": {
         "desc": "没有自律和代理",
         "recognition": "Or",
         "any_of": [
-            "BattleProbeAutoLight",
-            "BattleProbeAutoDart",
+            "BattleProbeAutoText", // INFO 若在加载 图像识别会失败
             "BattleProbeReplayLight",
             "BattleProbeReplayDart"
         ],
@@ -332,6 +330,18 @@
         "focus": {
             "Node.Recognition.Succeeded": "没有代理和自律开关 任务结束"
         }
+    },
+    "BattleProbeAutoText": {
+        "desc": "[end] 有自律文字",
+        "recognition": "OCR",
+        "only_rec": true,
+        "expected": "自律",
+        "roi": [
+            1154,
+            668,
+            76,
+            23
+        ]
     },
     // end动作-补充成员
     "BattleClickReplenish": {
