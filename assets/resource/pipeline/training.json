@@ -175,8 +175,18 @@
         "next": [
             "TrainingEnterFormation",
             "[JumpBack]BaseBranchError",
-            "[JumpBack]BaseMoveUp"
+            "[JumpBack]TrainingMoveDifficulty"
         ]
+    },
+    "TrainingMoveDifficulty": {
+        "desc": "[jp] 双向查找训练难度",
+        "recognition": "Custom",
+        "custom_recognition": "TrainingMoveDifficultyReco",
+        "action": "Custom",
+        "custom_action": "TrainingMoveDifficultyAct",
+        "focus": {
+            "Node.Action.Failed": "训练所难度搜索失败，请检查关卡和难度设置"
+        }
     },
     /* -------------------- 动作-进入编队 -------------------- */
     "TrainingEnterFormation": {

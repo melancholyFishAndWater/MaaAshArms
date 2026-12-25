@@ -8,12 +8,12 @@ from maa.context import (
     Context,
     JRecognitionType,
     Rect,
-    TemplateMatchResult,
     OCRResult,
 )
 from maa.pipeline import JActionType, JStopTask, JTemplateMatch, JOCR
 
 from agentlog import log
+from direct import template
 from params import parse_attach, parse_params
 from rect import DEFAULT_HIT_BOX, to_tuple
 
@@ -25,6 +25,9 @@ battle_targets: dict[str, str] = {}
 _done_targets: set[str] = set()
 # 当前关卡名
 selected_level_name: str = ""
+_levels = {"一", "二", "三", "四", "五", "六"}
+# 列表向下查找时，手指向上拖。每次进入关卡重新开始。
+_move = "BaseMoveUp"
 
 
 # ---------- Reco ----------
@@ -161,7 +164,7 @@ class TrainingEnterOneReco(CustomRecognition):
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> Rect | None:
         # 提取变量
-        global selected_level_name
+        global selected_level_name, _move
         node_name = argv.node_name
 
         # 识别关卡次数
@@ -235,6 +238,8 @@ class TrainingEnterOneReco(CustomRecognition):
         # 条件返回和覆写
         if selected_level_name != "":
             level = battle_targets[selected_level_name]
+            _move = "BaseMoveUp"
+            context.clear_hit_count("TrainingMoveDifficulty")
             ov_r = context.override_pipeline(
                 {
                     "TrainingEnterOne": {
@@ -280,7 +285,7 @@ class TrainingEnterFormationReco(CustomRecognition):
         except Exception as e:
             log.error(f"{node_name} 解析param失败: {e}")
             return
-        if level not in {"一", "二", "三", "四", "五", "六"}:
+        if level not in _levels:
             log.error(f"{node_name} 非法难度参数: {level!r}")
             return
 
@@ -301,7 +306,46 @@ class TrainingEnterFormationReco(CustomRecognition):
                 return (960, i.box[1], 93, 97)
 
 
+@AgentServer.custom_recognition("TrainingMoveDifficultyReco")
+class TrainingMoveDifficultyReco(CustomRecognition):
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> list[int] | None:
+        global _move
+        # 关卡标题长度不同，横向放宽；纵向只允许端点偏移 2 px。
+        # 在中途看到一/六的局部文字不能换向，否则出击按钮可能还没露全。
+        if template(
+            context,
+            JTemplateMatch(["Training/DifficultyOne.png"], roi=(470, 141, 158, 34), threshold=[0.9]),
+            argv.image,
+        ):
+            _move = "BaseMoveUp"
+        elif template(
+            context,
+            JTemplateMatch(["Training/DifficultySix.png"], roi=(470, 512, 158, 34), threshold=[0.9]),
+            argv.image,
+        ):
+            _move = "BaseMoveDown"
+        else:
+            # 中途沿用上一方向，非训练所页面不滑动。
+            home = context.run_recognition("TrainingProbeHomeName", argv.image)
+            if not home or not home.hit:
+                return None
+        return DEFAULT_HIT_BOX
+
+
 # ---------- Act ----------
+
+
+@AgentServer.custom_action("TrainingMoveDifficultyAct")
+class TrainingMoveDifficultyAct(CustomAction):
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        # 单程约 3 次滑动，允许往返及少量无效滑动。每次滑动后先重试目标。
+        if context.get_hit_count(argv.node_name) > 8:
+            log.error(f"{selected_level_name} 滑动 8 次仍未找到目标难度")
+            return False
+        result = context.run_action(_move)
+        return result is not None and result.success
 
 
 # 初始化
@@ -322,6 +366,10 @@ class TrainingInitAct(CustomAction):
         _done_targets.clear()
         selected_level_name = ""
         battle_targets.update({k: v for k, v in attach.items() if v != "不进行"})
+        for name, level in battle_targets.items():
+            if not isinstance(level, str) or level.strip() not in _levels:
+                log.error(f"{argv.node_name} {name} 非法难度参数: {level!r}")
+                return False
         if len(battle_targets) == 0:
             log.info(f"{argv.node_name} 未选择任何训练所关卡，任务结束")
             context.run_action_direct(JActionType.StopTask, JStopTask())
