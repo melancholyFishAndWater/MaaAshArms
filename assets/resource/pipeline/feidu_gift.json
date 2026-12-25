@@ -437,7 +437,7 @@
     "GiftBranchNoGifts": {
         "desc": "分支-没有更多礼物可以送 重新选择礼物",
         "recognition": "OCR",
-        "expected": "^0$",
+        "expected": "^[xX]?0$",
         "roi": "GiftChooseFirstGift",
         "roi_offset": [
             -40,
