@@ -1,6 +1,7 @@
 {
     /*
     INFO 采购中心
+    TODO 改为更正式的名字
     
     使用任务链结构 v1.9 校验年月日 26/10/23
     使用节点命名与分类 v1.10 校验年月日 26/10/23
@@ -8,32 +9,38 @@
     /* -------------------- 通用探测 -------------------- */
     "ShopProbeBattle": {
         "desc": "[end] 在作战企划室",
-        "recognition": "OCR",
-        "expected": "作战企划室",
+        "recognition": "TemplateMatch",
+        "template": "Reward/BattleShopHomeGreen.png",
+        "green_mask": true,
         "roi": [
-            889,
-            628,
-            245,
-            68
+            874,
+            615,
+            274,
+            93
         ]
     },
-    // 售罄文字
-    "ShopProbeBought": {
-        "desc": "[end] 有售罄文字",
-        "recognition": "OCR",
-        "expected": "售罄",
-        "roi": "ShopProbeBattleFreeText",
-        "roi_offset": [
-            -56,
-            -196,
-            95,
-            200
+    /* -------------------- 分支-作战企划室 -------------------- */
+    "ShopBranchReward": {
+        "desc": "[once][jp] 领取作战企划室奖励",
+        "recognition": "And",
+        "all_of": [
+            "ShopProbeHomeButton"
+        ],
+        "next": [
+            "ShopProbeDaily",
+            "[JumpBack]BaseBranchError",
+            "ShopEnterHome"
         ]
+    },
+    /* -------------------- 动作-每日一次 -------------------- */
+    "ShopProbeDaily": {
+        "desc": "[end] 每日一次",
+        "recognition": "Custom",
+        "custom_recognition": "ShopProbeDailyReco"
     },
     /* -------------------- 动作-主页面 -------------------- */
     "ShopEnterHome": {
-        "desc": "[jp][once] 领取采购中心奖励",
-        "max_hit": 1,
+        "desc": "领取采购中心奖励",
         "enabled": false, // INFO 测试时要注释掉
         "recognition": "And",
         "all_of": [
@@ -110,14 +117,6 @@
             "BaseClickBackButton"
         ]
     },
-    /* -------------------- 工作-作战企划室 -------------------- */
-    // INFO 进入作战企划室
-    // TODO 改用 TemplateMatch
-    // "ShopProbeBattleDaily": {
-    //     "desc": "[end] 检测作战企划室每日一次",
-    //     "recognition": "",
-    //     "roi": []
-    // },
     // INFO 无识别；仅在 ShopProbeHome 命中后点击左侧固定导航位 (153,576)
     "ShopEnterBattle": {
         "desc": "[once][jp] 进入作战企划室",
@@ -152,37 +151,23 @@
             "ShopProbeBattle"
         ],
         "next": [
-            "ShopBranchBattleFree",
+            "ShopDailyUpdate",
+            "[JumpBack]ShopEnterBattleFree",
             "[JumpBack]BaseMoveLeft",
             "[JumpBack]BaseBranchError"
         ]
     },
-    // 点击免费礼包
-    // TODO 文字位置不定，改用 TemplateMatch
-    "ShopProbeBattleFreeText": {
-        "desc": "[end] 有免费文字",
-        "recognition": "OCR",
-        "expected": "免费",
-        "roi": [
-            201,
-            106,
-            728,
-            487
-        ]
-    },
-    "ShopBranchBattleFree": {
-        "desc": "有免费礼包",
+    // 动作-更新每日
+    "ShopDailyUpdate": {
+        "desc": "[end] 更新每日",
         "recognition": "And",
         "all_of": [
-            "ShopProbeBattleFreeText"
+            "BaseProbeFreezes"
         ],
-        "next": [
-            "ShopProbeBought",
-            "ShopEnterBattleFree",
-            "[JumpBack]BaseBranchError"
-        ]
+        "action": "Custom",
+        "custom_action": "ShopDailyUpdateAct"
     },
-    // 进入免费礼包确认购买页面
+    /* -------------------- 动作-进入购买页面 -------------------- */
     "ShopEnterBattleFree": {
         "desc": "[jp] 进入免费礼包购买确认页面",
         "recognition": "And",
@@ -206,6 +191,52 @@
         "action": "Click",
         "post_wait_freezes": 1000
     },
+    // 点击免费礼包
+    "ShopProbeBattleFreeText": {
+        "desc": "[end] 有免费文字",
+        "recognition": "TemplateMatch",
+        "template": "Reward/Free.png",
+        "roi": [
+            201,
+            106,
+            728,
+            487
+        ]
+    },
+    /* -------------------- 动作-购买 -------------------- */
+    "ShopClickBuy": {
+        "desc": "点击购买",
+        "recognition": "And",
+        "all_of": [
+            "ShopProbeCostZero",
+            "ShopProbeBuyText"
+        ],
+        "action": "Click",
+        "post_delay": 2000,
+        "next": [
+            "ShopClickTap",
+            "ShopClickBuy",
+            "[JumpBack]BaseBranchError",
+            "ShopEnterBattleFree", // INFO 防止点太快 点掉模态窗口
+            "ShopProbeBattle", // INFO 防止点太快 购买和免费按钮位置重叠
+            "[JumpBack]ShopClickOut"
+        ]
+    },
+    "ShopClickOut": {
+        "desc": "[jp] 耗费不为零 点击其他区域",
+        "recognition": "Or",
+        "any_of": [
+            "ShopProbeCostZero",
+            "ShopProbeBattle"
+        ],
+        "inverse": true,
+        "action": "Click",
+        "target": [
+            -1,
+            -1
+        ],
+        "post_wait_freezes": 1000
+    },
     // 有购买文字
     "ShopProbeBuyText": {
         "desc": "[end] 有购买文字",
@@ -218,33 +249,19 @@
             79
         ]
     },
-    // 点击购买
-    "ShopClickBuy": {
-        "desc": "点击购买",
-        "recognition": "And",
-        "all_of": [
-            "ShopProbeBuyText"
-        ],
-        "action": "Click",
-        "post_delay": 2000,
-        "next": [
-            "ShopClickTap",
-            "[JumpBack]ShopClickBuyButton",
-            "[JumpBack]BaseBranchError",
-            "ShopProbeBought", // INFO 防止点太快 购买和免费按钮位置重叠
-            "ShopEnterBattleFree" // INFO 防止点太快 点掉模态窗口
+    // 消耗为零
+    "ShopProbeCostZero": {
+        "desc": "[end] 消耗为零",
+        "recognition": "TemplateMatch",
+        "template": "Reward/CostZero.png",
+        "roi": [
+            762,
+            439,
+            183,
+            56
         ]
     },
-    "ShopClickBuyButton": {
-        "desc": "[jp] 点击购买按钮",
-        "recognition": "And",
-        "all_of": [
-            "ShopProbeBuyText"
-        ],
-        "action": "Click",
-        "post_wait_freezes": 1000
-    },
-    // 确认获得
+    /* -------------------- 动作-确认获得 -------------------- */
     "ShopClickTap": {
         "desc": "确认获得物品",
         "recognition": "And",

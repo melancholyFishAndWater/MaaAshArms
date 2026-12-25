@@ -496,3 +496,24 @@ class EntrustDailyUpdateAct(CustomAction):
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
         return _entrust.act(argv, True)
+
+
+# ----- 作战企划室 -----
+
+_shop = Daily[bool]("daily_shop.json", False, "作战企划室")
+
+
+@AgentServer.custom_recognition("ShopProbeDailyReco")
+class ShopProbeDailyReco(CustomRecognition):
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> list[int] | None:
+        return _shop.reco(context, argv)
+
+
+@AgentServer.custom_action("ShopDailyUpdateAct")
+class ShopDailyUpdateAct(CustomAction):
+    def run(
+        self, context: Context, argv: CustomAction.RunArg
+    ) -> CustomAction.RunResult | bool:
+        return _shop.act(argv, True)

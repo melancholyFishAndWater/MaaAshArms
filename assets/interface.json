@@ -210,7 +210,17 @@
             "default_check": true,
             "option": [
                 "reward"
-            ]
+            ],
+            "pipeline_override": {
+                "BaseProbeFreezes": {
+                    "roi": [
+                        658,
+                        243,
+                        300,
+                        35
+                    ]
+                }
+            }
         },
         {
             "name": "Replays",

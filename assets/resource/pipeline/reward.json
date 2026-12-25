@@ -10,7 +10,7 @@
         "timeout": 60000,
         "next": [
             "[JumpBack]EntrustRewardableNow",
-            "[JumpBack]ShopEnterHome",
+            "[JumpBack]ShopBranchReward",
             "[JumpBack]MissionBranchReward",
             "[JumpBack]SikuBranchReward",
             "[JumpBack]BaseBranchError",

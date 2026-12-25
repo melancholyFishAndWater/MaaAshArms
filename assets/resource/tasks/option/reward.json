@@ -23,24 +23,31 @@
                         "ShopEnterHome": {
                             "enabled": true
                         }
+                    },
+                    "option": [
+                        "shop_battle_daily"
+                    ]
+                }
+            ]
+        },
+        "shop_battle_daily": {
+            "type": "switch",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes"
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "ShopProbeDaily": {
+                            "custom_recognition_param": {
+                                "enable": false
+                            }
+                        }
                     }
-                    // "option": [
-                    //     "shop_battle_daily"
-                    // ]
                 }
             ]
         }
-        // TODO
-        // "shop_battle_daily": {
-        //     "type": "switch",
-        //     "cases": [
-        //         {
-        //             "name": "Yes"
-        //         },
-        //         {
-        //             "name": "No"
-        //         }
-        //     ]
-        // }
     }
 }
