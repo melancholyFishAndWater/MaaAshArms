@@ -402,7 +402,7 @@ class EntrustClickSwitchChapterReco(CustomRecognition):
                             "recognition": "TemplateMatch",
                             "template": [f"Entrust/Chapters/{j}.png"],
                             "green_mask": True,
-                            "threshold": 0.95,
+                            "threshold": 0.93,
                             "roi": (0, 340, 523, 249),
                             "sub_name": j.split("_", 1)[1],
                         }
