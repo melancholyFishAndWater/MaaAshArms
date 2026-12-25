@@ -44,6 +44,7 @@ _ROUTE: dict[str, int] = {
 }
 # 总路线列表
 _ROUTE_LIST: list[str] = list(_ROUTE.keys())
+_PRIORITY_SLOTS = ("one", "two")
 
 
 # 列车类
@@ -297,43 +298,48 @@ class TrainProbeStatusReco(CustomRecognition):
         _move_up = True
         _can_not_enter_number = None
 
-        attach = {}
+        # 两条优先路线独立选填，不能把所有槽位都列为必填字段。
         try:
-            attach = parse_attach(
-                context,
-                argv,
-                "level_one",
-                "level_one_number",
-                "level_two",
-                "level_two_number",
-            )
-
-            def f(s: str):
-                key: str = attach[f"level_{s}"]
-                key = key.replace("路线", "")
-                value: int = attach[f"level_{s}_number"]
-
-                # 校验
-                if key == "":
-                    log.debug(f"{node_name} key为空 跳过 {s}")
-                elif value == "":  # INFO 输入为空时转换结果为空字符串
-                    log.warn(f"请检查武装押运配置 是否忘记填写 {s} 的站点数字")
-                elif key not in _ROUTE:
-                    log.warn(f"非法的路线名称 {key}")
-                elif value > _ROUTE[key]:
-                    log.warn(f"非法的路线站点 {key}:{value}")
-                else:
-                    # 转换数据
-                    if key in _targets.keys():
-                        _targets[key].append(value)
-                    else:
-                        _targets[key] = [value]
-
-            f("one")
-            f("two")
+            attach = parse_attach(context, argv)
+            if not isinstance(attach, dict):
+                raise ValueError("attach 必须是对象")
         except Exception as e:
-            log.debug(f"{node_name} 解析attach失败: {e!r}")
-            log.warn(f"解析attach失败 配置的优先选择路线将不生效")
+            log.warn(f"{node_name} 读取优先路线失败，使用默认路线: {e!r}")
+            attach = {}
+
+        for slot in _PRIORITY_SLOTS:
+            field = f"level_{slot}"
+            route = attach.get(field)
+            if route is None:
+                continue
+            if not isinstance(route, str):
+                log.warn(f"{node_name} 跳过 {field}：非法路线名 {route!r}")
+                continue
+            route = route.strip()
+            if not route or route == f"{{{field}}}":
+                continue
+            route = route.replace("路线", "").strip()
+            if route not in _ROUTE:
+                log.warn(f"{node_name} 跳过 {field}：未知路线 {route!r}")
+                continue
+
+            # 兼容旧配置中的数字字符串，不把布尔值或小数转成站号。
+            number = attach.get(f"{field}_number")
+            if isinstance(number, str):
+                number = number.strip()
+                if number.isdecimal():
+                    try:
+                        number = int(number)
+                    except ValueError:
+                        log.warn(f"{node_name} 跳过 {field}：站号过长")
+                        continue
+            if type(number) is not int or not 1 <= number <= _ROUTE[route]:
+                log.warn(
+                    f"{node_name} 跳过 {field}：{route} 站号 {number!r} 无效，"
+                    f"应为 1 至 {_ROUTE[route]}"
+                )
+                continue
+            _targets.setdefault(route, []).append(number)
 
         # 识别派遣数
         r = _get_train_status_number(context, argv.image, (331, 129, 60, 53))
