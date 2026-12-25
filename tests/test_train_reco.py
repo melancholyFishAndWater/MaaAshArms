@@ -18,7 +18,7 @@ def test_acceptable_when_any_free(monkeypatch):
     monkeypatch.setattr(
         train,
         "_train_list",
-        [SimpleNamespace(stutus="busy"), SimpleNamespace(stutus="rewardable")],
+        [SimpleNamespace(status="busy"), SimpleNamespace(status="rewardable")],
     )
 
     assert (
@@ -32,7 +32,7 @@ def test_acceptable_when_any_free(monkeypatch):
 
 def test_not_acceptable_when_all_busy(monkeypatch):
     ctx, calls = _ctx()
-    monkeypatch.setattr(train, "_train_list", [SimpleNamespace(stutus="busy")])
+    monkeypatch.setattr(train, "_train_list", [SimpleNamespace(status="busy")])
 
     assert (
         train.TrainBranchAcceptableReco().analyze(

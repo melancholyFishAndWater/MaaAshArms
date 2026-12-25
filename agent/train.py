@@ -48,12 +48,12 @@ _ROUTE_LIST: list[str] = list(_ROUTE.keys())
 
 # 列车类
 class _Train:
-    def __init__(self, stutus: _TrainStatus, route: str | Literal["unknow"]) -> None:
-        self.stutus: _TrainStatus = stutus
-        self.route: str | Literal["unknow"] = route
+    def __init__(self, status: _TrainStatus, route: str | Literal["unknown"]) -> None:
+        self.status: _TrainStatus = status
+        self.route: str | Literal["unknown"] = route
 
     def __str__(self) -> str:
-        return f"列车 id:{id(self)} 状态:{self.stutus} 路线:{self.route}"
+        return f"列车 id:{id(self)} 状态:{self.status} 路线:{self.route}"
 
 
 # 移动火车路线列表
@@ -150,7 +150,7 @@ class TrainStopAllBusyReco(CustomRecognition):
             return
 
         # 判断
-        if all(i.stutus == "busy" for i in _train_list):
+        if all(i.status == "busy" for i in _train_list):
             log.info(f"{len(_train_list)}列列车忙碌，全部忙碌，任务结束")
             return DEFAULT_HIT_BOX
 
@@ -211,13 +211,13 @@ class TrainClickGoButtonSuccessAct(CustomAction):
     ) -> CustomAction.RunResult | bool:
         # 校验当前路线是否发车
         is_busy = len(_train_list) > 0 and any(
-            i.stutus == "busy" and i.route == _current_info_name for i in _train_list
+            i.status == "busy" and i.route == _current_info_name for i in _train_list
         )
         if is_busy:
             log.debug(f"{argv.node_name} 警告 列车对象列表中目标对象已发车")
             log.debug(f"{argv.node_name} {_current_info_name} 已发车")
 
-        first = next((i for i in _train_list if i.stutus == "acceptable"), None)
+        first = next((i for i in _train_list if i.status == "acceptable"), None)
 
         # 判断是否 None
         if first is None:
@@ -226,7 +226,7 @@ class TrainClickGoButtonSuccessAct(CustomAction):
             _log_train_list()
             _train_list.append(first)
         else:
-            first.stutus = "busy"
+            first.status = "busy"
             first.route = _current_info_name
 
         log.info(f"路线 {_current_info_name} 发车成功")
@@ -239,7 +239,7 @@ class TrainGetRewardSuccessAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        first = next((i for i in _train_list if i.stutus == "rewardable"), None)
+        first = next((i for i in _train_list if i.status == "rewardable"), None)
 
         # 判断
         if first is None:
@@ -248,7 +248,7 @@ class TrainGetRewardSuccessAct(CustomAction):
             _log_train_list()
             _train_list.append(first)
         else:
-            first.stutus = "acceptable"
+            first.status = "acceptable"
 
         log.info("领取列车奖励成功")
         return True
@@ -265,7 +265,7 @@ class TrainProbeStatusReco(CustomRecognition):
         context: Context,
         image: ndarray,
         roi: tuple[int, int, int, int],
-        stutus: _TrainStatus,
+        status: _TrainStatus,
     ):
         """识别路线名字，并添加列车到列表中
 
@@ -273,7 +273,7 @@ class TrainProbeStatusReco(CustomRecognition):
             context (Context): 上下文
             image (ndarray): 图像
             roi (tuple[int, int, int, int]): roi
-            stutus (_TrainStatus): 列车状态
+            status (_TrainStatus): 列车状态
         """
 
         name_result = ocr(
@@ -282,10 +282,10 @@ class TrainProbeStatusReco(CustomRecognition):
             image,
         )
         if name_result is None:
-            log.warn(f"路线名识别失败，按 unknow 记录该 {stutus} 列车")
-            _train_list.append(_Train(stutus, "unknow"))
+            log.warn(f"路线名识别失败，按 unknown 记录该 {status} 列车")
+            _train_list.append(_Train(status, "unknown"))
             return
-        _train_list.append(_Train(stutus, name_result.text.replace("路线", "")))
+        _train_list.append(_Train(status, name_result.text.replace("路线", "")))
 
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
@@ -387,14 +387,14 @@ class TrainProbeStatusReco(CustomRecognition):
 
         # 补充未出发列车
         for i in range(max_ - len(_train_list)):
-            _train_list.append(_Train("acceptable", "unknow"))
+            _train_list.append(_Train("acceptable", "unknown"))
 
         # 获取识别结果
         t_a, t_b, t_r = 0, 0, 0
         for i in _train_list:
-            if i.stutus == "acceptable":
+            if i.status == "acceptable":
                 t_a += 1
-            elif i.stutus == "busy":
+            elif i.status == "busy":
                 t_b += 1
             else:
                 t_r += 1
@@ -585,7 +585,7 @@ class TrainBranchRewardableReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
-        if any(i.stutus == "rewardable" for i in _train_list):
+        if any(i.status == "rewardable" for i in _train_list):
             context.clear_hit_count("TrainInfoMover")
             return DEFAULT_HIT_BOX
 
@@ -599,7 +599,7 @@ class TrainBranchAcceptableReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
-        if any(i.stutus != "busy" for i in _train_list):
+        if any(i.status != "busy" for i in _train_list):
             context.clear_hit_count("TrainInfoMover")
             return DEFAULT_HIT_BOX
 
@@ -685,7 +685,7 @@ class TrainProbeAcceptInfoButtonReco(CustomRecognition):
                     log.debug(f"{node_name} 识别路线箭头失败")
 
             # 若路线繁忙 跳过此路线
-            if any(text in i.route and i.stutus == "busy" for i in _train_list):
+            if any(text in i.route and i.status == "busy" for i in _train_list):
                 log.debug(f"{node_name} 路线繁忙，跳过路线: {text}")
                 continue
 
@@ -723,7 +723,7 @@ class TrainProbeAcceptInfoButtonReco(CustomRecognition):
                 continue
 
             # 路线正在忙碌 匹配下一个
-            if any(j.stutus == "busy" and j.route == i for j in _train_list):
+            if any(j.status == "busy" and j.route == i for j in _train_list):
                 log.debug(f"{node_name} 路线 {i} 未抵达，匹配下一个")
                 continue
 
