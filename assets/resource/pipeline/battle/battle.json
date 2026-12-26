@@ -387,7 +387,6 @@
         "desc": "等待战斗直到结束",
         "recognition": "Or",
         "any_of": [
-            "BattleProbeTips",
             "BattleProbeLoading",
             "BattleProbeNow",
             "BattleProbeWin"
