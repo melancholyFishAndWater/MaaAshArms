@@ -586,6 +586,15 @@ def guard_dest(dest: Path) -> None:
     cwd = Path.cwd().resolve()
     if resolved == cwd or cwd.is_relative_to(resolved):
         raise SetupError(f"--dest 会覆盖当前工作目录或其上层目录：{resolved}")
+    repo_root = Path(__file__).resolve().parents[2]
+    if resolved == repo_root or repo_root.is_relative_to(resolved):
+        raise SetupError(f"--dest 会覆盖仓库根或其上层目录：{resolved}")
+    source_dirs = [
+        repo_root / name
+        for name in ("agent", "assets", "tools", "tests", "docs", ".github", "Android", "deps")
+    ]
+    if any(resolved == path or resolved.is_relative_to(path) for path in source_dirs):
+        raise SetupError(f"--dest 不能指向仓库源码目录：{resolved}")
 
 
 def main(argv: list[str] | None = None) -> int:
