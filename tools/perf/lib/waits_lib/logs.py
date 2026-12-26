@@ -623,10 +623,8 @@ def scan_file(
                 continue
             ts_text, _level, px, tx, _file, func, raw_body = match.groups()
             ts = parse_ts(ts_text)
-            if since is not None and ts < since:
-                continue
-            if until is not None and ts > until:
-                continue
+            # 时间窗不能在这里按行砍：WaitFreezes 的 Starting 可能早于 --since，
+            # 结束事件可能晚于 --until；先按完整事件流配对，最后再按窗口起止筛。
             result.matched += 1
             if result.first_ts is None:
                 result.first_ts = ts
@@ -684,6 +682,19 @@ def scan_file(
                 continue
 
     result.unclosed = len(open_wf)
+    if since is not None or until is not None:
+        lo = since or datetime.min
+        hi = until or datetime.max
+        result.windows = [
+            window
+            for window in result.windows
+            if window.start <= hi and window.end >= lo
+        ]
+        result.delays = [
+            record
+            for record in result.delays
+            if lo <= record.ts <= hi
+        ]
     return result
 
 

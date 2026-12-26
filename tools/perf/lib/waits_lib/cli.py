@@ -222,6 +222,14 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     settings, modules, config_warnings = load_pipeline(Path(args.pipeline_dir))
     warnings.extend(config_warnings)
     if not settings:
+        explicit = {
+            token.split("=", 1)[0]
+            for token in (sys.argv[1:] if argv is None else argv)
+            if token.startswith("--")
+        }
+        if "--pipeline-dir" in explicit:
+            log.error("当前 pipeline 没读到节点：%s", args.pipeline_dir)
+            return 2
         warnings.append(f"当前 pipeline 没读到节点：{args.pipeline_dir}")
     try:
         json_nodes, target_warnings = resolve_json_nodes(

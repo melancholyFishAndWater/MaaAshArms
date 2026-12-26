@@ -31,6 +31,9 @@ class FileStats:
     hits: int = 0
     misses: int = 0
     hangs: int = 0
+    # 成功派发的窗口总时长（含前面串起来的空转轮）超过 --max-ms：dispatch 本身没超时，
+    # 既不算 hangs 也不是 miss，必须单独计数，否则头部三类之和会小于派发数。
+    window_dropped: int = 0
     skipped: int = 0
     span: tuple[datetime, datetime] | None = None
     baseline: Baseline | None = None
@@ -96,12 +99,13 @@ def collect(
                 item.hangs += 1
             elif not dispatch.ok:
                 item.misses += 1
-        item_windows = [
-            window
-            for window in chain_windows(dispatches)
-            if window.ms <= max_ms
-        ]
+        windows = chain_windows(dispatches)
+        item_windows = [window for window in windows if window.ms <= max_ms]
         item.hits = len(item_windows)
+        # 剩余没归入 hit/miss/hang 的，是窗口总时长超过 max、但派发本身没超时的成功派发。
+        item.window_dropped = max(
+            0, item.dispatches - item.hits - item.misses - item.hangs
+        )
         all_windows.extend(item_windows)
         stats.append(item)
     return stats, all_windows
@@ -170,7 +174,8 @@ def print_report(report: Report) -> dict[str, object]:
     for item in report.files:
         print(
             f"文件：{item.path}  派发 {item.dispatches}（命中 {item.hits}，"
-            f"未命中轮 {item.misses}，剔除 >{report.max_ms} ms {item.hangs}）"
+            f"未命中轮 {item.misses}，剔除 >{report.max_ms} ms {item.hangs}，"
+            f"窗口超限 {item.window_dropped}）"
         )
         if item.span is not None:
             start, end = item.span

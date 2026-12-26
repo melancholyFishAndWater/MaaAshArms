@@ -47,7 +47,7 @@ python tools/perf/cli.py rounds --selftest
 一次实测（`debug/maafw.log`）：
 
 ```
-文件：debug\maafw.log  派发 54（命中 52，未命中轮 2，剔除 >10000 ms 0）
+文件：debug\maafw.log  派发 54（命中 52，未命中轮 2，剔除 >10000 ms 0，窗口超限 0）
       时间 2026-11-02 15:03 → 2026-11-05 15:39
       基线 时间点 f7959833（附近没有「资源版本」标记，按会话起点的 git 修订）
       改过 1 个派发者：EntrustBranchChapter（只标注，时长仍计入）

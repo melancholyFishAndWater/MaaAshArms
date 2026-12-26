@@ -37,6 +37,7 @@ from .logs import (
     percentile,
     weighted,
 )
+from .scope import mfa_log_files
 
 from .report import build_report, print_report
 
@@ -325,6 +326,8 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         )
         return 2
     pipeline = scoped if modules else pipeline
+    if args.mfa_log and not mfa_log_files([Path(args.mfa_log)]):
+        log.warning("--mfa-log 没有找到 log-*.log：%s（基线将退回时间点）", args.mfa_log)
 
     try:
         report = build_report(
@@ -359,6 +362,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                             "hits": item.hits,
                             "misses": item.misses,
                             "hangs": item.hangs,
+                            "window_dropped": item.window_dropped,
                             "skipped": item.skipped,
                             "span": (
                                 [
