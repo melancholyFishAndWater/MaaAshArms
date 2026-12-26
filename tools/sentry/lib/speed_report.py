@@ -238,6 +238,27 @@ def _release_labels(rows: Sequence[dict]) -> dict[str, str]:
             for label, releases in groups.items() for release in releases}
 
 
+def _unparseable_releases(rows: Sequence[dict]) -> tuple[str, ...]:
+    """输入里 `version_label()` 解析不出的 release（去重、排序）。
+
+    这些行不会进 `cells`，以前连 `skipped_versions` 里都没有——整版数据静默消失。
+    """
+    names: set[str] = set()
+    for row in rows:
+        release = row.get("release")
+        task = row.get("description")
+        if (
+            isinstance(release, str)
+            and release
+            and isinstance(task, str)
+            and task
+            and not _is_system_row(task)
+            and version_label(release) is None
+        ):
+            names.add(release)
+    return tuple(sorted(names))
+
+
 def parse_duration_rows(
     rows: Sequence[dict], *, population: str = "completed", dedupe: bool = True
 ) -> dict[tuple[str, str], SpeedCell]:
@@ -349,6 +370,13 @@ def build_speed_report(
     all_versions, skipped = sort_versions(cells)
     versions = all_versions[-last:] if last > 0 else all_versions
 
+    # `--last` 截掉的版本里只有旧数据的任务不能留空行 / 计入样本密度。
+    visible_versions = set(versions)
+    tasks = [
+        task for task in tasks
+        if any((task, version) in cells for version in visible_versions)
+    ]
+
     kept = {
         (task, version): cell
         for (task, version), cell in cells.items()
@@ -367,7 +395,7 @@ def build_speed_report(
         noise_factor=noise_factor,
         compare_min_count=compare_min_count,
         compares=compares,
-        skipped_versions=skipped,
+        skipped_versions=tuple(sorted(set(skipped) | set(_unparseable_releases(rows)))),
         population=population,
         excluded=tuple(excluded),
         duplicate_rows_removed=original_count - len(rows),

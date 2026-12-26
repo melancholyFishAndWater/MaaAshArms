@@ -875,12 +875,12 @@ def hook_mode(args: argparse.Namespace) -> int:
         return 0
     if not org:
         warn("没有 organization slug（--org / SENTRY_ORG / config.json target），跳过写远端")
-        return 0
+        return 1
     if not token:
         token, token_source = resolve_token()
     if not token:
         warn("拿不到 Sentry token（env / sentry auth token / cli.db 都没有），跳过写远端")
-        return 0
+        return 1
     if not args.status:
         # 离线 apply 只跳过 ignored（有意"不修"的状态不能被 resolved 覆盖），已 resolved 的仍
         # 幂等重写一次：issue 可能被 Sentry 自动 reopened，跳过就会漏关。
@@ -903,7 +903,8 @@ def hook_mode(args: argparse.Namespace) -> int:
             groups=known_groups,
         )
     say(f"本次处理 {len(done)}/{len(targets)}")
-    return 0
+    # 手动 `--apply` 要让脚本能判别失败；pre-push hook 脚本自己最后 `exit 0`，不受影响。
+    return 0 if len(done) == len(targets) else 1
 
 
 def install_hook(apply: bool, force: bool) -> int:
@@ -1047,7 +1048,7 @@ def main(argv: Sequence[str] | None = None, prog: str | None = None) -> int:
         return print_check(args)
     try:
         return hook_mode(args)
-    # pre-push 恒 exit 0：任何异常都不得阻断推送
+    # pre-push 场景恒 exit 0：hook 脚本自己最后 `exit 0`，这里只让手动 `--apply` 能判别失败
     except Exception as exc:  # noqa: BLE001
-        warn(f"hook 内部异常，已忽略：{exc}")
-        return 0
+        warn(f"issue-resolve 内部异常：{exc}" if args.apply else f"hook 内部异常，已忽略：{exc}")
+        return 1 if args.apply else 0

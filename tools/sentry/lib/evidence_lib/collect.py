@@ -243,6 +243,24 @@ def collect(
         notes.append(
             f"没有日志（logs.status={issue.evidence.get('logs_status') or '未知'}）"
         )
+    if do_log and existing_log and not reused and not got_log:
+        # 事件变了，但新事件没有可下载的日志（logs.status 不是 captured / 没有 trace_id）：
+        # 旧日志是上一次事件的证据，不能继续留在清单里冒充当前事件（清单的 event.id 已变）。
+        stale_path = directory / existing_log
+        try:
+            stale_path.unlink()
+            notes.append(
+                f"事件已变化，但新事件没有可下载的日志"
+                f"（logs.status={issue.evidence.get('logs_status') or '未知'}）："
+                f"已删除旧日志 {existing_log}"
+            )
+        except OSError as exc:
+            notes.append(
+                f"事件已变化，但新事件没有可下载的日志，且旧日志 {existing_log} 删不掉（{exc}）；"
+                "它不属于当前事件，不要拿它画图"
+            )
+        existing_log = None
+        recorded.pop("trace", None)
     if not got_log and isinstance(recorded.get("trace"), dict):
         # 复用时保留上一趟的 trace 账（行数/去重/标记），别让清单里那几项变空
         trace_meta = dict(recorded["trace"])

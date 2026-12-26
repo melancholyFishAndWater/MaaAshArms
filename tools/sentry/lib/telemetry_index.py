@@ -621,16 +621,25 @@ def match(
         for cand in candidates:
             tier = ""
             detail = ""
-            gap: float | None = None
-            if (
+            gap = _gap_seconds(card, cand)
+            ids_match = (
                 cand.task_id is not None
                 and cand.node_id is not None
                 and cand.task_id == card.failure_task_id
                 and cand.node_id == card.failure_node_id
-            ):
+            )
+            if ids_match and gap is not None and gap <= limit:
                 tier, detail = "high", "task_id + node_id 全等"
-                # 同一级别里用时间差排序：同一次运行可能有多个失败都精确对上
-                gap = _gap_seconds(card, cand)
+            elif ids_match:
+                # task_id / node_id 是进程内计数器，跨运行会重复：只有时间落在 gap_days
+                # 窗口内才算高置信，否则旧卡片会把 release 基线和产物命名带错。
+                tier = "mid"
+                detail = (
+                    "task_id + node_id 全等，但卡片没有时间，无法确认时间邻近"
+                    if gap is None
+                    else f"task_id + node_id 全等但时间差 {_fmt_gap(gap)}，"
+                    f"超过 {gap_days} 天窗口（降为中置信）"
+                )
             elif card.node_name and cand.name == card.node_name:
                 # 通用兜底节点（BaseTaskStopError / BaseErrorNext / BaseProbeConfirm）被多个
                 # 任务共用：只有节点名对得上不够，失败任务的入口名也要跟标题里的任务名一致

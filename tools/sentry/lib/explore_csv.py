@@ -64,6 +64,7 @@ from tools.drawing.lib.flow_from_log import (
     NODE_DONE_RE,
     TRUNCATION_HEADS,
     parse_log,
+    parse_nextlist,
     parse_ts,
 )
 
@@ -310,29 +311,41 @@ def _task_rows(parsed, lines: Sequence[str]) -> list[dict[str, Any]]:
     `stalled_at` 是"连续 ≥ STALL_MISS_MIN 次未命中、其间没有任何 node done"那一段的起点：`200000167`
     在 09:39:23–42 空了 19 秒、只有 2 步 node done，默认窗口根本看不出这段，靠这个字段才认得出。
     """
-    by_task: dict[int, list[Any]] = {}
+    by_task: dict[tuple[str, int], list[Any]] = {}
     for step in parsed.steps:
         if step.task_id is not None:
-            by_task.setdefault(step.task_id, []).append(step)
-    ends: dict[int, bool] = {}
-    end_ts: dict[int, Any] = {}
-    for ts, _entry, task_id, ret, _px in parsed.task_ends:
-        ends[task_id] = ret
-        end_ts[task_id] = ts
-    nl_first: dict[int, Any] = {}
-    nl_last: dict[int, Any] = {}
-    for (tid, _name), stat in parsed.nextlist_stats.items():
-        if tid is None or stat.first_ts is None or stat.last_ts is None:
+            by_task.setdefault((step.px, step.task_id), []).append(step)
+    ends: dict[tuple[str, int], bool] = {}
+    end_ts: dict[tuple[str, int], Any] = {}
+    for ts, _entry, task_id, ret, px in parsed.task_ends:
+        ends[(px, task_id)] = ret
+        end_ts[(px, task_id)] = ts
+    # NextList 的汇总账按 (task_id, name) 存、不带 Px；这里直接从原文行重算一份带 px 的边界，
+    # 否则同一 task_id 在两个进程里各跑一次时窗口会被拼在一起。
+    nl_first: dict[tuple[str, int], Any] = {}
+    nl_last: dict[tuple[str, int], Any] = {}
+    for raw in lines:
+        if "Node.NextList" not in raw:
             continue
-        nl_first[tid] = min(nl_first.get(tid, stat.first_ts), stat.first_ts)
-        nl_last[tid] = max(nl_last.get(tid, stat.last_ts), stat.last_ts)
+        m = LINE_RE.match(raw.rstrip("\n"))
+        if m is None:
+            continue
+        record = parse_nextlist(
+            m.group("msg"), parse_ts(m.group("ts")), m.group("px")
+        )
+        if record is None or record.task_id is None:
+            continue
+        key = (record.px, record.task_id)
+        nl_first[key] = min(nl_first.get(key, record.ts), record.ts)
+        nl_last[key] = max(nl_last.get(key, record.ts), record.ts)
 
     misses = sorted((a for a in parsed.attempts if a.kind == "miss"), key=lambda a: a.ts)
     rows: list[dict[str, Any]] = []
-    for task_id, steps in sorted(by_task.items(), key=lambda kv: -len(kv[1])):
-        lo = min([min(s.ts for s in steps)] + ([nl_first[task_id]] if task_id in nl_first else []))
-        hi = max([max(s.ts for s in steps), end_ts.get(task_id, max(s.ts for s in steps))]
-                 + ([nl_last[task_id]] if task_id in nl_last else []))
+    for (px, task_id), steps in sorted(by_task.items(), key=lambda kv: -len(kv[1])):
+        key = (px, task_id)
+        lo = min([min(s.ts for s in steps)] + ([nl_first[key]] if key in nl_first else []))
+        hi = max([max(s.ts for s in steps), end_ts.get(key, max(s.ts for s in steps))]
+                 + ([nl_last[key]] if key in nl_last else []))
         in_window = [a for a in misses if lo <= a.ts <= hi]
         # 连续未命中的段：段与段之间必然隔着一次 node done，所以按"两步之间有没有 node done"切
         step_ts = sorted(s.ts for s in steps)
@@ -347,12 +360,13 @@ def _task_rows(parsed, lines: Sequence[str]) -> list[dict[str, Any]]:
             runs.append(current)
         best = max(runs, key=len) if runs else []
         rows.append({
+            "px": px,
             "task_id": task_id,
             "node_done": len(steps),
             "first_ts": min(s.ts for s in steps).isoformat(timespec="milliseconds"),
             "last_ts": max(s.ts for s in steps).isoformat(timespec="milliseconds"),
-            "ended": task_id in ends,
-            "end_ret": ends.get(task_id),
+            "ended": key in ends,
+            "end_ret": ends.get(key),
             "drawable": bool(steps),
             "window": [lo.isoformat(timespec="milliseconds"), hi.isoformat(timespec="milliseconds")],
             "misses": len(in_window),
@@ -550,8 +564,9 @@ def format_report(inventory: dict[str, Any], *, log_path: Path | None, json_path
     if tasks:
         print("\n任务（按 node done 数排）", file=output)
         report_common.write_console_table(
-            ("task_id", "node done", "开始", "结束", "结束结果", "可画"),
+            ("px", "task_id", "node done", "开始", "结束", "结束结果", "可画"),
             [(
+                task.get("px", ""),
                 str(task["task_id"]),
                 str(task["node_done"]),
                 task["first_ts"][11:23],
@@ -560,7 +575,7 @@ def format_report(inventory: dict[str, Any], *, log_path: Path | None, json_path
                 "是" if task["drawable"] else "否",
             ) for task in tasks],
             output,
-            right_aligned={1},
+            right_aligned={2},
         )
     else:
         print("\n没有按 task 分组的 node done 记录", file=output)
@@ -588,9 +603,13 @@ def format_report(inventory: dict[str, Any], *, log_path: Path | None, json_path
     if log_path and tasks:
         print("\n下一步（绘制）：", file=output)
         for task in [t for t in tasks if t["drawable"]][:3]:
-            out = log_path.with_name(f"{log_path.stem}_{task['task_id']}.png")
+            px_part = f"_{task.get('px', '')}" if task.get("px") else ""
+            out = log_path.with_name(
+                f"{log_path.stem}{px_part}_{task['task_id']}.png"
+            )
+            pid_arg = f" --pid {task['px']}" if task.get("px") else ""
             print(f"  python tools/drawing/cli.py flow {_display(log_path)} "
-                  f"--task-id {task['task_id']} --out {_display(out)}", file=output)
+                  f"--task-id {task['task_id']}{pid_arg} --out {_display(out)}", file=output)
     for note in inventory["notes"]:
         print(f"提示：{note}", file=sys.stderr)
 

@@ -102,7 +102,7 @@ def extract_candidates(log: Any) -> list[FailureCandidate]:
                 j = {}
             name = str(j.get("name") or "")
             tid = _as_int(j.get("task_id"))
-            key = (name, j.get("node_id"), j.get("task_id"))
+            key = (name, j.get("node_id"), j.get("task_id"), ts)
             if name and key not in seen:
                 seen.add(key)
                 cands.append(
@@ -118,7 +118,7 @@ def extract_candidates(log: Any) -> list[FailureCandidate]:
             continue
         m = PIPE_FAILED_NAME_RE.search(raw)
         if m:
-            key = (m.group(1), None, None)
+            key = (m.group(1), None, None, ts)
             if key not in seen:
                 seen.add(key)
                 cands.append(
@@ -130,7 +130,7 @@ def extract_candidates(log: Any) -> list[FailureCandidate]:
         for pattern in MARKER_RES:
             mm = pattern.search(raw)
             if mm:
-                key = (mm.group(1), None, None)
+                key = (mm.group(1), None, None, ts)
                 if key not in seen:
                     seen.add(key)
                     cands.append(

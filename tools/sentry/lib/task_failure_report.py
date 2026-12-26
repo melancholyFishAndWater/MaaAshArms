@@ -626,7 +626,16 @@ def collect_report(
                 measurements[optional] = artifact.get(optional)
         effective_release = release
         if effective_release is None:
-            candidates = {
+            # 自动选版本只看任务数据：runtime_os / run_failed 等别的 measurement 可能有
+            # 更新的 release，却没有 task_total/task_status 行，选出来只会是一张空表。
+            task_releases = {
+                str(row["release"])
+                for name in ("task_total", "task_status")
+                for row in measurements.get(name, [])
+                if isinstance(row.get("release"), str)
+                and release_version_key(str(row["release"])) is not None
+            }
+            candidates = task_releases or {
                 str(row["release"])
                 for rows in measurements.values()
                 for row in rows
@@ -637,6 +646,26 @@ def collect_report(
                     f"工件 {artifact.path} 里没有可解析出版本号的 release，无法确定分析目标；"
                     "请用 --release 显式指定。"
                 )
+            # 离线也要兑现 --min-users：有 release_users 就按它筛候选版本；
+            # 全不达标时和在线路径一样放宽到 0 位（并提示），不直接失败。
+            threshold = CONFIG.min_release_unique_users if min_users is None else min_users
+            if threshold > 0 and "release_users" in artifact.measurements:
+                user_rows = artifact.get("release_users")
+                users: dict[str, int] = {}
+                for row in user_rows:
+                    rel = row.get("release")
+                    count = row.get("_count_user", row.get("count_unique(user)"))
+                    if isinstance(rel, str) and isinstance(count, int):
+                        users[rel] = max(users.get(rel, 0), count)
+                qualified = {rel for rel in candidates if users.get(rel, 0) >= threshold}
+                if qualified:
+                    candidates = qualified
+                else:
+                    show_progress(
+                        f"[提示] 工件里没有达到 {threshold} 位独立用户的候选版本，已放宽到 0 位；"
+                        "可用 --release 显式指定。",
+                        quiet=quiet,
+                    )
             effective_release = max(candidates, key=lambda item: release_version_key(item) or (0, 0, 0, 0, 0))
             show_progress(f"工件推断版本来自 release: {effective_release}", quiet=quiet)
         return build_report(

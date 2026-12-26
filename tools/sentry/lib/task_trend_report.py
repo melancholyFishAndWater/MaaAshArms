@@ -173,6 +173,14 @@ def discover_versions(
     filtered_labels: dict[tuple[int, int, int, int, int], str] = {}
     saw_user_count = False
 
+    def _user_count(row: dict[str, Any]) -> int | None:
+        value = row.get("_count_user", row.get("count_unique(user)"))
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+    # `--min-users 0` 这类查询 / 被采样的工件会让所有 _count_user 都是 0：
+    # 那不是“没用户”，而是没有用户口径，回退用运行数当门槛。
+    has_user_counts = any((u := _user_count(row)) is not None and u > 0 for row in rows)
+
     for row in rows:
         release = row.get("release")
         user_count = row.get("_count_user", row.get("count_unique(user)"))
@@ -186,7 +194,7 @@ def discover_versions(
 
         # 没有 user 口径的工件（例如只下了 task_total）用运行数代替用户数当门槛，
         # 否则任何版本都进不了候选。
-        if isinstance(user_count, int):
+        if has_user_counts and isinstance(user_count, int):
             saw_user_count = True
             effective = user_count
         else:
@@ -682,10 +690,12 @@ def collect_report(
     if artifact is not None:
         totals = artifact.get("task_total", "task-trend")
         statuses = artifact.get("task_status", "task-trend")
+        discovery_rows: list[dict[str, Any]] = []
         if "release_users" in artifact.measurements:
-            discovery_rows: list[dict[str, Any]] = list(artifact.get("release_users"))
-        else:
-            # 工件里没有 release_users 时，把任务行里同一 release 的运行数相加当版本门槛。
+            discovery_rows = list(artifact.get("release_users"))
+        if not discovery_rows:
+            # 工件里没有 release_users（或查询返回 0 行——用户字段不可用/被采样）时，
+            # 把任务行里同一 release 的运行数相加当版本门槛。
             per_release: dict[str, int] = defaultdict(int)
             for row in totals:
                 release = row.get("release")
@@ -788,12 +798,35 @@ def collect_report(
     # Sentry 里的 `span.description` 是 `interface.json` 的 `name`（`Train`），而用户按面板
     # 文字筛（`武装押运`）或按入口筛（`TaskTrain`）。不先翻成 name，查询过滤本身就查不到行
     # （实测：15 个版本整列「暂无样本」）。
-    alias = task_alias_map().get(task_filter.strip().casefold(), "") if task_filter else ""
-    query_task = alias or (task_filter or "")
-    query_filter = f'span.description:"{query_task}"' if query_task else ""
+    # 在线 `--task` 的模糊片段也要先解析：把原始串塞进精确短语查询会把整表查空，
+    # 而真正的 `resolve_task_name()` 原本只在数据返回之后跑（那时代选池已经是空的）。
+    query_task = ""
     shown_filter: str | None = None
-    if task_filter and alias and alias.casefold() != task_filter.strip().casefold():
-        shown_filter = f"{task_filter}（{alias}）"
+    if task_filter:
+        alias = task_alias_map().get(task_filter.strip().casefold(), "")
+        if alias:
+            query_task = alias
+            if alias.casefold() != task_filter.strip().casefold():
+                shown_filter = f"{task_filter}（{alias}）"
+        else:
+            name_rows = explore(
+                sentry_command,
+                target=target,
+                period=period,
+                fields=("span.description",),
+                query="",
+                sort="-count_unique(trace)",
+                fresh=fresh,
+                verbose=verbose,
+                timeout_seconds=timeout_seconds,
+            )
+            pool = {
+                str(row.get("description"))
+                for row in name_rows
+                if isinstance(row.get("description"), str) and row.get("description")
+            }
+            query_task = resolve_task_name(task_filter, pool)
+    query_filter = f'span.description:"{query_task}"' if query_task else ""
     show_progress("[2/2] 查询各版本任务执行总量与结果分布", quiet=quiet)
     totals, statuses = explore_all(
         sentry_command,

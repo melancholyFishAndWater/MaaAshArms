@@ -120,8 +120,8 @@ temp/telemetry/issues/_snapshots/<代号>/<SHORT-ID>.json  ← 完整一代卡�
 
 | 级别 | 判据 | 实测（30 个真实证据包） |
 | --- | --- | --- |
-| 高 | `task_id` **且** `node_id` 全等 | 25/30 能精确对上 |
-| 中 | 节点名相同 + 时间差 ≤ `--telemetry-gap`（默认 3 天） | — |
+| 高 | `task_id` **且** `node_id` 全等，并且卡片时刻与失败时刻差 ≤ `--telemetry-gap`（默认 3 天） | 25/30 能精确对上 |
+| 中 | 节点名相同 + 时间差 ≤ `--telemetry-gap`；或 `task_id`/`node_id` 全等但超出时间窗（降级并说明原因） | — |
 | 低 | 只有节点名相同 | — |
 
 **一次运行经常产出多个失败事件**（同一个 `BaseTaskStopError` 一小时里失败 4 次），所以
