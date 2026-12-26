@@ -46,7 +46,9 @@ _number = 0
 # 最大委派次数
 _max = 0
 # 可领取奖励的时间
-_rewardable_by_timestamp = Store[str]("entrust_rewardable_by_timestamp", lambda: "0")
+_rewardable_by_timestamp: Store[str] = Store[str](
+    "entrust_rewardable_by_timestamp", lambda: "0"
+)
 
 
 def get_level_ocr(
