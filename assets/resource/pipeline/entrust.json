@@ -456,12 +456,26 @@
         ],
         "timeout": 12000, // INFO 按住会加速
         "next": [
-            "EntrustTouchUp"
+            "EntrustTouchUp",
+            "EntrustTouchUpOnce"
         ],
-        // // "auto_up": true,
-        "pressure": 1,
-        "on_error": [
-            "EntrustTouchUp2"
+        "auto_up": true
+    },
+    // 还是一次委派 重试
+    "EntrustTouchUpOnce": {
+        "desc": "[max] 还是一次",
+        "max_hit": 2,
+        "recognition": "TemplateMatch",
+        "template": "Entrust/Once.png",
+        "action": "TouchUp",
+        "roi": [
+            360,
+            626,
+            85,
+            63
+        ],
+        "next": [
+            "EntrustTouchDown"
         ]
     },
     // 松开加号
@@ -475,17 +489,6 @@
         "next": [
             "EntrustClickStart"
         ]
-    },
-    // 无条件松手
-    "EntrustTouchUp2": {
-        "desc": "无条件松手 然后开始委派",
-        "action": "TouchUp",
-        "next": [
-            "EntrustClickStart"
-        ],
-        "focus": {
-            "Node.Action.Succeeded": "警告，未识别到期望派遣数"
-        }
     },
     /* -------------------- 分支-指定次数 -------------------- */
     "EntrustBranchTouchPart": {
