@@ -109,15 +109,10 @@
     "MaintenanceClickCharacterType": {
         "desc": "[max] 点击角色类型处 弹信息确认",
         "max_hit": 10,
-        "recognition": "OCR",
-        "expected": [
-            "ARMS",
-            "Type",
-            "坦克",
-            "车",
-            "炮",
-            "机"
-        ],
+        "recognition": "TemplateMatch",
+        "template": "Maintenance/ArmsType.png",
+        "method": 10001,
+        "threshold": 0.9,
         "roi": [
             859,
             553,
