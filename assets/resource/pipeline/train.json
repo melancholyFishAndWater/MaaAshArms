@@ -558,8 +558,7 @@
         "recognition": "Custom",
         "custom_recognition": "TrainInfoMoverReco",
         "action": "Custom",
-        "custom_action": "TrainInfoMoverAct",
-        "post_wait_freezes": 1000
+        "custom_action": "TrainInfoMoverAct"
     },
     // 移动路线列表
     "TrainMoveUp": {

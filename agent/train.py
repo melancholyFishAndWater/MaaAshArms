@@ -211,7 +211,9 @@ class TrainClickGoButtonSuccessAct(CustomAction):
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
         if _current_info_name not in _ROUTE:
-            log.error(f"{argv.node_name} 发车后路线无效，无法登记: {_current_info_name!r}")
+            log.error(
+                f"{argv.node_name} 发车后路线无效，无法登记: {_current_info_name!r}"
+            )
             return False
 
         # 校验当前路线是否发车
@@ -249,7 +251,9 @@ class TrainGetRewardSuccessAct(CustomAction):
         if first is None:
             # 初始化可能漏识别列车。领奖后可重新派遣，尚未选择新的路线。
             if len(_train_list) >= 2:
-                log.error(f"{argv.node_name} 已有 {len(_train_list)} 辆列车但无可领奖对象，无法补建")
+                log.error(
+                    f"{argv.node_name} 已有 {len(_train_list)} 辆列车但无可领奖对象，无法补建"
+                )
                 _log_train_list()
                 return False
             log.warn(f"{argv.node_name} 未找到可领奖对象，补建一辆可派遣列车")
@@ -805,5 +809,7 @@ class TrainInfoMoverAct(CustomAction):
         else:
             r = _info_move_down(context)
             log.debug(f"{n_name} 下滑路线")
+
+        context.wait_freezes(time=1000, box=(30, 450, 218, 181))
 
         return r is not None and r.success
