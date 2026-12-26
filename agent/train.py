@@ -246,18 +246,25 @@ class TrainGetRewardSuccessAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        first = next((i for i in _train_list if i.status == "rewardable"), None)
+        # 1) 获取同名路线
+        first = next(
+            (i for i in _train_list if i.route == _current_info_name),
+            None,
+        )
 
+        # 2) 校验和更新
         if first is None:
             # 初始化可能漏识别列车。领奖后可重新派遣，尚未选择新的路线。
             if len(_train_list) >= 2:
                 log.error(
-                    f"{argv.node_name} 已有 {len(_train_list)} 辆列车但无可领奖对象，无法补建"
+                    f"{argv.node_name} 已有 {len(_train_list)} 辆列车但无目标对象，无法补建"
                 )
                 _log_train_list()
                 return False
-            log.warn(f"{argv.node_name} 未找到可领奖对象，补建一辆可派遣列车")
-            _train_list.append(_Train("acceptable", "unknown"))
+            log.debug(f"{argv.node_name} 未找到可领奖对象，补建一辆可派遣列车")
+            _train_list.append(_Train("acceptable", _current_info_name))
+        elif first.status == "rewardable":
+            log.debug(f"{argv.node_name} 找到可领奖对象，但状态为 rewardable")
         else:
             first.status = "acceptable"
 
