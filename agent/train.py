@@ -210,6 +210,10 @@ class TrainClickGoButtonSuccessAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
+        if _current_info_name not in _ROUTE:
+            log.error(f"{argv.node_name} 发车后路线无效，无法登记: {_current_info_name!r}")
+            return False
+
         # 校验当前路线是否发车
         is_busy = len(_train_list) > 0 and any(
             i.status == "busy" and i.route == _current_info_name for i in _train_list
@@ -242,12 +246,14 @@ class TrainGetRewardSuccessAct(CustomAction):
     ) -> CustomAction.RunResult | bool:
         first = next((i for i in _train_list if i.status == "rewardable"), None)
 
-        # 判断
         if first is None:
-            log.debug(f"{argv.node_name} 警告 列车对象列表中无目标对象")
-            first = _Train("busy", _current_info_name)
-            _log_train_list()
-            _train_list.append(first)
+            # 初始化可能漏识别列车。领奖后可重新派遣，尚未选择新的路线。
+            if len(_train_list) >= 2:
+                log.error(f"{argv.node_name} 已有 {len(_train_list)} 辆列车但无可领奖对象，无法补建")
+                _log_train_list()
+                return False
+            log.warn(f"{argv.node_name} 未找到可领奖对象，补建一辆可派遣列车")
+            _train_list.append(_Train("acceptable", "unknown"))
         else:
             first.status = "acceptable"
 
@@ -291,10 +297,11 @@ class TrainProbeStatusReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> Rect | None:
-        global _targets, _move_up, _can_not_enter_number
+        global _targets, _move_up, _can_not_enter_number, _current_info_name
         # 提取变量
         node_name = argv.node_name
         _targets.clear()
+        _current_info_name = ""
         _move_up = True
         _can_not_enter_number = None
 
@@ -448,6 +455,9 @@ class TrainEnterFormationReco(CustomRecognition):
         global _can_not_enter_number
         node_name = argv.node_name
         _can_not_enter_number = None
+        if _current_info_name not in _ROUTE:
+            # 交给 TrainStopInvalidRoute 显式失败，不能继续上滑或使用旧站号。
+            return None
         if (
             _targets
             and _current_info_name in _targets.keys()
@@ -547,6 +557,17 @@ class TrainEnterFormationReco(CustomRecognition):
             _can_not_enter_number = i_2 - 1
 
 
+@AgentServer.custom_recognition("TrainStopInvalidRouteReco")
+class TrainStopInvalidRouteReco(CustomRecognition):
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> list[int] | None:
+        if _current_info_name not in _ROUTE:
+            log.error(f"{argv.node_name} 当前列车路线无效: {_current_info_name!r}")
+            return DEFAULT_HIT_BOX
+        return None
+
+
 # 若当前判断的目标路线无法发车 返回box
 @AgentServer.custom_recognition("TrainProbeEnterFailedReco")
 class TrainProbeEnterFailedReco(CustomRecognition):
@@ -605,7 +626,9 @@ class TrainBranchAcceptableReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
+        global _current_info_name
         if any(i.status != "busy" for i in _train_list):
+            _current_info_name = ""
             context.clear_hit_count("TrainInfoMover")
             return DEFAULT_HIT_BOX
 

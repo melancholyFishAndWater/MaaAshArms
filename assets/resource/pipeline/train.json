@@ -302,10 +302,21 @@
         ],
         "next": [
             "TrainEnterFormation",
+            "TrainStopInvalidRoute",
             "TrainProbeEnterFailed",
             "[JumpBack]TrainMoveUp",
             "[JumpBack]BaseBranchError"
         ]
+    },
+    "TrainStopInvalidRoute": {
+        "desc": "[end] 当前列车路线无效",
+        "recognition": "Custom",
+        "custom_recognition": "TrainStopInvalidRouteReco",
+        "action": "Custom",
+        "custom_action": "BaseTaskStopErrorAct",
+        "focus": {
+            "Node.Action.Failed": "当前列车路线无效，无法选择站点"
+        }
     },
     // 无法进入编队页面
     "TrainProbeEnterFailed": {
@@ -323,6 +334,7 @@
         "post_wait_freezes": 1000, // INFO 等待进入编队页面的转场完成，防止在旧页面继续识别/点击；原值 3000
         "next": [
             "TrainBranchFormation",
+            "TrainStopInvalidRoute",
             "[JumpBack]BaseBranchError",
             "TrainEnterFormation"
         ]

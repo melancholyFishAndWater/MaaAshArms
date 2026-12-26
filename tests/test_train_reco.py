@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 import train
 from rect import DEFAULT_HIT_BOX
 
@@ -15,6 +17,7 @@ def _ctx():
 def test_acceptable_when_any_free(monkeypatch):
     """有一条不是 busy 就能发车，并复位 TrainInfoMover 的命中预算。"""
     ctx, calls = _ctx()
+    monkeypatch.setattr(train, "_current_info_name", "荒原")
     monkeypatch.setattr(
         train,
         "_train_list",
@@ -28,6 +31,7 @@ def test_acceptable_when_any_free(monkeypatch):
         is DEFAULT_HIT_BOX
     )
     assert calls == ["TrainInfoMover"]
+    assert train._current_info_name == ""
 
 
 def test_not_acceptable_when_all_busy(monkeypatch):
@@ -54,3 +58,54 @@ def test_not_acceptable_on_empty_list(monkeypatch):
         is None
     )
     assert calls == []
+
+
+def test_status_resets_route_even_when_count_missing(monkeypatch):
+    monkeypatch.setattr(train, "_current_info_name", "荒原")
+    monkeypatch.setattr(train, "_targets", {})
+    monkeypatch.setattr(train, "_move_up", False)
+    monkeypatch.setattr(train, "_can_not_enter_number", 3)
+    monkeypatch.setattr(train, "parse_attach", lambda *_: {})
+    monkeypatch.setattr(train, "_get_train_status_number", lambda *_: None)
+    arg = SimpleNamespace(node_name="TrainProbeStatus", image=None)
+    assert train.TrainProbeStatusReco().analyze(None, arg) is None
+    assert train._current_info_name == ""
+
+
+@pytest.mark.parametrize("route", ["", "不存在"])
+def test_invalid_route_stops_before_station_or_dispatch(monkeypatch, route):
+    monkeypatch.setattr(train, "_current_info_name", route)
+    monkeypatch.setattr(train, "_can_not_enter_number", 4)
+    arg = SimpleNamespace(node_name="TrainEnterFormation")
+    assert train.TrainEnterFormationReco().analyze(None, arg) is None
+    assert train._can_not_enter_number is None
+    assert train.TrainStopInvalidRouteReco().analyze(None, arg) is DEFAULT_HIT_BOX
+    assert train.TrainClickGoButtonSuccessAct().run(None, arg) is False
+    assert not train._train_list
+
+
+@pytest.mark.parametrize("size", [0, 1, 2, 3])
+def test_reward_recovery_only_adds_missing_train(monkeypatch, size):
+    monkeypatch.setattr(train, "_current_info_name", "荒原")
+    old = [train._Train("busy", "沙漠") for _ in range(size)]
+    train._train_list.extend(old)
+    arg = SimpleNamespace(node_name="TrainGetRewardSuccess")
+    assert train.TrainGetRewardSuccessAct().run(None, arg) is (size < 2)
+    assert len(train._train_list) == size + (size < 2)
+    assert train._train_list[:size] == old
+    if size < 2:
+        added = train._train_list[-1]
+        assert (added.status, added.route) == ("acceptable", "unknown")
+
+
+def test_reward_then_dispatch_at_capacity(monkeypatch):
+    monkeypatch.setattr(train, "_current_info_name", "荒原")
+    first = train._Train("rewardable", "冰原")
+    train._train_list.extend([first, train._Train("busy", "沙漠")])
+    arg = SimpleNamespace(node_name="TrainGetRewardSuccess")
+    assert train.TrainGetRewardSuccessAct().run(None, arg) is True
+    assert first.status == "acceptable"
+    assert train.TrainStopInvalidRouteReco().analyze(None, arg) is None
+    assert train.TrainClickGoButtonSuccessAct().run(None, arg) is True
+    assert (first.status, first.route) == ("busy", "荒原")
+    assert len(train._train_list) == 2
