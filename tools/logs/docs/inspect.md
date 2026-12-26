@@ -26,7 +26,7 @@ python tools/logs/cli.py inspect D:/Downloads/debug --view search --level ERR --
 标准输出为单个 JSON 对象：`schema_version`、`view`、`total`、`offset`、`limit`、`has_more`、`items`、`warnings`。`total` 是筛选后、分页前的条数；没有命中返回空数组和退出码 0，错误参数/不可读输入退出码 2。不要把空数组解释成任务正常。
 
 - `inventory`：逐文件大小、行数、内容时间范围和级别分布；`formats` 统计行格式，`client` 为 `MXU` / `MFA` / `mixed` / `unknown`，`client_evidence` 给出每类身份首个明确标志及原文行号。只识别本文件，不将相邻文件身份传播过来。`install_interface` 是日志同装 `interface.json` 的当前版本与 mtime；macOS 的 MXU 日志与安装根不在一起时为 null，不能把它当成这份日志运行时的版本。
-- `tasks`：逐源文件、进程和任务号列入口、起止时间、框架返回值 `framework_ret` 与 `node_done_count`。起止缺失保留空值，不补造。时间筛选按任务观测区间与查询窗口是否相交判断，节点数仍统计该文件中的完整任务记录。`source_lines` 最多列出 20 条原文定位，超出时以 `source_lines_truncated` 标记。任务索引读旧式 task-start/task-end/node-done 与事件总线 `Tasker.Task.Starting/Succeeded/Failed`；被导出截断到缺事件行的日志仍可能不完整，需用 search 或 flow 复核。
+- `tasks`：逐源文件、进程和任务号列入口、起止时间、框架返回值 `framework_ret` 与 `node_done_count`。起止缺失保留空值，不补造。时间筛选按任务观测区间与查询窗口是否相交判断，节点数仍统计该文件中的完整任务记录。`source_lines` 最多列出 20 条原文定位，超出时以 `source_lines_truncated` 标记。任务索引读旧式 task-start/task-end/node-done 与事件总线 `Tasker.Task.Starting/Succeeded/Failed`；同一次开始的旧式行与事件总线行（时间差 ≤1 秒）合并为一条、不再报“重复开始”，同一 `(Px, task_id)` 跨运行复用时按多个任务实例分开列。`node_done_count` 优先用旧式 node-done 行，只有事件总线的日志按 `Node.PipelineNode.Succeeded/Failed` 的 `task_id` 统计（只取 `EventDispatcher` 的 `OnEventNotify` 那一份，不重复计数）。被导出截断到缺事件行的日志仍可能不完整，需用 search 或 flow 复核。
 - `search`：每项有源文件 `path`、1 起算 `line`、时间、级别、进程、原文 `text`、截断标志 `truncated`；`--context N` 附带前后 N 行及其真实行号。上下文不是筛选命中，不应据此给当前任务归属。
 
 `--task-id` 是数值精确匹配，不会将 7 匹配到 71；搜索仅匹配行上明确出现的任务号，不把时间范围内所有识别/agent行都归给当前任务。`--node` 按完整 token 匹配，`Gift` 不匹配 `Gift2`；它是原文定位，不承诺该行代表节点执行。`--contains` 为区分大小写的字面子串。多个筛选按“且”叠加，多次 `--level` 按“或”。

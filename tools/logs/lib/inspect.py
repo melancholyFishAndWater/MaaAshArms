@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from tools.logs.lib.formats import (
-    LINE_RE, NODE_DONE_RE, TASKER_TASK_RE, TASK_END_RE, TASK_START_RE,
+    LINE_RE, NODE_DONE_RE, NODE_EVENT_RE, TASKER_TASK_RE, TASK_END_RE, TASK_START_RE,
 )
 
 from tools.logs.lib.headers import parse_header
@@ -249,59 +249,64 @@ def _inventory(path: Path, warnings: list[str]) -> dict[str, Any]:
 
 
 def _tasks(path: Path, rows: list[LogLine], args: argparse.Namespace, warnings: list[str]) -> list[dict[str, Any]]:
-    tasks: dict[tuple[str | None, int], dict[str, Any]] = {}
+    """按任务实例建任务清单。
+
+    同一 `(pid, task_id)` 可能被复用（重启后 task_id 从头分配）：每次开始单独建一条，
+    结束配给最近的未关闭实例；同一次开始的旧式 `task start:` 与事件总线
+    `Tasker.Task.Starting` 时间差 <= 1s 时合并，不再产生“重复开始”告警。
+    """
+    tasks: dict[tuple[str | None, int], list[dict[str, Any]]] = {}
+
+    def new_item(pid: str | None, tid: int) -> dict[str, Any]:
+        return {
+            "source": str(path), "pid": pid, "task_id": tid, "entry": None,
+            "start": None, "end": None, "framework_ret": None,
+            "node_done_count": 0, "source_lines": [], "source_lines_truncated": False,
+            "first_ts": None, "last_ts": None,
+            "_legacy_done": 0, "_event_done": 0,
+        }
+
+    def touch(item: dict[str, Any], line_number: int, stamp: str | None) -> None:
+        if len(item["source_lines"]) < 20:
+            item["source_lines"].append(line_number)
+        else:
+            item["source_lines"][-1] = line_number
+            item["source_lines_truncated"] = True
+        if stamp is not None:
+            item["first_ts"] = item["first_ts"] or stamp
+            item["last_ts"] = stamp
+
+    def same_moment(left: str | None, right: str | None) -> bool:
+        if not left or not right:
+            return False
+        delta = datetime.fromisoformat(left) - datetime.fromisoformat(right)
+        return abs(delta.total_seconds()) <= 1.0
+
     for row in rows:
         framework = LINE_RE.match(row.text)
         if framework is None:
             continue
         message = framework.group("msg")
         tasker = TASKER_TASK_RE.search(message)
+        node_event = NODE_EVENT_RE.search(message)
+        start = end = done = None
         if tasker is not None:
-            try:
-                data = json.loads(tasker.group("details"))
-            except json.JSONDecodeError:
-                warnings.append(f"{path}:{row.line}: Tasker.Task 记录 JSON 无法解析")
-                continue
-            if not isinstance(data, dict):
-                continue
-            tid = data.get("task_id")
-            if type(tid) is not int:
-                continue
-            if args.task_id is not None and tid != args.task_id or args.pid and row.pid != args.pid:
-                continue
+            payload = tasker.group("details")
             kind = tasker.group("kind")
-            key = (row.pid, tid)
-            item = tasks.setdefault(key, {
-                "source": str(path), "pid": row.pid, "task_id": tid, "entry": None,
-                "start": None, "end": None, "framework_ret": None,
-                "node_done_count": 0, "source_lines": [], "source_lines_truncated": False,
-                "first_ts": None, "last_ts": None,
-            })
-            if len(item["source_lines"]) < 20:
-                item["source_lines"].append(row.line)
-            else:
-                item["source_lines"][-1] = row.line
-                item["source_lines_truncated"] = True
-            stamp = _stamp(row.ts)
-            item["first_ts"] = item["first_ts"] or stamp
-            item["last_ts"] = stamp or item["last_ts"]
-            item["entry"] = data.get("entry") or item["entry"]
-            if kind == "Starting":
-                if item["start"] is not None:
-                    warnings.append(f"{path}:{row.line}: pid/task_id 重复开始，保留首 start 和末 end；用 source_lines 复核")
-                item["start"] = item["start"] or stamp
-            else:
-                item["end"] = stamp
-                item["framework_ret"] = kind == "Succeeded"
-            continue
-        start = TASK_START_RE.search(message)
-        end = TASK_END_RE.search(message)
-        done = NODE_DONE_RE.search(message)
-        match = start or end or done
-        if match is None:
-            continue
+        elif node_event is not None:
+            payload = node_event.group("details")
+            kind = ""
+        else:
+            start = TASK_START_RE.search(message)
+            end = TASK_END_RE.search(message)
+            done = NODE_DONE_RE.search(message)
+            match = start or end or done
+            if match is None:
+                continue
+            payload = match.group(1)
+            kind = ""
         try:
-            data = json.loads(match.group(1))
+            data = json.loads(payload)
         except json.JSONDecodeError:
             warnings.append(f"{path}:{row.line}: 任务记录 JSON 无法解析")
             continue
@@ -312,41 +317,80 @@ def _tasks(path: Path, rows: list[LogLine], args: argparse.Namespace, warnings: 
             continue
         if args.task_id is not None and tid != args.task_id or args.pid and row.pid != args.pid:
             continue
-        key = (row.pid, tid)
-        item = tasks.setdefault(key, {
-            "source": str(path), "pid": row.pid, "task_id": tid, "entry": None,
-            "start": None, "end": None, "framework_ret": None,
-            "node_done_count": 0, "source_lines": [], "source_lines_truncated": False,
-            "first_ts": None, "last_ts": None,
-        })
-        if len(item["source_lines"]) < 20:
-            item["source_lines"].append(row.line)
-        else:
-            item["source_lines"][-1] = row.line
-            item["source_lines_truncated"] = True
+        instances = tasks.setdefault((row.pid, tid), [])
         stamp = _stamp(row.ts)
-        item["first_ts"] = item["first_ts"] or stamp
-        item["last_ts"] = stamp or item["last_ts"]
-        if start:
-            if item["start"] is not None:
-                warnings.append(f"{path}:{row.line}: pid/task_id 重复开始，保留首 start 和末 end；用 source_lines 复核")
+
+        is_start = start is not None or kind == "Starting"
+        is_end = end is not None or kind in ("Succeeded", "Failed")
+        if is_start:
+            previous = instances[-1] if instances else None
+            if (
+                previous is not None
+                and previous["end"] is None
+                and same_moment(previous["start"], stamp)
+            ):
+                # 同一时刻的两个通道写的是同一次开始，只并入来源行。
+                if data.get("entry") and not previous["entry"]:
+                    previous["entry"] = data["entry"]
+                touch(previous, row.line, stamp)
+                continue
+            item = new_item(row.pid, tid)
             item["entry"] = data.get("entry")
-            item["start"] = item["start"] or stamp
-        elif end:
-            item["entry"] = data.get("entry") or item["entry"]
-            item["end"] = stamp
-            item["framework_ret"] = {"true": True, "false": False}.get(end.group(2))
+            item["start"] = stamp
+            touch(item, row.line, stamp)
+            instances.append(item)
+            continue
+        if is_end:
+            duplicate = next(
+                (item for item in reversed(instances) if same_moment(item["end"], stamp)),
+                None,
+            )
+            if duplicate is not None:
+                # 旧式 task end 与事件总线 Tasker.Task.Succeeded/Failed 是同一次结束。
+                touch(duplicate, row.line, stamp)
+                continue
+            target = next((item for item in reversed(instances) if item["end"] is None), None)
+            if target is None:
+                target = new_item(row.pid, tid)
+                instances.append(target)
+            if data.get("entry"):
+                target["entry"] = target["entry"] or data["entry"]
+            target["end"] = stamp
+            if end is not None:
+                target["framework_ret"] = {"true": True, "false": False}.get(end.group(2))
+            else:
+                target["framework_ret"] = kind == "Succeeded"
+            touch(target, row.line, stamp)
+            continue
+
+        # node done / Node.PipelineNode.Succeeded|Failed：归当前未关闭的实例；
+        # 没有开始行（截断）时退回最近一条。旧式有 node-done 时优先用它，
+        # 同版本的日志两种记录都有，不能相加。
+        target = next((item for item in reversed(instances) if item["end"] is None), None)
+        if target is None:
+            target = instances[-1] if instances else None
+        if target is None:
+            target = new_item(row.pid, tid)
+            instances.append(target)
+        if done is not None:
+            target["_legacy_done"] += 1
         else:
-            item["node_done_count"] += 1
+            target["_event_done"] += 1
+        touch(target, row.line, stamp)
+
     result = []
-    for item in tasks.values():
-        lo = datetime.fromisoformat(item["first_ts"]) if item["first_ts"] else None
-        hi = datetime.fromisoformat(item["last_ts"]) if item["last_ts"] else None
-        if args.t_from and (hi is None or hi < args.t_from):
-            continue
-        if args.t_to and (lo is None or lo > args.t_to):
-            continue
-        result.append(item)
+    for instances in tasks.values():
+        for item in instances:
+            legacy_done = item.pop("_legacy_done")
+            event_done = item.pop("_event_done")
+            item["node_done_count"] = legacy_done or event_done
+            lo = datetime.fromisoformat(item["first_ts"]) if item["first_ts"] else None
+            hi = datetime.fromisoformat(item["last_ts"]) if item["last_ts"] else None
+            if args.t_from and (hi is None or hi < args.t_from):
+                continue
+            if args.t_to and (lo is None or lo > args.t_to):
+                continue
+            result.append(item)
     return result
 
 
