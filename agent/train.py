@@ -742,7 +742,8 @@ class TrainProbeAcceptInfoButtonReco(CustomRecognition):
             count = 0
             for i in _targets:
                 if i in self.route_status:
-                    count += 1
+                    if self.route_status[i]:
+                        count += 1
                     continue
                 else:
                     log.debug(f"{node_name} 路线 {i} 未识别，跳过使用备选候选词")
