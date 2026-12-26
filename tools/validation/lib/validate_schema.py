@@ -414,21 +414,28 @@ def main():
 
     # default_pipeline.json 不是节点定义，按它自己的 schema 校验（块名写错会静默不生效）
     default_schema_path = Path(args.default_pipeline_schema)
-    default_checked = 0
+    default_files = [
+        Path(resource_dir) / DEFAULT_PIPELINE_NAME
+        for resource_dir in args.resource_dirs
+        if (Path(resource_dir) / DEFAULT_PIPELINE_NAME).is_file()
+    ]
     if default_schema_path.is_file():
         print("\nValidating default_pipeline.json...")
         default_schema = load_jsonc(default_schema_path)
         default_schema_uri = default_schema_path.resolve().as_uri()
         schema_store[default_schema_uri] = default_schema
         default_validator = create_validator(default_schema, schema_store)
-        for resource_dir in args.resource_dirs:
-            default_file = Path(resource_dir) / DEFAULT_PIPELINE_NAME
-            if not default_file.is_file():
-                continue
-            default_checked += 1
+        for default_file in default_files:
             if not validate_file(default_file, default_validator):
                 all_valid = False
-    elif default_checked == 0:
+    elif default_files:
+        print(
+            f"ERROR: default pipeline schema {default_schema_path} does not exist; "
+            f"cannot validate {len(default_files)} default_pipeline.json file(s)",
+            file=sys.stderr,
+        )
+        all_valid = False
+    else:
         print(
             f"Warning: default pipeline schema {default_schema_path} does not exist, skipping..."
         )

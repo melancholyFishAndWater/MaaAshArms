@@ -87,6 +87,7 @@ python -m pytest -q tests       # agent 纯逻辑打桩，不连设备
 `validate-schema` 会跳过资源目录**顶层**的 `config/`：那是 MaaCore 的运行时选项（`maa_option.json`：
 `draw_quality` / `logging` / `save_draw` …，标量键值），且该目录在 `.gitignore` 里，CI 干净检出时不存在。
 不跳过的话本机每次都会多 5 条 "is not of type 'object'" 的假 error。
+资源目录里存在 `default_pipeline.json` 时，`--default-pipeline-schema` 指向的文件必须存在；缺失会报 error 并返回 1，不再只打 Warning 后按全绿退出。
 
 第 6 步那两条不在本目录，但 CI 的 `check` 工作流会跑，跑不了就照实说明：`npx @nekosu/maa-tools check`
 要先 `npm ci` 且首次要网络；Python 命令在仓库根使用 `uv run --locked python ...`，
@@ -115,11 +116,11 @@ python tools/drawing/cli.py cases --help
 python tools/perf/cli.py bench --help
 python tools/perf/cli.py bench --selftest                     # 性能基准（合成）：18 项（不建资源）
 python tools/perf/cli.py rounds --help
-python tools/perf/cli.py rounds --selftest                    # 性能基准（真实日志）：33 项
+python tools/perf/cli.py rounds --selftest                    # 性能基准（真实日志）：36 项
 python tools/perf/cli.py waits --help
 python tools/perf/cli.py waits --selftest                     # 等待审计：60 项（不读日志、不碰 git）
-python tools/logs/cli.py selftest                            # 本地日志检索：35 项（不读真实日志、不写文件）
-python tools/recognition-cost/cli.py selftest                 # 识别成本：47 项（不写文件）
+python tools/logs/cli.py selftest                            # 本地日志检索：40 项（不读真实日志、不写文件）
+python tools/recognition-cost/cli.py selftest                 # 识别成本：53 项（不写文件）
 ```
 
 **通过判据**  
