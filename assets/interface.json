@@ -141,7 +141,9 @@
             ],
             "option": [
                 "train_option",
-                "train_option_two"
+                "train_option_two",
+                "train_option_three",
+                "train_option_four"
             ]
         },
         {

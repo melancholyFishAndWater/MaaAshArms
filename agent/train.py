@@ -44,7 +44,7 @@ _ROUTE: dict[str, int] = {
 }
 # 总路线列表
 _ROUTE_LIST: list[str] = list(_ROUTE.keys())
-_PRIORITY_SLOTS = ("one", "two")
+_PRIORITY_SLOTS = ("one", "two", "three", "four")
 
 
 # 列车类
@@ -316,7 +316,7 @@ class TrainProbeStatusReco(CustomRecognition):
         _move_up = True
         _can_not_enter_number = None
 
-        # 两条优先路线独立选填，不能把所有槽位都列为必填字段。
+        # 四个优先路线独立选填，不能把所有槽位都列为必填字段。
         try:
             attach = parse_attach(context, argv)
             if not isinstance(attach, dict):

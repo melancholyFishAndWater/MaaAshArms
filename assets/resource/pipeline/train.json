@@ -116,7 +116,11 @@
             "level_one": "",
             "level_one_number": 99,
             "level_two": "",
-            "level_two_number": 99
+            "level_two_number": 99,
+            "level_three": "",
+            "level_three_number": 99,
+            "level_four": "",
+            "level_four_number": 99
         }
     },
     // jp动作-点击进入武装押运主界面
