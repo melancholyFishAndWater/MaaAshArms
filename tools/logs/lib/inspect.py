@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from tools.logs.lib.formats import (
-    LINE_RE, NODE_DONE_RE, TASK_END_RE, TASK_START_RE,
+    LINE_RE, NODE_DONE_RE, TASKER_TASK_RE, TASK_END_RE, TASK_START_RE,
 )
 
 from tools.logs.lib.headers import parse_header
@@ -255,6 +255,45 @@ def _tasks(path: Path, rows: list[LogLine], args: argparse.Namespace, warnings: 
         if framework is None:
             continue
         message = framework.group("msg")
+        tasker = TASKER_TASK_RE.search(message)
+        if tasker is not None:
+            try:
+                data = json.loads(tasker.group("details"))
+            except json.JSONDecodeError:
+                warnings.append(f"{path}:{row.line}: Tasker.Task 记录 JSON 无法解析")
+                continue
+            if not isinstance(data, dict):
+                continue
+            tid = data.get("task_id")
+            if type(tid) is not int:
+                continue
+            if args.task_id is not None and tid != args.task_id or args.pid and row.pid != args.pid:
+                continue
+            kind = tasker.group("kind")
+            key = (row.pid, tid)
+            item = tasks.setdefault(key, {
+                "source": str(path), "pid": row.pid, "task_id": tid, "entry": None,
+                "start": None, "end": None, "framework_ret": None,
+                "node_done_count": 0, "source_lines": [], "source_lines_truncated": False,
+                "first_ts": None, "last_ts": None,
+            })
+            if len(item["source_lines"]) < 20:
+                item["source_lines"].append(row.line)
+            else:
+                item["source_lines"][-1] = row.line
+                item["source_lines_truncated"] = True
+            stamp = _stamp(row.ts)
+            item["first_ts"] = item["first_ts"] or stamp
+            item["last_ts"] = stamp or item["last_ts"]
+            item["entry"] = data.get("entry") or item["entry"]
+            if kind == "Starting":
+                if item["start"] is not None:
+                    warnings.append(f"{path}:{row.line}: pid/task_id 重复开始，保留首 start 和末 end；用 source_lines 复核")
+                item["start"] = item["start"] or stamp
+            else:
+                item["end"] = stamp
+                item["framework_ret"] = kind == "Succeeded"
+            continue
         start = TASK_START_RE.search(message)
         end = TASK_END_RE.search(message)
         done = NODE_DONE_RE.search(message)

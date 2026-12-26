@@ -12,3 +12,9 @@ NODE_DONE_RE = re.compile(
 )
 TASK_START_RE = re.compile(r"task start: \[cb_detail=(\{.*\})\]\s*$")
 TASK_END_RE = re.compile(r"task end: \[cb_detail=(\{.*\})\] \[ret=(\w+)\]\s*$")
+# MaaFW 5.x 的事件总线任务起止：没有 `task start:` / `PipelineTask node done` 时，
+# 任务清单仍要从这里建；`details` 里带 entry / task_id，和旧消息字段同名。
+TASKER_TASK_RE = re.compile(
+    r"\[msg=Tasker\.Task\.(?P<kind>Starting|Succeeded|Failed)\]\s*"
+    r"\[details=(?P<details>\{.*\})\]\s*$"
+)
