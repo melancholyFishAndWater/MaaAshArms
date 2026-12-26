@@ -86,6 +86,8 @@
         "desc": "[end] 代理暗淡",
         "recognition": "TemplateMatch",
         "template": "Battle/ReplayBattleDart.png",
+        "method": 10001,
+        "threshold": 0.9,
         "roi": [
             887,
             488,
@@ -110,6 +112,8 @@
         "desc": "[end] 自律按钮暗",
         "recognition": "TemplateMatch",
         "template": "Battle/AutoButtonDart.png",
+        "method": 10001,
+        "threshold": 0.9,
         "roi": [
             1085,
             572,
