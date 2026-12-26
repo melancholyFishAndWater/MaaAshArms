@@ -71,8 +71,10 @@ for _canonical, _aliases in {
                      "featurematch-kaze"),
     "feature-akaze": ("feature-akaze", "feature_akaze", "fm-akaze", "akaze",
                       "featurematch-akaze"),
-    "nn-classify": ("nn-classify", "nn_classify", "classify", "nnc", "nn-class"),
-    "nn-detect": ("nn-detect", "nn_detect", "detect", "nnd", "nn-det"),
+    "nn-classify": ("nn-classify", "nn_classify", "nnclassify", "classify", "nnc",
+                    "nn-class", "neuralnetworkclassify", "neural-network-classify"),
+    "nn-detect": ("nn-detect", "nn_detect", "nndetect", "detect", "nnd", "nn-det",
+                  "neuralnetworkdetect", "neural-network-detect"),
     "nn": ("nn", "neuralnetwork", "neural-network"),
 }.items():
     for _alias in _aliases:
@@ -222,7 +224,15 @@ _CACHE: dict[str, dict] = {}
 
 def _load(name: str) -> dict:
     if name not in _CACHE:
-        _CACHE[name] = json.loads((DATA / name).read_text(encoding="utf-8"))
+        path = DATA / name
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise ValueError(f"读不出数据快照 {path}：{exc}") from None
+        try:
+            _CACHE[name] = json.loads(text)
+        except ValueError as exc:
+            raise ValueError(f"数据快照不是合法 JSON：{path}（{exc}）") from None
     return _CACHE[name]
 
 

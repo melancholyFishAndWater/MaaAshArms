@@ -61,7 +61,9 @@ def run() -> int:
     assert cost.resolve_type("sift") == "feature"
     assert cost.resolve_type("feature-orb") == "feature-orb"
     assert cost.resolve_type("AKAZE") == "feature-akaze"
-    checks += 7
+    assert cost.resolve_type("NeuralNetworkClassify") == "nn-classify"
+    assert cost.resolve_type("NeuralNetworkDetect") == "nn-detect"
+    checks += 9
 
     assert cost.det_input(1280, 720) == roi_metrics.det_input(1280, 720)
     assert cost.det_input(172, 59) == roi_metrics.det_input(172, 59)
