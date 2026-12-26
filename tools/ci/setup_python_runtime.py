@@ -226,9 +226,17 @@ def http_download(url: str, target: Path, *, attempts: int = 4) -> Path:
                     print("[setup] 服务器不支持续传（非 206），从头下载")
                     written = 0
                     partial.unlink(missing_ok=True)
+                length = response.headers.get("Content-Length")
+                expected = None
+                if length is not None and length.isdigit():
+                    expected = written + int(length)
                 mode = "ab" if written else "wb"
                 with partial.open(mode) as handle:
                     written = _stream_to(response, handle, written)
+                if expected is not None and written < expected:
+                    # 代理/服务器干净地断开时 urllib 可能不抛异常；短读必须当可重试错误，
+                    # 否则 Windows embed 会在解压时才报 BadZipFile，且无法走 Range 续传。
+                    raise http.client.IncompleteRead(b"", expected - written)
             partial.replace(target)
             print(
                 f"[setup] 下载完成 {target.name}（{written / 1048576:.1f} MB，第 {attempt} 次尝试）"
@@ -284,11 +292,34 @@ def assert_maafw_pinned(req_path: Path, maafw_version: str) -> None:
     if not found:
         raise SetupError(f"{req_path} 里找不到 maafw== 的版本钉；先按 2.1 生成锁定清单")
     for version in found:
-        if version != expected:
+        actual_key = _version_key(version)
+        expected_key = _version_key(expected)
+        if (
+            actual_key is not None
+            and expected_key is not None
+            and actual_key != expected_key
+        ) or (
+            (actual_key is None or expected_key is None)
+            and version.lower().lstrip("v") != expected.lower().lstrip("v")
+        ):
             raise SetupError(
                 f"版本不一致：{req_path} 里是 maafw=={version}，MAAFW_VERSION 是 {maafw_version}"
             )
     print(f"[setup] maafw=={expected} 与 MAAFW_VERSION 一致")
+
+
+def _version_key(value: str) -> tuple[int, int, int, int, int] | None:
+    """把 `5.15.0-beta.1` / `5.15.0b1` 归一成可比较的版本键；认不出时返回 None。"""
+    text = value.strip().lower().lstrip("v")
+    match = re.fullmatch(
+        r"(\d+)\.(\d+)\.(\d+)(?:[-_.]?(a|alpha|b|beta|rc)[-_.]?(\d+))?",
+        text,
+    )
+    if match is None:
+        return None
+    major, minor, patch, prerelease, number = match.groups()
+    rank = 2 if prerelease is None else {"a": 0, "alpha": 0, "b": 1, "beta": 1, "rc": 2}[prerelease]
+    return int(major), int(minor), int(patch), rank, int(number or 0)
 
 
 # ---------------------------------------------------------------------------

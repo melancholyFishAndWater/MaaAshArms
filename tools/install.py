@@ -107,15 +107,16 @@ def install_mfa(mfa_dir: Path | None) -> None:
         mfa_dir,
         install_path,
         dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns("runtimes"),
+        ignore=shutil.ignore_patterns(
+            "runtimes", "*.zip", "*.tar.gz", "*.tar.xz", "*.7z"
+        ),
     )
 
     suffix = ".exe" if os_name == "win" else ""
     source = install_path / f"MFAAvalonia{suffix}"
     target = install_path / f"MaaAshArms{suffix}"
     if not source.exists():
-        print(f"{source.name} not found, skipping rename.")
-        return
+        sys.exit(f"{source.name} not found；MFA 包没有 GUI 入口，拒绝继续打包。")
     target.unlink(missing_ok=True)
     source.rename(target)
     print(f"GUI entry renamed: {source.name} -> {target.name}")
@@ -412,16 +413,16 @@ def smoke_check(python_runtime: Path | None) -> None:
         )
         if not binary_dir.is_dir():
             problems.append(f"{binary_dir} 缺失")
-        if ARGS.mxu_dir is not None:
-            suffix = ".exe" if os_name == "win" else ""
-            for name in (f"MaaAshArms{suffix}",):
-                if not (install_path / name).is_file():
-                    problems.append(f"MXU 入口 {name} 缺失")
-            library_suffix = {"win": ".dll", "linux": ".so", "macos": ".dylib"}[os_name]
-            prefix = "" if os_name == "win" else "lib"
-            for stem in ("MaaFramework", "MaaAgentServer"):
-                if not (native / f"{prefix}{stem}{library_suffix}").is_file():
-                    problems.append(f"MXU 原生库 {stem} 缺失")
+        suffix = ".exe" if os_name == "win" else ""
+        if ARGS.mfa_dir is not None or ARGS.mxu_dir is not None:
+            entry = install_path / f"MaaAshArms{suffix}"
+            if not entry.is_file():
+                problems.append(f"GUI 入口 {entry.name} 缺失")
+        library_suffix = {"win": ".dll", "linux": ".so", "macos": ".dylib"}[os_name]
+        prefix = "" if os_name == "win" else "lib"
+        for stem in ("MaaFramework", "MaaAgentServer"):
+            if not (native / f"{prefix}{stem}{library_suffix}").is_file():
+                problems.append(f"原生库 {stem} 缺失")
 
     with open(install_path / "interface.json", "r", encoding="utf-8") as f:
         interface = jsonc.load(f)
