@@ -3,8 +3,27 @@
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
+import pytest
+
 import entrust
 from rect import DEFAULT_HIT_BOX
+
+
+@pytest.fixture(autouse=True)
+def _reward_window(tmp_path, monkeypatch):
+    """每个用例一份落在 tmp_path 的领奖窗口 Store，不写真实 debug 目录。"""
+    import store
+
+    monkeypatch.setattr(store.Store, "data_dir", property(lambda self: tmp_path))
+    monkeypatch.setattr(
+        entrust,
+        "_rewardable_by_timestamp",
+        store.Store[str]("entrust_rewardable_by_timestamp", lambda: "0"),
+    )
+
+
+def _set_window(timestamp: datetime) -> None:
+    entrust._rewardable_by_timestamp.set(str(timestamp.timestamp()))
 
 
 def test_get_reward_reco_without_window():
@@ -12,34 +31,51 @@ def test_get_reward_reco_without_window():
     assert entrust.EntrustRewardableNowReco().analyze(None, None) is None
 
 
-def test_get_reward_reco_waits_before_due(monkeypatch):
+def test_get_reward_reco_waits_before_due():
     """没到可领取时间就不命中：委派刚发出去，还在跑。"""
-    monkeypatch.setattr(
-        entrust, "_rewardable_by_timestamp", datetime.now() + timedelta(seconds=10)
-    )
+    _set_window(datetime.now() + timedelta(seconds=10))
 
     assert entrust.EntrustRewardableNowReco().analyze(None, None) is None
-    assert entrust._rewardable_by_timestamp is not None
+    assert not entrust._rewardable_by_timestamp.is_default()
 
 
-def test_get_reward_reco_hits_when_due(monkeypatch):
-    """过了可领取时间才命中，并清掉时间点，保证一次任务链只领一次。"""
-    monkeypatch.setattr(
-        entrust, "_rewardable_by_timestamp", datetime.now() - timedelta(seconds=1)
-    )
+def test_get_reward_reco_hits_when_due():
+    """命中不代表已领取。"""
+    _set_window(datetime.now() - timedelta(seconds=1))
 
     assert entrust.EntrustRewardableNowReco().analyze(None, None) is DEFAULT_HIT_BOX
-    assert entrust._rewardable_by_timestamp is None
+    assert not entrust._rewardable_by_timestamp.is_default()
 
 
-def test_training_reward_reco_consumes_window(monkeypatch):
-    """训练所那条不看时间：有窗口就消耗并命中一次。"""
-    monkeypatch.setattr(
-        entrust, "_rewardable_by_timestamp", datetime.now() + timedelta(seconds=10)
-    )
+def test_training_reward_reco_keeps_window():
+    """训练所允许提前等待，仍然保留时间点。"""
+    _set_window(datetime.now() + timedelta(seconds=10))
 
     assert entrust.EntrustRewardableLateReco().analyze(None, None) is DEFAULT_HIT_BOX
-    assert entrust._rewardable_by_timestamp is None
+    assert not entrust._rewardable_by_timestamp.is_default()
+
+
+def test_reward_timeout_then_late_confirm():
+    """领取超时不清时间点；训练所那条不看时间还能再命中；结算确认后才清。"""
+    _set_window(datetime.now() - timedelta(seconds=1))
+    arg = SimpleNamespace(node_name="EntrustStopRewardTimeout")
+    assert entrust.EntrustStopRewardTimeoutAct().run(None, arg)
+    assert not entrust._rewardable_by_timestamp.is_default()
+    assert entrust.EntrustRewardableLateReco().analyze(None, arg) is DEFAULT_HIT_BOX
+    assert entrust.EntrustUpdateRewardAct().run(None, arg)
+    assert entrust._rewardable_by_timestamp.is_default()
+    assert entrust.EntrustRewardableLateReco().analyze(None, arg) is None
+    assert entrust.EntrustRewardableNowReco().analyze(None, arg) is None
+
+
+def test_new_dispatch_moves_window_forward():
+    """新的出击成功把窗口推后；命中不消耗任何计数。"""
+    _set_window(datetime.now() - timedelta(hours=1))
+    assert entrust.EntrustClickStartSuccessAct().run(None, None)
+    assert not entrust._rewardable_by_timestamp.is_default()
+    assert float(entrust._rewardable_by_timestamp.value) > datetime.now().timestamp()
+    assert entrust.EntrustRewardableNowReco().analyze(None, None) is None
+    assert entrust.EntrustRewardableLateReco().analyze(None, None) is DEFAULT_HIT_BOX
 
 
 class _FakeCtx:

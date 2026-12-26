@@ -24,7 +24,6 @@ def _reset_module_state(monkeypatch):
     import entrust
     import train
 
-    monkeypatch.setattr(entrust, "_rewardable_by_timestamp", None)
     monkeypatch.setattr(entrust, "_times", 0)
     monkeypatch.setattr(entrust, "_number", 0)
     monkeypatch.setattr(entrust, "_max", 0)

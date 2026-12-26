@@ -18,6 +18,7 @@ from maa.pipeline import JOCR, JActionType, JStopTask, JOr
 from agentlog import log
 from params import parse_attach
 from rect import DEFAULT_HIT_BOX
+from store import Store
 
 # 总章节及其大关
 CHAPTER: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -45,7 +46,7 @@ _number = 0
 # 最大委派次数
 _max = 0
 # 可领取奖励的时间
-_rewardable_by_timestamp: datetime | None = None
+_rewardable_by_timestamp = Store[str]("entrust_rewardable_by_timestamp", lambda: "0")
 
 
 def get_level_ocr(
@@ -274,22 +275,20 @@ class EntrustRewardableNowReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
-        global _rewardable_by_timestamp
-        if _rewardable_by_timestamp is not None:
-            if datetime.now() > _rewardable_by_timestamp:
-                _rewardable_by_timestamp = None
-                return DEFAULT_HIT_BOX
+        if (
+            not _rewardable_by_timestamp.is_default()
+            and datetime.now().timestamp() >= float(_rewardable_by_timestamp.value)
+        ):
+            return DEFAULT_HIT_BOX
 
 
-# 返回是否有委派任务（执行中或执行完毕）
+# 返回是否有未领取的委派奖励窗口
 @AgentServer.custom_recognition("EntrustRewardableLateReco")
 class EntrustRewardableLateReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
-        global _rewardable_by_timestamp
-        if _rewardable_by_timestamp is not None:
-            _rewardable_by_timestamp = None
+        if not _rewardable_by_timestamp.is_default():
             return DEFAULT_HIT_BOX
 
 
@@ -463,7 +462,7 @@ class EntrustInitAct(CustomAction):
     ) -> CustomAction.RunResult | bool:
         node_name = argv.node_name
         try:
-            global stage_name, level, _number, _rewardable_by_timestamp, _times, _max, target_chapter
+            global stage_name, level, _number, _times, _max, target_chapter
             attach = parse_attach(context, argv, "stage_name", "level", "times")
             stage_name = attach["stage_name"]
             t_target_chapter = next(
@@ -479,7 +478,6 @@ class EntrustInitAct(CustomAction):
             _times = attach["times"]
             _number = 0
             _max = 0
-            _rewardable_by_timestamp = None
             return True
         except Exception as e:
             log.debug(f"{node_name} 解析attach失败")
@@ -493,8 +491,15 @@ class EntrustClickStartSuccessAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        global _rewardable_by_timestamp
-        _rewardable_by_timestamp = datetime.now() + timedelta(seconds=30)
+        time_ = datetime.now() + timedelta(seconds=30)
+        _rewardable_by_timestamp.set(str(time_.timestamp()))
+        return True
+
+
+@AgentServer.custom_action("EntrustUpdateRewardAct")
+class EntrustUpdateRewardAct(CustomAction):
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        _rewardable_by_timestamp.reset()
         return True
 
 
@@ -505,9 +510,6 @@ class EntrustStopRewardTimeoutAct(CustomAction):
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
         log.warn(f"{argv.node_name} 领取委派奖励超时，部分任务可能会失败")
-        global _rewardable_by_timestamp
-        if _rewardable_by_timestamp is not None:
-            _rewardable_by_timestamp = None
         return True
 
 
