@@ -64,6 +64,8 @@ def collect(
     mfa_log_dir: Path | None,
     pipeline: dict[str, str] | None,
     manual_version: str | None = None,
+    module_nodes: set[str] | None = None,
+    check_stale: bool = True,
 ) -> tuple[list[FileStats], list[Window]]:
     stats: list[FileStats] = []
     all_windows: list[Window] = []
@@ -80,6 +82,8 @@ def collect(
             for dispatch in dispatches
             if dispatch.closed and not is_framework(dispatch.parent)
         }
+        if module_nodes is not None:
+            names &= module_nodes
         item.baseline = baseline_for(
             path,
             names,
@@ -90,8 +94,14 @@ def collect(
             own_marks=marks,
             pipeline=pipeline,
             manual_version=manual_version,
+            check_stale=check_stale,
         )
-        for dispatch in dispatches:
+        scoped = (
+            [dispatch for dispatch in dispatches if dispatch.parent in module_nodes]
+            if module_nodes is not None
+            else dispatches
+        )
+        for dispatch in scoped:
             if not dispatch.closed:
                 continue
             item.dispatches += 1
@@ -99,9 +109,13 @@ def collect(
                 item.hangs += 1
             elif not dispatch.ok:
                 item.misses += 1
+        # 窗口仍从全量派发链出来（同 parent 的连续失败轮才成窗口），统计时再按模块节点收窄。
         windows = chain_windows(dispatches)
         item_windows = [window for window in windows if window.ms <= max_ms]
-        item.hits = len(item_windows)
+        if module_nodes is not None:
+            item.hits = sum(1 for window in item_windows if window.parent in module_nodes)
+        else:
+            item.hits = len(item_windows)
         # 剩余没归入 hit/miss/hang 的，是窗口总时长超过 max、但派发本身没超时的成功派发。
         item.window_dropped = max(
             0, item.dispatches - item.hits - item.misses - item.hangs
@@ -123,9 +137,13 @@ def build_report(
     repo: Path,
     mfa_log_dir: Path | None,
     manual_version: str | None = None,
+    check_stale: bool = True,
 ) -> Report:
+    module_nodes = set(pipeline) if modules and pipeline is not None else None
     stats, all_windows = collect(
-        paths, max_ms, repo, mfa_log_dir, pipeline, manual_version
+        paths, max_ms, repo, mfa_log_dir, pipeline, manual_version,
+        module_nodes=module_nodes,
+        check_stale=check_stale,
     )
     dropped = 0
     if modules and pipeline is not None:

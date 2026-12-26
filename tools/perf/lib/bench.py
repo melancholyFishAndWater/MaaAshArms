@@ -55,6 +55,8 @@ if str(REPO_ROOT) not in sys.path:
 
 from tools._logging import configure_tool_logging
 
+from .output_guard import output_error
+
 log = logging.getLogger("tools.perf")
 
 SIZE = (720, 1280)                       # (宽, 高)，对齐 interface.json 的 display_short_side
@@ -588,6 +590,19 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if args.selftest:
         return run_selftest()
 
+    work = (
+        Path(args.work_dir)
+        if args.work_dir
+        else REPO_ROOT / "temp" / "perf" / f"{datetime.now():%Y%m%d-%H%M%S}-{os.getpid()}"
+    )
+    for target in (args.log_file, str(work)):
+        if not target or target == "none":
+            continue
+        problem = output_error(target, [])
+        if problem:
+            log.error(problem)
+            return 2
+
     _, log_path = configure_tool_logging(
         "perf", log_file=args.log_file, level=args.log_level
     )
@@ -610,11 +625,6 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             log.error("--%s 必须 >= 0", name.replace("_", "-"))
             return 2
 
-    work = (
-        Path(args.work_dir)
-        if args.work_dir
-        else REPO_ROOT / "temp" / "perf" / f"{datetime.now():%Y%m%d-%H%M%S}-{os.getpid()}"
-    )
     work.mkdir(parents=True, exist_ok=True)
 
     maafw = "?"

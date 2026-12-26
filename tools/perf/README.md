@@ -40,8 +40,8 @@ python tools/perf/cli.py rounds --selftest
 | `--pipeline-dir` | `assets/resource/pipeline` | 当前 pipeline 目录，读节点名（含子目录）用于核对与补平均；目录读不到节点时报错，纯历史日志分析加 `--no-pipeline` |
 | `--no-pipeline` | — | 不读当前 pipeline，跳过核对与平均值补齐 |
 | `--top` | `10` | 派发者表最多显示几个（`0` = 全部） |
-| `--json` | — | 把结果写到这个路径；不能写 `debug/`、不能与任一输入日志同路径（命中时退出码 2） |
-| `--log-level` / `--log-file` | `INFO` / 自动 | 工具日志（stderr + `temp/logs/`） |
+| `--json` | — | 把结果写到这个路径；不能写 `debug/`、不能与输入日志同目录、不能写 pipeline / interface 定义，仓库内只允许 `temp/`（命中时退出码 2） |
+| `--log-level` / `--log-file` | `INFO` / 自动 | 工具日志（stderr + `temp/logs/`）；`--log-file` 也走同一路径保护 |
 | `--selftest` | — | 纯逻辑自检 |
 
 一次实测（`debug/maafw.log`）：
@@ -72,8 +72,7 @@ python tools/perf/cli.py rounds --selftest
 （只标注，不改数字）。多份日志、缺失节点补齐、`--module` 的详细口径见
 [`docs/methodology.md`](docs/methodology.md)。
 
-`--json` 是只读分析的产物：不能写进 `debug/`，也不能与任一输入日志同路径——这两种情况
-会在读日志之前报错并退出 2，避免把正要分析的日志截断成 JSON。
+`--json` 是只读分析的产物：不能写进 `debug/` 或任何名为 `debug` 的目录、不能与输入日志同目录（目录里有 `maafw*.log` 也不写）、不能写 `pipeline` 目录 / `interface.json` / `default_pipeline.json`；仓库内的产物只允许落在 `temp/`。`--log-file` 与 `bench --work-dir` 走同一保护。命中时在读日志 / 建日志文件之前报错并退出 2。
 
 `--json` 里的字段：`buckets`、`weighted_ms`、`modules`、`dropped_windows`、`stale_nodes`、`nodes[]`
 （`in_pipeline` / `imputed` / `stale` / `median_ms` / `raw_median_ms` / `p90_ms` / `fails_0` /

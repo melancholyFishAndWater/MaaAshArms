@@ -149,12 +149,6 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         log.error("--since 晚于 --until")
         return 2
 
-    _, log_path = configure_tool_logging(
-        "perf_waits", log_file=args.log_file, level=args.log_level
-    )
-    if log_path:
-        log.info("日志 → %s", log_path)
-
     positional_logs, node_names, json_patterns = split_targets(args.targets)
     log_specs = [*positional_logs, *(args.logs or [])]
     using_defaults = not log_specs
@@ -206,13 +200,20 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if not selected:
         log.error("没有可统计的日志（只剩下 agent 镜像）")
         return 2
-    for target in (args.json, args.md, args.csv):
-        if not target:
+    # 产物与工具日志都先过路径保护，再配置日志：`--log-file` 也受保护，不能
+    # 追加写进输入日志 / debug 目录 / pipeline 定义。
+    for target in (args.json, args.md, args.csv, args.log_file):
+        if not target or target.casefold() in ("", "none"):
             continue
         problem = output_error(target, selected)
         if problem:
             log.error(problem)
             return 2
+    _, log_path = configure_tool_logging(
+        "perf_waits", log_file=args.log_file, level=args.log_level
+    )
+    if log_path:
+        log.info("日志 → %s", log_path)
     try:
         selected.sort(key=lambda item: log_span(item)[0])
     except (OSError, ValueError) as exc:

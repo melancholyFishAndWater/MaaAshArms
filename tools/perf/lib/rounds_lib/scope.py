@@ -333,6 +333,7 @@ def baseline_for(
     own_marks: list[tuple[datetime, str]] | None = None,
     pipeline: dict[str, str] | None = None,
     manual_version: str | None = None,
+    check_stale: bool = True,
 ) -> Baseline:
     """这份日志的基线修订 + 改过的节点。
 
@@ -376,22 +377,23 @@ def baseline_for(
         if not version:
             result.source = "时间点"
             result.version = rev[:8]
-    if pipeline is not None:
-        modules = {pipeline[name] for name in names if name in pipeline}
-        then = _definitions_subset(repo, rev, modules)
-        now = _definitions_subset(repo, None, modules)
-    else:
-        then = cache.get(rev)
-        if then is None:
-            then = node_definitions(repo, rev)
-            cache[rev] = then
-        now = cache.get("")
-        if now is None:
-            now = node_definitions(repo, None)
-            cache[""] = now
-    result.stale = stale_in(names, then, now)
-    owner = {name: module for module, defs in now.items() for name in defs}
-    result.changed_modules = sorted({owner[name] for name in result.stale})
+    if check_stale:
+        if pipeline is not None:
+            modules = {pipeline[name] for name in names if name in pipeline}
+            then = _definitions_subset(repo, rev, modules)
+            now = _definitions_subset(repo, None, modules)
+        else:
+            then = cache.get(rev)
+            if then is None:
+                then = node_definitions(repo, rev)
+                cache[rev] = then
+            now = cache.get("")
+            if now is None:
+                now = node_definitions(repo, None)
+                cache[""] = now
+        result.stale = stale_in(names, then, now)
+        owner = {name: module for module, defs in now.items() for name in defs}
+        result.changed_modules = sorted({owner[name] for name in result.stale})
     return result
 
 

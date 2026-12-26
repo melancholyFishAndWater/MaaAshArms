@@ -276,15 +276,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         )
         return 2
 
-    _, log_path = configure_tool_logging(
-        "perf_rounds", log_file=args.log_file, level=args.log_level
-    )
-    if log_path:
-        log.info("日志 → %s", log_path)
-
     found, notes = discover(args.logs)
-    for note in notes:
-        log.warning(note)
     for path in found:
         if not path.is_file():
             log.error("找不到日志：%s", path)
@@ -292,11 +284,23 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if not found:
         log.error("没有找到日志：%s", "、".join(args.logs) or str(DEFAULT_LOG_DIR))
         return 2
-    if args.json:
-        problem = output_error(args.json, found)
+    # 产物与工具日志都先过路径保护，再配置日志：`--log-file` 也受保护，不能
+    # 追加写进输入日志 / debug 目录 / pipeline 定义。
+    for target in (args.json, args.log_file):
+        if not target or target.casefold() in ("", "none"):
+            continue
+        problem = output_error(target, found)
         if problem:
             log.error(problem)
             return 2
+
+    _, log_path = configure_tool_logging(
+        "perf_rounds", log_file=args.log_file, level=args.log_level
+    )
+    if log_path:
+        log.info("日志 → %s", log_path)
+    for note in notes:
+        log.warning(note)
     paths, duplicates = dedupe_logs(found)
     if duplicates:
         log.info("跳过重复日志 %d 份", duplicates)
@@ -341,6 +345,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             repo=REPO_ROOT,
             mfa_log_dir=Path(args.mfa_log) if args.mfa_log else None,
             manual_version=args.version,
+            check_stale=not args.no_pipeline,
         )
     except OSError as exc:
         log.error("读日志失败：%s", exc)
