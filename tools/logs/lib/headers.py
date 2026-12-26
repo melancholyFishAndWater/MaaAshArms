@@ -10,7 +10,15 @@ from tools.logs.lib.formats import LINE_RE
 _TIME = r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?"
 _BRACKET = re.compile(rf"^\[(?P<ts>{_TIME})\]\[(?P<level>[A-Z]+)\]")
 _FRONTEND = re.compile(rf"^(?P<ts>{_TIME})\s+(?P<level>TRACE|DEBUG|INFO|WARN|WARNING|ERROR|FATAL)\s+\[(?P<module>[^\]]+)\]\s*")
-_CAPTURE = re.compile(rf"^(?P<ts>{_TIME})\s+\[(?P<channel>stdout|stderr)\]\s*(?:(?P<level>trace|debug|info|warn|warning|error|fatal):)?", re.IGNORECASE)
+_CAPTURE = re.compile(
+    rf"^(?P<ts>{_TIME})\s+\[(?P<channel>stdout|stderr)\]\s*"
+    r"(?:(?P<level>trace|debug|info|success|warn|warning|err|error|critical|fatal):)?",
+    re.IGNORECASE,
+)
+_AGENT_FILE = re.compile(
+    r"^(?P<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3})\s+\|\s+"
+    r"(?P<level>[A-Z]+)\s+\|\s+(?P<logger>[^|]+?)\s+\|\s?"
+)
 _TARGET = re.compile(r"\[(?P<module>[^\]]+)\]")
 _MXU = re.compile(r"mxu(?:_lib)?(?:::[A-Za-z_][A-Za-z_0-9]*)*")
 _PID = re.compile(r"\[(Px\d+)\]")
@@ -34,11 +42,13 @@ def parse_header(text: str) -> Header:
     bracket = _BRACKET.match(text)
     front = _FRONTEND.match(text)
     capture = _CAPTURE.match(text)
-    match = bracket or front or capture
+    agent_file = _AGENT_FILE.match(text)
+    match = bracket or front or capture or agent_file
     if match is None:
         return Header(None, None, None, "unknown")
     try:
-        ts = datetime.fromisoformat(match.group("ts"))
+        ts_text = match.group("ts").replace(",", ".")
+        ts = datetime.fromisoformat(ts_text)
     except ValueError:
         ts = None
     level = match.groupdict().get("level")
@@ -63,6 +73,8 @@ def parse_header(text: str) -> Header:
             client, marker = "MFA", "当前 MFA 进程即将退出。"
     elif front:
         fmt = "frontend"
-    else:
+    elif capture:
         fmt = "agent_capture"
+    else:
+        fmt = "agent_file"
     return Header(ts, level, pid, fmt, client, marker, channel)

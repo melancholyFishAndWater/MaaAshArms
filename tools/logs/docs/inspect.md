@@ -43,7 +43,8 @@ python tools/logs/cli.py inspect D:/Downloads/debug --view search --level ERR --
 - `rust_target`：带时间和级别的日志头，紧接的模块为 `mxu`、`mxu_lib` 或其 `::` 子模块，正向判为 MXU。末尾明确 `(pid=N)` 转为统一的 `PxN`；没有 PID 的行保持空值，不继承。
 - `bracketed`：方括号时间和级别。只有完整消息 `当前 MFA 进程即将退出。`（可带 `[cfg=…]`）判为 MFA；这是当前已核对的正向标志，不是所有 MFA 日志必有的标志。没有标志不等于另一客户端。
 - `frontend`：`日期 时间 INFO [App] 正文` 等前端格式；提取时间与等级，但这种通用格式不能单独证明 MXU。
-- `agent_capture`：`日期 时间 [stdout/stderr] 正文`；提取时间和 `channel`，只有正文开头明确的 `info:` / `warn:` 等级才填写 `level`，stderr 本身不等于 ERROR。不能从文件名提取 PID 或推断客户端。
+- `agent_capture`：`日期 时间 [stdout/stderr] 正文`；提取时间和 `channel`，正文开头明确的 `trace:` / `debug:` / `info:` / `success:` / `warn:` / `warning:` / `err:` / `error:` / `critical:` / `fatal:` 才填写 `level`，stderr 本身不等于 ERROR。不能从文件名提取 PID 或推断客户端。
+- `agent_file`：`日期 时间,毫秒 | LEVEL | logger | 正文`，即 `agent/shared/agentlog.py` 写出的 `agent.log` 文本格式；提取时间与等级，`pid` / `client` 保持空值。续行仍继承时间、不继承等级。
 - `unknown`：未识别的行；沿用已有多行日志规则，只继承前一条时间，不继承级别、PID、格式或客户端身份。非法日期不继承旧时间。
 
 `search` 新增 `format`、`client`、`channel`；`client` 是该行的明确标志，无标志时为 null，不复制文件级结论。`level` 保留生产者写法并转大写，例如原生 `INF` 和前端 `INFO` 不合并，按需分别传两次 `--level`。这些是 schema_version=1 的增量字段。

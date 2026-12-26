@@ -313,7 +313,7 @@ def _tasks(path: Path, rows: list[LogLine], args: argparse.Namespace, warnings: 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """输出 schema_version=1 JSON；参数/路径/读文件错误由 argparse 返回 2。"""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("paths", nargs="+", help="日志文件或递归查找 *.log 的目录，重叠路径去重")
     parser.add_argument("--view", choices=("inventory", "tasks", "search"), default="inventory")
     parser.add_argument("--task-id", type=_nonnegative)

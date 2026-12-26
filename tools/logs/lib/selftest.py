@@ -60,6 +60,22 @@ def run_selftest() -> int:
     capture = parse_header("2026-12-11 08:31:17 [stdout] warn:提示")
     check("agent_capture 识别", capture.format == "agent_capture"
           and capture.channel == "stdout" and capture.level == "WARN")
+    for prefix, level in (("err", "ERR"), ("success", "SUCCESS"), ("critical", "CRITICAL")):
+        row = parse_header(f"2026-12-11 08:31:17 [stdout] {prefix}:提示")
+        check(f"agent_capture {prefix} 等级", row.format == "agent_capture"
+              and row.level == level and row.channel == "stdout")
+    agent_file = parse_header(
+        "2026-12-14 16:07:01,944 | ERROR    | maasharms:ferror:131 | msg"
+    )
+    check("agent.log 文本格式识别", agent_file.format == "agent_file"
+          and agent_file.level == "ERROR" and agent_file.ts is not None
+          and agent_file.pid is None and agent_file.client is None)
+    agent_cont = _rows([
+        "2026-12-14 16:07:01,944 | WARNING  | maasharms:test:1 | first",
+        "Traceback detail",
+    ])
+    check("agent.log 续行继承时间", agent_cont[1].ts == agent_cont[0].ts
+          and agent_cont[1].level is None and agent_cont[1].format == "unknown")
     unknown = parse_header("continuation line")
     check("未知格式全空", unknown.format == "unknown" and unknown.ts is None
           and unknown.level is None and unknown.pid is None and unknown.client is None)
@@ -122,13 +138,15 @@ def run_selftest() -> int:
         "continuation",
         "[2026-11-16 20:00:02.000][DBG][Px1][Tx1][Tasker.cpp][L1][run] second",
         "[2026-12-11 08:11:22][INFO][mxu::startup] 启动 (pid=11632)",
+        "2026-12-14 16:07:01,944 | WARNING  | maasharms:test:1 | third",
         "bad \ufffd",
     ], inventory_warnings, "synthetic.log")
     check("inventory 格式计数", stats["formats"] == {
-        "maafw_native": 2, "rust_target": 1, "unknown": 2})
-    check("inventory 级别计数", stats["levels"] == {"DBG": 1, "INF": 1, "INFO": 1})
+        "agent_file": 1, "maafw_native": 2, "rust_target": 1, "unknown": 2})
+    check("inventory 级别计数", stats["levels"] == {
+        "DBG": 1, "INF": 1, "INFO": 1, "WARNING": 1})
     check("inventory 首末时间", stats["first_ts"] == "2026-11-16T20:00:00.000"
-          and stats["last_ts"] == "2026-12-11T08:11:22.000")
+          and stats["last_ts"] == "2026-12-14T16:07:01.944")
     check("inventory 客户端证据", stats["client"] == "MXU"
           and stats["client_evidence"] == [{"client": "MXU", "line": 4, "marker": "[mxu::startup]"}])
     check("inventory 替换字符告警", inventory_warnings == [
