@@ -1241,7 +1241,7 @@ def scan_tasks(
                 ref.failure = "任务结束失败"
             continue
         mtf = TASKER_TASK_RE.search(msg)
-        if mtf and mtf.group(1) == "Failed":
+        if mtf:
             try:
                 d = json.loads(mtf.group(2))
             except json.JSONDecodeError:
@@ -1249,14 +1249,19 @@ def scan_tasks(
             tid = d.get("task_id")
             if not isinstance(tid, int):
                 continue
+            entries[(px, tid)] = d.get("entry", "") or entries.get((px, tid), "")
             if not in_window:
                 continue
             ref = refs.get((px, tid))
             if ref is None:
                 ref = refs[(px, tid)] = TaskRef(px=px, task_id=tid)
             ref.entry = d.get("entry", "") or ref.entry
-            ref.failure_ts = ts if ref.failure_ts is None else max(ref.failure_ts, ts)
-            ref.failure = ref.failure or "Tasker 报告失败"
+            if mtf.group(1) == "Failed":
+                ref.failure_ts = ts if ref.failure_ts is None else max(ref.failure_ts, ts)
+                ref.failure = ref.failure or "Tasker 报告失败"
+            else:
+                ref.end_ts = ts
+                ref.ret = True
             continue
     for ref in refs.values():
         if not ref.entry:

@@ -252,14 +252,24 @@ def _on_error_times(debug_dir: str) -> list[datetime]:
     return sorted(times)
 
 
-def _failure_from_on_error(task: TaskRef, times: list[datetime]) -> datetime | None:
-    """任务没有 `task end` 时，用任务窗口内的现场图判断它是否失败。"""
+def _failure_from_on_error(
+    task: TaskRef,
+    times: list[datetime],
+    window_end: datetime | None = None,
+) -> datetime | None:
+    """任务没有 `task end` 时，用任务窗口内的现场图判断它是否失败。
+
+    `window_end` 是下一任务开始或本任务末步 + `MATCH_SECONDS` 的较小值；现场图
+    落在它之后就不能算本任务，否则前一个未收尾任务会抢走后一个任务的失败现场。
+    """
     first = getattr(task, "first_ts", None)
     if first is None or not times:
         return None
     last = getattr(task, "last_ts", None) or first
     lower = first - timedelta(seconds=ON_ERROR_LEAD_SECONDS)
     upper = last + timedelta(seconds=MATCH_SECONDS)
+    if window_end is not None:
+        upper = min(upper, window_end)
     hits = [stamp for stamp in times if lower <= stamp <= upper]
     return max(hits) if hits else None
 
@@ -297,20 +307,6 @@ def collect_candidates(
                 continue
             if task_query and not task_matches(task, task_query):
                 continue
-            failed_at: datetime | None = None
-            failure = ""
-            if getattr(task, "failure_ts", None) is not None:
-                failed_at = task.failure_ts
-                failure = str(getattr(task, "failure", "") or "任务失败")
-            elif getattr(task, "ret", None) is None:
-                if on_errors is None:
-                    on_errors = _on_error_times(debug_dir)
-                failed_at = _failure_from_on_error(task, on_errors)
-                if failed_at is not None:
-                    failure = "有现场图（日志没有任务收尾）"
-            elif task.ret is False:
-                failed_at = getattr(task, "end_ts", None) or getattr(task, "last_ts", None)
-                failure = str(getattr(task, "failure", "") or "任务结束失败")
             stamps = [
                 stamp
                 for stamp in (
@@ -333,9 +329,21 @@ def collect_candidates(
                 ends.append(min(later))
             if own_end is not None:
                 ends.append(own_end + timedelta(seconds=MATCH_SECONDS))
-            window_end = (
-                min(ends) if ends else None
-            )
+            window_end = min(ends) if ends else None
+            failed_at: datetime | None = None
+            failure = ""
+            if getattr(task, "failure_ts", None) is not None:
+                failed_at = task.failure_ts
+                failure = str(getattr(task, "failure", "") or "任务失败")
+            elif getattr(task, "ret", None) is None:
+                if on_errors is None:
+                    on_errors = _on_error_times(debug_dir)
+                failed_at = _failure_from_on_error(task, on_errors, window_end)
+                if failed_at is not None:
+                    failure = "有现场图（日志没有任务收尾）"
+            elif task.ret is False:
+                failed_at = getattr(task, "end_ts", None) or getattr(task, "last_ts", None)
+                failure = str(getattr(task, "failure", "") or "任务结束失败")
             candidates.append(
                 Candidate(
                     log_path=os.path.abspath(log_path),

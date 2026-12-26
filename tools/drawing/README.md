@@ -219,7 +219,7 @@ python tools/drawing/cli.py latest D:/Downloads/debug --failed --list
 | --- | --- |
 | `paths`（位置，可多个） | 安装根、`debug/` 目录或单份 `maafw*.log`；不给时用默认本地根 |
 | `--task NAME` | 任务过滤：界面 `label`（每日赠礼）、`name`（Gift）、`entry`（TaskGift）都认，大小写不敏感 |
-| `--failed` | 只选失败任务；失败 = `task end` 的 `ret=false`，没有任务收尾时用任务窗口内的 `on_error/` 现场图兜底 |
+| `--failed` | 只选失败任务；失败 = `task end` 的 `ret=false`，没有任务收尾时用任务窗口内的 `on_error/` 现场图兜底（窗口右界不越过下一任务开始，避免把后一任务的现场图算到前一任务） |
 | `--run` | 画基准任务所在那次启动（同一 `Px`）的全部任务；与 `--failed` 一起用时以最近一次失败为基准，仍画整条链 |
 | `--all` | 把匹配到的每次运行各画一张（默认只画最近一次）；与 `--run` 互斥 |
 | `--days N` | 只看最近 N 天内开始的任务（默认 14；`0` = 不限） |
