@@ -760,6 +760,7 @@ def _checks_rest(checks: list[tuple]) -> None:
             path = c2_image / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"")
+        (c2_image / "notes.txt").write_text("not an image", encoding="utf-8")
         c2_agent.write_text(
             'def probe(context, name):\n'
             '    a = JTemplateMatch([f"Factory/ChooseBuild/{name}.png"])\n'
@@ -771,6 +772,8 @@ def _checks_rest(checks: list[tuple]) -> None:
         c2_ctx.image_roots = [c2_image]
         check_images(c2_ctx)
         c2_unused = [f for f in c2_ctx.findings if f.id == "C2-unused-image"]
+        c2_c5 = [f for f in c2_ctx.findings if f.id == "C5-image-name"]
+        c2_c3 = [f for f in c2_ctx.findings if f.id == "C3-non-png"]
         checks += [
             (
                 not any("NeedChoose" in f.message or "边境巡回篇" in f.message for f in c2_unused),
@@ -783,6 +786,11 @@ def _checks_rest(checks: list[tuple]) -> None:
             (
                 not any(f.id == "C1-missing-template" for f in c2_ctx.findings),
                 "C2 动态模板：不按动态模式报模板缺失",
+            ),
+            (
+                any("notes.txt" in f.message for f in c2_c3)
+                and not any("notes.txt" in f.message for f in c2_unused + c2_c5),
+                "C2/C5：非图片文件只报 C3",
             ),
         ]
     finally:

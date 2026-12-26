@@ -962,10 +962,12 @@ def check_images(ctx: Ctx) -> None:
             break
         if rel is None:
             continue
-        if not IMAGE_EXT_RE.search(path.name):
+        is_image = IMAGE_EXT_RE.search(path.name) is not None
+        if not is_image:
             ctx.add(
                 "C3-non-png", "warn", path, None, f"image 目录下有非 png 文件：{rel}"
             )
+            continue
         if not is_used(path, rel):
             ctx.add(
                 "C2-unused-image",
