@@ -263,8 +263,8 @@ class TrainGetRewardSuccessAct(CustomAction):
                 return False
             log.debug(f"{argv.node_name} 未找到可领奖对象，补建一辆可派遣列车")
             _train_list.append(_Train("acceptable", _current_info_name))
-        elif first.status == "rewardable":
-            log.debug(f"{argv.node_name} 找到可领奖对象，但状态为 rewardable")
+        elif first.status == "acceptable":
+            log.debug(f"{argv.node_name} 找到同名路线列车，但状态为 {first.status}")
         else:
             first.status = "acceptable"
 

@@ -95,11 +95,23 @@ def test_reward_recovery_only_adds_missing_train(monkeypatch, size):
     assert train._train_list[:size] == old
     if size < 2:
         added = train._train_list[-1]
-        assert (added.status, added.route) == ("acceptable", "unknown")
+        assert (added.status, added.route) == ("acceptable", "荒原")
+
+
+def test_reward_only_updates_matching_route(monkeypatch):
+    """先领取 B 路线时不能把 A 路线标成已经领取。"""
+    monkeypatch.setattr(train, "_current_info_name", "冰原")
+    route_a = train._Train("rewardable", "荒原")
+    route_b = train._Train("rewardable", "冰原")
+    train._train_list.extend([route_a, route_b])
+    arg = SimpleNamespace(node_name="TrainGetRewardSuccess")
+    assert train.TrainGetRewardSuccessAct().run(None, arg) is True
+    assert route_a.status == "rewardable"
+    assert route_b.status == "acceptable"
 
 
 def test_reward_then_dispatch_at_capacity(monkeypatch):
-    monkeypatch.setattr(train, "_current_info_name", "荒原")
+    monkeypatch.setattr(train, "_current_info_name", "冰原")
     first = train._Train("rewardable", "冰原")
     train._train_list.extend([first, train._Train("busy", "沙漠")])
     arg = SimpleNamespace(node_name="TrainGetRewardSuccess")
@@ -107,5 +119,5 @@ def test_reward_then_dispatch_at_capacity(monkeypatch):
     assert first.status == "acceptable"
     assert train.TrainStopInvalidRouteReco().analyze(None, arg) is None
     assert train.TrainClickGoButtonSuccessAct().run(None, arg) is True
-    assert (first.status, first.route) == ("busy", "荒原")
+    assert (first.status, first.route) == ("busy", "冰原")
     assert len(train._train_list) == 2
