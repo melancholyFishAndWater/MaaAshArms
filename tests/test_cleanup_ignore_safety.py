@@ -24,7 +24,7 @@ def test_unreadable_cleanupignore_aborts(monkeypatch: pytest.MonkeyPatch, tmp_pa
 
     monkeypatch.setattr(Path, "read_text", fake_read_text)
 
-    code = cli.main(["temp", "--root", str(root)])
+    code = cli.main(["temp", "--root", str(root), "--allow-any-root"])
 
     assert code == 2
     assert keep.exists()

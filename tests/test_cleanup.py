@@ -73,13 +73,13 @@ def test_cleanup_ignore_file_skips_files_and_directories(tmp_path):
     removed.write_text("remove", encoding="utf-8")
     _old(removed)
 
-    assert cli.main(["temp", "--root", str(root)]) == 0
+    assert cli.main(["temp", "--root", str(root), "--allow-any-root"]) == 0
     assert all(path.exists() for path in kept)
     assert not removed.exists()
     assert (root / ".cleanupignore").exists()
 
 
-def test_ignore_file_missing_is_argument_error(tmp_path):
+def test_ignore_file_missing_is_argument_error(tmp_path, capsys):
     root = tmp_path / "temp"
     root.mkdir()
     assert (
@@ -88,6 +88,7 @@ def test_ignore_file_missing_is_argument_error(tmp_path):
                 "temp",
                 "--root",
                 str(root),
+                "--allow-any-root",
                 "--ignore-file",
                 str(tmp_path / "missing.cleanupignore"),
                 "--dry-run",
@@ -95,6 +96,7 @@ def test_ignore_file_missing_is_argument_error(tmp_path):
         )
         == 2
     )
+    assert "--ignore-file 不存在" in capsys.readouterr().out
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows junction-specific regression")
