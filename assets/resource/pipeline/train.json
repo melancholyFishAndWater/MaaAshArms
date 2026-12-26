@@ -31,6 +31,19 @@
             "Node.Action.Succeeded": "功能锁定 任务结束"
         }
     },
+    /* -------------------- 通用探测 -------------------- */
+    "TrainProbeHome": {
+        "desc": "[end] 在主页",
+        "recognition": "OCR", // PERF
+        "expected": "路线一览",
+        "only_rec": true,
+        "roi": [
+            113,
+            4,
+            162,
+            63
+        ]
+    },
     /* -------------------- 动作-进入一览 -------------------- */
     "TrainEnterOverview": {
         "desc": "[max] 进入武装押运一览",
@@ -50,7 +63,19 @@
         "next": [
             "TrainEnterHome",
             "[JumpBack]BaseBranchError",
-            "TrainEnterOverview"
+            "TrainEnterOverview",
+            "[JumpBack]TrainBranchOverviewBack"
+        ]
+    },
+    // jp分支-返回按钮
+    "TrainBranchOverviewBack": {
+        "desc": "[jp] 分支-点击返回",
+        "recognition": "And",
+        "all_of": [
+            "TrainProbeHome"
+        ],
+        "next": [
+            "BaseClickBackButton"
         ]
     },
     /* -------------------- 动作-进入主页面 -------------------- */
@@ -109,13 +134,9 @@
     /* -------------------- 分支-主页面 -------------------- */
     "TrainBranchHome": {
         "desc": "武装押运主页面分支",
-        "recognition": "OCR",
-        "expected": "路线一览",
-        "roi": [
-            113,
-            4,
-            162,
-            63
+        "recognition": "And",
+        "all_of": [
+            "TrainProbeHome"
         ],
         "next": [
             "TrainStopStatusError",
