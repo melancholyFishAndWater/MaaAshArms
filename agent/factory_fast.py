@@ -35,8 +35,15 @@ class FastStartOrgTaskAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        d = context.run_task(argv.task_detail.entry)
-        return d is not None
+        entry = argv.task_detail.entry
+        detail = context.run_task(entry)
+        if detail is None:
+            log.error(f"{argv.node_name} 重新执行 {entry} 失败：未返回任务详情")
+            return False
+        if not detail.status.succeeded:
+            log.error(f"{argv.node_name} 重新执行 {entry} 失败：状态 {detail.status}")
+            return False
+        return True
 
 
 # ---------- reco ----------
