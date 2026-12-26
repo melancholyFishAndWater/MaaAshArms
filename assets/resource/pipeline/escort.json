@@ -246,33 +246,48 @@
     },
     /* -------------------- 分支-不需要补充 -------------------- */
     "EscortBranchNoPlus": {
-        "desc": "确认分支 没有加号(不需要补充)", // PERF 人数不足
+        "desc": "指派委托成员页面且成员区域没有加号",
+        "recognition": "And",
+        "all_of": [
+            "EscortProbeCancelPage",
+            "EscortProbeRequiredSlots"
+        ],
+        "next": [
+            "EscortClickConfirm",
+            "[JumpBack]BaseBranchError",
+            "EscortProbeHomeName"
+        ],
+        "on_error": [
+            "EscortClickCancel"
+        ]
+    },
+    "EscortProbeRequiredSlots": {
+        "desc": "[end] 成员区域没有加号",
+        "recognition": "Custom",
+        "custom_recognition": "EscortProbeRequiredSlotsReco"
+    },
+    "EscortProbeEmptySlot": {
+        "desc": "[end] 成员区域有加号",
         "recognition": "TemplateMatch",
         "template": "Escort/Plus.png",
-        "inverse": true,
         "roi": [
             635,
             160,
             513,
             168
-        ],
-        "next": [
-            "EscortClickConfirm"
         ]
     },
     /* -------------------- 动作-确认接取 -------------------- */
     "EscortClickConfirm": {
         "desc": "[max] 点击确认按钮执行任务",
         "max_hit": 10,
-        "recognition": "TemplateMatch",
-        "template": "Base/Confirm.png",
-        "method": 10001,
-        "roi": [
-            964,
-            504,
-            188,
-            73
+        "recognition": "And",
+        "all_of": [
+            "EscortProbeConfirmButton",
+            "EscortProbeCancelPage",
+            "EscortProbeRequiredSlots"
         ],
+        "box_index": 0,
         "action": "Click",
         "post_wait_freezes": 1000, // INFO 等确认弹窗关闭、主页标题稳定；max_hit 保持 10
         "timeout": 30000, // 低配机适应
@@ -285,6 +300,13 @@
         "on_error": [
             "EscortClickCancel"
         ]
+    },
+    "EscortProbeConfirmButton": {
+        "desc": "[end] 接取确认按钮",
+        "recognition": "TemplateMatch",
+        "template": "Base/Confirm.png",
+        "method": 10001,
+        "roi": [964, 504, 188, 73]
     },
     /* -------------------- 动作-错误收尾 -------------------- */
     // 取消接取
