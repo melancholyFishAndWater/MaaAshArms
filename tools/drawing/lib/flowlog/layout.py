@@ -174,8 +174,19 @@ def task_span(
     if not own:
         return None
     lo, last_step = min(own), max(own)
-    ends = [ts for ts, _entry, tid, _ret in parsed.task_ends if tid == task_id]
+    # task_id 在同一进程内会跨运行复用；task end 必须按 px 收窄，否则后一次运行的
+    # 同号任务会把判定窗口拉到几小时之后。
+    ends = [
+        ts
+        for ts, _entry, tid, _ret, px in parsed.task_ends
+        if tid == task_id and (parsed.target_px is None or px == parsed.target_px)
+    ]
     if ends:
+        # 取本任务最后一步之后的**最早** task end；同一个 Px/task_id 如果被复用，
+        # 后面那次运行的 end 不能把窗口继续往后拉。
+        valid_ends = [ts for ts in ends if ts >= last_step]
+        if valid_ends:
+            return lo, min(valid_ends)
         return lo, max(last_step, max(ends))
     later = [ts for ts in parsed.stats.other_task_ts if ts > last_step]
     return lo, min(later) if later else datetime.max

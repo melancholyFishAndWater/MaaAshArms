@@ -58,13 +58,19 @@ def _synthesize_steps(out: ParsedLog, task_id: int | None) -> None:
         # reco 行里没有 task_id，只能用带 task_id 的事件推断这个 task 的活动区间。
         # 优先 `task start` / `task end`；导出日志往往一条都没有（Sentry 拉回的就是），
         # 于是退回 `Node.NextList.*`（details 里带 task_id）与带 task_id 的事件。
-        starts = [t for t, _entry, tid, _hash in out.tasks if tid == task_id]
+        starts = [
+            t
+            for t, _entry, tid, _hash, px in out.tasks
+            if tid == task_id and (out.target_px is None or px == out.target_px)
+        ]
         if starts:
             lo = max(starts)
             ends = [
                 t
-                for t, _entry, tid, _ret in out.task_ends
-                if tid == task_id and t >= lo
+                for t, _entry, tid, _ret, px in out.task_ends
+                if tid == task_id
+                and t >= lo
+                and (out.target_px is None or px == out.target_px)
             ]
             if ends:
                 hi = min(ends)

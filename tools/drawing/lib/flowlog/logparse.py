@@ -287,6 +287,7 @@ def parse_log(
     if cache_key is not None and cache_key in _PARSE_CACHE:
         return _PARSE_CACHE[cache_key]
     out = ParsedLog()
+    out.target_px = px
     stats = out.stats
     stats.source_kind = source_kind_of(path)
     stats.source_name = _source_label(path)
@@ -573,7 +574,7 @@ def parse_log(
             last_stack_step.pop((line_px, line_tx), None)
             entry = d.get("entry", "")
             tid = int(d.get("task_id", 0))
-            out.tasks.append((ts, entry, tid, d.get("hash", "")))
+            out.tasks.append((ts, entry, tid, d.get("hash", ""), line_px))
             # 任务起始也算一步：入口那一轮框架合成的自派发（`TaskX -> [TaskX]`）在这里就能标出来
             out.events.append(
                 event_step(
@@ -614,7 +615,7 @@ def parse_log(
             )
             if tid == active_task.get(line_px):
                 active_task[line_px] = None
-            out.task_ends.append((ts, entry, tid, ret))
+            out.task_ends.append((ts, entry, tid, ret, line_px))
             continue
         # 事件总线版任务收尾：有些 task 只有这条、没有 `task end:`（实测 PYTHON-2C 的
         # TaskMaintenance）。只用于判断"任务确实终止失败"，不额外造一条「任务结束」框。
@@ -948,7 +949,11 @@ def parse_log(
                 if tid == task_id and stat.first_ts is not None
             ]
             ends = [ts for ts, tid in task_failed if tid == task_id]
-            ends += [ts for ts, _entry, tid, _ret in out.task_ends if tid == task_id]
+            ends += [
+                ts
+                for ts, _entry, tid, _ret, px in out.task_ends
+                if tid == task_id and (out.target_px is None or px == out.target_px)
+            ]
             if starts:
                 lo = min(starts)
                 valid_ends = [ts for ts in ends if ts >= lo]

@@ -358,8 +358,10 @@ class ParsedLog:
     # 供 `--list-reco` 兜底，不并进 `attempts`（正常画图口径不变）。
     reco_event_attempts: list[Step] = field(default_factory=list)
     events: list[Step] = field(default_factory=list)
-    tasks: list[tuple[datetime, str, int, str]] = field(default_factory=list)  # start
-    task_ends: list[tuple[datetime, str, int, bool]] = field(default_factory=list)
+    # (ts, entry, task_id, hash/ret, px)：task_id 在进程内复用，必须带 px 才能区分
+    # 同一份滚动日志里后一次运行的同号任务。
+    tasks: list[tuple[datetime, str, int, str, str]] = field(default_factory=list)  # start
+    task_ends: list[tuple[datetime, str, int, bool, str]] = field(default_factory=list)
     window: tuple[datetime, datetime] | None = None
     stats: ParseStats = field(default_factory=ParseStats)
     # 非空表示 steps 是由识别记录（attempts）合成的：这份日志没有 PipelineTask node done
@@ -368,6 +370,8 @@ class ParsedLog:
     # 选中任务的起止（`--task-id` 且日志里有它的步骤时才有）：
     # 未命中聚合与事件挂载都靠它把窗口夹在任务自己的活动区间内，见 task_span()
     span: tuple[datetime, datetime] | None = None
+    # 本次解析指定的进程；task_span / 仅事件合成用它与 task_ends 的 px 对齐。
+    target_px: str | None = None
     # 识别记录的归属窗口：正常模式取 `span` 左界与同 task 最早「任务开始」事件的较小者
     # （入口识别可能早于第一条 node-done）；仅事件模式用 `_synthesize_steps` 实际夹住的范围。
     # `--list-reco --task-id` 必须按同一个窗口过滤，不能静默把整份日志的 reco 混进来。

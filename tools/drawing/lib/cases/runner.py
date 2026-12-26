@@ -124,15 +124,6 @@ def run_case(
             extra_notes=list(case_options.extra_notes) + [ev_note],
         )
 
-    name = out_filename(
-        case,
-        case_options,
-        outdir,
-        manifest,
-        issue_only=issue_only,
-        stem_extra=stem_extra,
-        issue_label=issue_label,
-    )
     vision = vision_override if vision_override is not None else case.vision()
     on_error = on_error_override if on_error_override is not None else case.on_error()
     digest = log_digest(case)
@@ -146,6 +137,16 @@ def run_case(
         "has_on_error": bool(on_error),
         "renderer": RENDERER_VERSION,
     }
+    name = out_filename(
+        case,
+        case_options,
+        outdir,
+        manifest,
+        issue_only=issue_only,
+        stem_extra=stem_extra,
+        issue_label=issue_label,
+        fingerprint=fingerprint,
+    )
     old = None if force else find_existing(outdir, manifest, name, fingerprint)
     if old and mermaid and not os.path.isfile(os.path.join(outdir, os.path.splitext(old[0])[0] + '.mmd')):
         old = None

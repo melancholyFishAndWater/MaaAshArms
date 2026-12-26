@@ -28,6 +28,10 @@ from .tasker_observations import tasker_observations
 log = logging.getLogger("tools.flow_cases")
 
 
+class OverviewEnvironmentError(RuntimeError):
+    """概览卡渲染环境不可用（例如缺 Pillow）；调用方应记为失败而不是“跳过”。"""
+
+
 _CATEGORY_CONTROLLER = "设备异常"
 _CATEGORY_TASKER = "疑似设备断连"
 _CATEGORY_MISMATCH = "证据错配"
@@ -191,9 +195,8 @@ def run_overview(
             ),
         )
     except ModuleNotFoundError as exc:
-        # 缺 Pillow 这类环境问题：报出来但不中断整批（`failed_issues` 会保住这条 issue 的旧图）
-        log.error("错误：%s: %s", card.short_id, exc)
-        return None
+        # 缺 Pillow 这类环境问题不是“跳过”：批量调用方必须计入 failed 并返回非 0。
+        raise OverviewEnvironmentError(f"{card.short_id}: {exc}") from exc
     if result.skipped:
         log.info("跳过（%s）：%s", result.skip_reason, target)
         if kept is not None:

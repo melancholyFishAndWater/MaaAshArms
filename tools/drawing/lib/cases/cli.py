@@ -54,7 +54,7 @@ from .output import (
     prune_artifacts,
     save_manifest,
 )
-from .overview import run_overview
+from .overview import OverviewEnvironmentError, run_overview
 from .pack import (
     EVIDENCE_ROOT,
     ISSUE_RE,
@@ -1246,6 +1246,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                     continue
                 tasks_by_case[id(case)] = tasks
             if not tasks:
+                if args.all_tasks and not args.telemetry_bulk:
+                    failed += 1
+                    failed_issues.update(_failed_issue_keys(case, manifest))
+                    log.error("错误：%s 里没有可画的任务", case.label)
+                    continue
                 if options.px:
                     log.info(
                         "提示：%s 里没有可画的任务（--pid %s 过滤后为空），跳过",
@@ -1694,7 +1699,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                     origin="bulk",
                     kept=kept,
                 )
-            except (OSError, ValueError) as exc:
+            except (OSError, ValueError, OverviewEnvironmentError) as exc:
                 failed += 1
                 failed_issues.add(card.short_id)
                 log.error("错误：%s: %s", card.short_id, exc)
@@ -1922,4 +1927,4 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         f"\n完成：{('，'.join(parts))}{tail}；"
         f"manifest → {os.path.join(args.outdir, MANIFEST_NAME)}"
     )
-    return 1 if failed and not drawn else 0
+    return 1 if failed else 0

@@ -33,7 +33,7 @@ from .media import (
     window_failure_images,
 )
 
-from .model import Note, format_reco_list, parse_ts
+from .model import Note, Step, format_reco_list, parse_ts
 
 from .notes import build_notes, describe_empty_window
 
@@ -125,8 +125,6 @@ class FlowOptions:
         skip = {
             "vision",
             "on_error",
-            "t_from",
-            "t_to",
             "notes",
             "stale",
             "extra_notes",
@@ -348,6 +346,9 @@ def render_flow(
 
     # 节点是否"疑似过时"：日志所属版本之后，该节点所在模块有没有提交。
     # 要在 build_notes 之前算，标过的节点名才能进注记。
+    # 类级 stale_names 是上一张图的结论；先清空，避免批量里上一个 case 的
+    # 「疑似过时」后缀串到当前图（尤其 stale_check=False 的已修复 issue）。
+    Step.stale_names = frozenset()
     if opts.stale_check:
         if opts.version:
             # 手动指定（--version）或遥测证据包带下来的 release：直接当基线，不再去日志里抠
@@ -570,6 +571,9 @@ def render_flow(
     os.replace(tmp_target, target)
     if mermaid_path is not None and tmp_mermaid is not None:
         os.replace(tmp_mermaid, mermaid_path)
+    else:
+        # 这次没要 --mermaid：上次留下的同名边文件已经和新 PNG 不一致，不能继续留着。
+        _remove_quiet(os.path.splitext(target)[0] + ".mmd")
 
     return FlowResult(
         path=target,

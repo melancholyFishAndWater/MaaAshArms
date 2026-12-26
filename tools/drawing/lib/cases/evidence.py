@@ -384,7 +384,11 @@ def _evidence_task_id(case: Case, card: Any) -> tuple[int | None, int]:
     if parsed is not None:
         known |= {tid for (tid, _name) in parsed.nextlist_stats if tid is not None}
         known |= {e.task_id for e in parsed.events if e.task_id is not None}
-        known |= {tid for _ts, _entry, tid, _ret in parsed.task_ends if tid is not None}
+        known |= {
+            tid
+            for _ts, _entry, tid, _ret, _px in parsed.task_ends
+            if tid is not None
+        }
     task_count = len(known) or len(ids)
     fail_ts = _local_time(str(getattr(card, "received", "") or "")) or _local_time(
         str(event.get("received") or "")
@@ -436,7 +440,7 @@ def _evidence_task_id(case: Case, card: Any) -> tuple[int | None, int]:
             # PYTHON-6M 就是 0 条 node done、failure_task_id=null，只有 task end 200000072。
             terminal_hits = [
                 (ts, tid)
-                for ts, entry, tid, _ret in parsed.task_ends
+                for ts, entry, tid, _ret, _px in parsed.task_ends
                 if (entry[4:] if entry.startswith("Task") else entry) == card.label
             ]
             if terminal_hits:

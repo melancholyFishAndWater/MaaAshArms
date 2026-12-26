@@ -116,6 +116,7 @@ def out_filename(
     issue_only: bool = False,
     stem_extra: str = "",
     issue_label: str = "",
+    fingerprint: dict | None = None,
 ) -> str:
     """产物文件名：`<问题名或任务名>[_<问题名>][_task<id>][_<日志时间>][_<短指纹>].png`.
 
@@ -142,13 +143,17 @@ def out_filename(
         path = os.path.join(outdir, name)
         if not os.path.isfile(path):
             # 文件不在，但 manifest 里记着另一份输入用过这个名字：也算被占（产物被清掉过）
-            return (
-                name in recorded
-                and recorded[name].get("fingerprint", {}).get("log") != digest
-            )
+            return name in recorded and not _same_fingerprint(recorded[name])
         if name not in recorded:
             return True  # 磁盘上有同名文件、但不是本工具画的
-        return recorded[name].get("fingerprint", {}).get("log") != digest
+        return not _same_fingerprint(recorded[name])
+
+    def _same_fingerprint(record: dict) -> bool:
+        recorded_fingerprint = record.get("fingerprint", {})
+        if fingerprint is None:
+            # 老调用方（例如导出现场图）只按日志识别身份，沿用原来的兼容口径。
+            return recorded_fingerprint.get("log") == digest
+        return recorded_fingerprint == fingerprint
 
     name = f"{base}.png"
     if not taken(name):
@@ -260,7 +265,9 @@ def artifact_files(outdir: str, names: Iterable[str], manifest: dict) -> set[str
         sidecar = ""
         if isinstance(mermaid, str) and mermaid:
             sidecar = os.path.basename(mermaid)
-        if not sidecar:
+        elif not isinstance(record, dict) or "mermaid" not in record:
+            # 旧 manifest 没有 mermaid 字段时才猜测同名边文件；明确记成 None 的表示
+            # 这次没有生成 mermaid，不能再把上次残留的 .mmd 当成本轮产物保留。
             sidecar = os.path.splitext(name)[0] + ".mmd"
         if sidecar and os.path.isfile(os.path.join(outdir, sidecar)):
             keep.add(sidecar)
