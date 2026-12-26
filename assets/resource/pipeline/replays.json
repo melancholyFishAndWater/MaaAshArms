@@ -37,7 +37,7 @@
         "inverse": true,
         "action": "StopTask",
         "focus": {
-            "Node.Action.Succeeded": "任务结束 请在编队页面运行此任务"
+            "Node.Action.Succeeded": "任务结束，请在主线或战役的编队界面、战斗中或战斗确认界面启动自动代理"
         }
     },
     /* -------------------- 终止动作-掉线重连 -------------------- */
