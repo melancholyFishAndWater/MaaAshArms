@@ -4,12 +4,15 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from .model import Ctx, Node, Option, Reg
 from .rules_misc import (
-    check_agent, check_agent_templates, check_custom_params, check_option_shape,
+    check_agent, check_agent_templates, check_custom_params, check_images,
+    check_option_shape,
     collect_template_refs,
+    dynamic_image_patterns,
     runtime_templates_in_source, template_calls_in_source,
 )
 from .rules_pipeline_a import (
@@ -709,6 +712,86 @@ def _checks_rest(checks: list[tuple]) -> None:
     finally:
         template_file.unlink(missing_ok=True)
         template_dir.rmdir()
+
+    # C2：agent 侧动态拼出的图片路径按静态片段通配，间接使用不再报 unused。
+    dynamic_source = (
+        'def probe(context, name):\n'
+        '    a = JTemplateMatch([f"Factory/ChooseBuild/{name}.png"])\n'
+        '    b = {"recognition": "TemplateMatch", "template": [f"Entrust/Chapters/{name}.png"]}\n'
+        '    c = JTemplateMatch(["Concat/" + name + ".png"])\n'
+        '    d = JTemplateMatch(["Format/{}.png".format(name)])\n'
+        '    e = JTemplateMatch(["Literal/Direct.png"])\n'
+        '    return f"日志 {name}.png"\n'
+    )
+    dynamic_patterns = dynamic_image_patterns(dynamic_source)
+    checks += [
+        (
+            any(re.fullmatch(p, "Factory/ChooseBuild/NeedChoose.png") for p in dynamic_patterns),
+            "C2 动态模板：f-string 命中同目录图片",
+        ),
+        (
+            any(re.fullmatch(p, "Entrust/Chapters/0_边境巡回篇·上.png") for p in dynamic_patterns),
+            "C2 动态模板：字典 template 的 f-string 命中中文文件名",
+        ),
+        (
+            any(re.fullmatch(p, "Concat/One.png") for p in dynamic_patterns)
+            and any(re.fullmatch(p, "Format/One.png") for p in dynamic_patterns),
+            "C2 动态模板：+ 拼接与 str.format 也生成模式",
+        ),
+        (
+            not any(re.fullmatch(p, "Factory/ChooseBuild/sub/NeedChoose.png") for p in dynamic_patterns),
+            "C2 动态模板：占位符不跨目录",
+        ),
+        (
+            not any(re.fullmatch(p, "Literal/Direct.png") for p in dynamic_patterns),
+            "C2 动态模板：静态字面量不生成动态模式",
+        ),
+    ]
+
+    c2_dir = Path(__file__).resolve().parents[4] / "temp" / "selftest-c2-dynamic"
+    c2_image = c2_dir / "image"
+    c2_agent = c2_dir / "agent.py"
+    try:
+        for rel in (
+            "Factory/ChooseBuild/NeedChoose.png",
+            "Entrust/Chapters/0_边境巡回篇·上.png",
+            "Other/Unused.png",
+        ):
+            path = c2_image / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"")
+        c2_agent.write_text(
+            'def probe(context, name):\n'
+            '    a = JTemplateMatch([f"Factory/ChooseBuild/{name}.png"])\n'
+            '    b = {"recognition": "TemplateMatch", "template": [f"Entrust/Chapters/{name}.png"]}\n',
+            encoding="utf-8",
+        )
+        c2_ctx = Ctx(repo_root=c2_dir)
+        c2_ctx.agent_files = [c2_agent]
+        c2_ctx.image_roots = [c2_image]
+        check_images(c2_ctx)
+        c2_unused = [f for f in c2_ctx.findings if f.id == "C2-unused-image"]
+        checks += [
+            (
+                not any("NeedChoose" in f.message or "边境巡回篇" in f.message for f in c2_unused),
+                "C2 动态模板：间接使用的图片不报 unused",
+            ),
+            (
+                any("Unused.png" in f.message for f in c2_unused),
+                "C2 动态模板：模式之外仍报 unused",
+            ),
+            (
+                not any(f.id == "C1-missing-template" for f in c2_ctx.findings),
+                "C2 动态模板：不按动态模式报模板缺失",
+            ),
+        ]
+    finally:
+        for path in sorted(c2_dir.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+            if path.is_file():
+                path.unlink()
+            else:
+                path.rmdir()
+        c2_dir.rmdir()
 
     # D1：只有带 `@AgentServer.custom_*` 的模块才要求被 main 导入
     # （实测 `agent/shared/direct.py` 只是还没用上的工具模块，没有装饰器，报 D1 是假红）

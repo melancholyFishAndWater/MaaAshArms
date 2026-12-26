@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import os
 import re
+import string
 from pathlib import Path
 
 from .model import (
@@ -454,6 +455,91 @@ def template_calls_in_source(text: str) -> list[tuple[int, int, str, list[str | 
     return calls
 
 
+_DYNAMIC_PATH_MARK = "\x00"
+
+
+def _image_path_parts(expr: ast.expr) -> list[str] | None:
+    """把含动态部分的图片路径表达式拆成静态片段与占位标记。
+
+    支持 f-string、`+` 拼接和 `str.format`；不认识的表达式片段按动态占位处理。
+    只用于 C2 判断"可能引用"，不要求还原具体值。
+    """
+    if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+        return [expr.value]
+    if isinstance(expr, ast.JoinedStr):
+        parts: list[str] = []
+        for value in expr.values:
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                parts.append(value.value)
+            else:
+                parts.append(_DYNAMIC_PATH_MARK)
+        return parts
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
+        left = _image_path_parts(expr.left)
+        right = _image_path_parts(expr.right)
+        if left is None and right is None:
+            return None
+        return (left or [_DYNAMIC_PATH_MARK]) + (right or [_DYNAMIC_PATH_MARK])
+    if (
+        isinstance(expr, ast.Call)
+        and isinstance(expr.func, ast.Attribute)
+        and expr.func.attr == "format"
+        and isinstance(expr.func.value, ast.Constant)
+        and isinstance(expr.func.value.value, str)
+    ):
+        parts = []
+        try:
+            for literal, field, _spec, _conv in string.Formatter().parse(
+                expr.func.value.value
+            ):
+                parts.append(literal)
+                if field is not None:
+                    parts.append(_DYNAMIC_PATH_MARK)
+        except ValueError:
+            return None
+        return parts
+    return None
+
+
+def dynamic_image_patterns(text: str) -> list[str]:
+    """agent 侧动态拼出的图片路径 → C2 使用的正则（相对 image 根、`/` 分隔）。
+
+    f-string、`+` 拼接和 `str.format` 的静态片段保留为字面量，动态片段只匹配一个
+    路径段（`[^/]*`）。模式只证明"可能引用这类路径"，不检查文件是否存在；静态字面量
+    仍由 C1/C6 逐张检查，这里不重复处理。
+    """
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    patterns: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            pass
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            pass
+        elif isinstance(node, ast.Call) and (
+            isinstance(node.func, ast.Attribute) and node.func.attr == "format"
+        ):
+            pass
+        else:
+            continue
+        parts = _image_path_parts(node)
+        if not parts:
+            continue
+        probe = "".join(parts).replace(_DYNAMIC_PATH_MARK, "x")
+        if not IMAGE_EXT_RE.search(probe):
+            continue
+        regex = "".join(
+            "[^/]*"
+            if part == _DYNAMIC_PATH_MARK
+            else re.escape(part.replace("\\", "/"))
+            for part in parts
+        )
+        patterns.add(f"^{regex}$")
+    return sorted(patterns)
+
+
 def _receiver_key(expr: ast.expr) -> str:
     """接收对象的结构指纹：`context` 与 `context` 相同，`other` / `self.context` 不同。
 
@@ -821,6 +907,15 @@ def check_images(ctx: Ctx) -> None:
         return
     check_template_roi(ctx)
     refs = collect_template_refs(ctx)
+    dynamic_patterns: set[str] = set()
+    for path in ctx.agent_files:
+        if path.suffix != ".py":
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        dynamic_patterns.update(dynamic_image_patterns(text))
     used: set[Path] = set()
     used_dirs: set[Path] = set()
     for file, owner, value, line, covered in refs:
@@ -850,8 +945,10 @@ def check_images(ctx: Ctx) -> None:
                 f"{owner} 的目录模板 {value!r} 里没有图片",
             )
 
-    def is_used(path: Path) -> bool:
+    def is_used(path: Path, rel: Path) -> bool:
         if path in used:
+            return True
+        if any(re.fullmatch(pattern, rel.as_posix()) for pattern in dynamic_patterns):
             return True
         return any(d in path.parents for d in used_dirs)
 
@@ -869,7 +966,7 @@ def check_images(ctx: Ctx) -> None:
             ctx.add(
                 "C3-non-png", "warn", path, None, f"image 目录下有非 png 文件：{rel}"
             )
-        if not is_used(path):
+        if not is_used(path, rel):
             ctx.add(
                 "C2-unused-image",
                 "warn",
