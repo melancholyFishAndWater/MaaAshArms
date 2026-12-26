@@ -9,6 +9,7 @@ from __future__ import annotations
 import glob
 import json
 import statistics
+from fnmatch import fnmatchcase
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -188,10 +189,29 @@ def discover(specs: list[str]) -> tuple[list[Path], list[str]]:
                 notes.append(f"{path} 下没有 {LOG_GLOB}")
             items.extend(found)
         elif any(ch in spec for ch in "*?["):
-            items.extend(sorted(Path(item) for item in glob.glob(spec)))
+            for item in sorted(glob.glob(spec)):
+                match = Path(item)
+                if match.is_dir():
+                    found = sorted(match.glob(LOG_GLOB))
+                    if not found:
+                        notes.append(f"{match} 下没有 {LOG_GLOB}")
+                    items.extend(found)
+                elif fnmatchcase(match.name.casefold(), LOG_GLOB.casefold()):
+                    items.append(match)
         else:
             items.append(path)
     return items, notes
+
+
+def mfa_log_files(paths: list[Path]) -> list[Path]:
+    """把 `--mfa-log` 的目录 / 文件参数展开成 MFA 面板日志文件。"""
+    files: list[Path] = []
+    for path in paths:
+        if path.is_dir():
+            files.extend(sorted(path.glob("log-*.log")))
+        elif path.is_file():
+            files.append(path)
+    return files
 
 
 def _first_ts(path: Path) -> datetime:
@@ -278,7 +298,7 @@ def _version_in_effect(
         (stamp, version, "日志") for stamp, version in own_marks
     ]
     if not marks:
-        for item in [*sibling_mfa_logs(path), *extra_dirs]:
+        for item in [*sibling_mfa_logs(path), *mfa_log_files(extra_dirs)]:
             try:
                 text = item.read_text(encoding="utf-8", errors="replace")
             except OSError:
@@ -393,7 +413,7 @@ def impute_missing(
 ) -> tuple[float | None, int]:
     """把「当前 pipeline 已没有」的窗口时长换成现有窗口的平均值。
 
-    平均只由现有节点（当前 pipeline 里的 + 框架伪节点）算；被替换的旧时长不参与。
+    平均只由当前 pipeline 里仍存在的节点算；框架伪节点和被替换的旧时长都不参与。
     返回 (平均值, 被替换的窗口数)；没有可替换的或读不到 pipeline 时返回 (None, 0)。
     """
     if pipeline is None:
@@ -406,7 +426,7 @@ def impute_missing(
     existing = [
         window
         for window in windows
-        if window.parent in pipeline or is_framework(window.parent)
+        if window.parent in pipeline
     ]
     if not missing or not existing:
         return None, 0

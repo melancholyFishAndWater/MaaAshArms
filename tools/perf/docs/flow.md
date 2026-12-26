@@ -7,7 +7,7 @@ flowchart TD
     A[启动 tools/perf/cli.py] --> B{子命令}
     B -->|rounds| R1[解析参数]
     R1 --> R2{--selftest?}
-    R2 -->|是| R3[33 项纯逻辑检查]
+    R2 -->|是| R3[36 项纯逻辑检查]
     R2 -->|否| R4[发现日志并去重]
     R4 --> R5[读取 pipeline 建立模块映射]
     R5 --> R6[解析事件并配对 Dispatch Window]

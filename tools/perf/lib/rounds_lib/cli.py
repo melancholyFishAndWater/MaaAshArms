@@ -47,6 +47,7 @@ from .scope import (
     impute_missing,
     is_framework,
     log_span,
+    mfa_log_files,
     module_scope,
     node_flags,
     normalize_module,
@@ -127,7 +128,23 @@ def run_selftest() -> int:
         "框架节点不算缺失",
         impute_missing([framework_window, existing_window], {"A": "a.json"}) == (None, 0),
     )
+    mixed_missing = Window("Old", 0, 0, 900.0, 900.0)
+    mixed_avg, mixed_count = impute_missing(
+        [existing_window, framework_window, mixed_missing], {"A": "a.json"}
+    )
+    check(
+        "缺失节点平均不含框架窗口",
+        mixed_avg == 100.0 and mixed_count == 1 and mixed_missing.ms == 100.0,
+    )
+    check(
+        "没有真实现有窗口不补",
+        impute_missing([framework_window, mixed_missing], {}) == (None, 0),
+    )
     check("不读 pipeline 不补", impute_missing([missing_window], None) == (None, 0))
+    check(
+        "mfa 目录展开 log 文件",
+        mfa_log_files([Path("temp/nonexistent-mfa-dir")]) == [],
+    )
     check(
         "产物不能写 debug",
         output_error(str(REPO_ROOT / "debug" / "perf.json"), []) is not None,
@@ -251,9 +268,10 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     args = create_argument_parser(prog).parse_args(argv)
     if args.selftest:
         return run_selftest()
-    if args.x < 0 or args.max_ms <= 0 or args.min_samples < 1 or args.top < 0:
+    if args.x < 2 or args.x > MAX_BUCKET or args.max_ms <= 0 or args.min_samples < 1 or args.top < 0:
         log.error(
-            "--x 必须 >= 0，--max-ms 必须 > 0，--min-samples 必须 >= 1，--top 必须 >= 0"
+            f"--x 必须在 2..{MAX_BUCKET}，--max-ms 必须 > 0，"
+            "--min-samples 必须 >= 1，--top 必须 >= 0"
         )
         return 2
 
@@ -293,7 +311,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         return 2
     pipeline = None if args.no_pipeline else pipeline_nodes(Path(args.pipeline_dir))
     if pipeline is not None and not pipeline:
-        log.warning("当前 pipeline 目录里没读到节点：%s", args.pipeline_dir)
+        log.error(
+            "当前 pipeline 目录里没读到节点：%s；如只分析历史日志请加 --no-pipeline",
+            args.pipeline_dir,
+        )
+        return 2
     scoped, unknown = module_scope(pipeline, modules)
     if unknown:
         log.error(

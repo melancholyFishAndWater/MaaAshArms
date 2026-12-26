@@ -33,11 +33,11 @@ python tools/perf/cli.py rounds --selftest
 | `logs`（位置，可多个） | `debug/` | 日志文件、目录或通配；目录只收 `maafw*.log`（含 `.bak`），不给则扫 `debug/` |
 | `--mfa-log` | — | MFA 界面日志目录（`logs/log-*.log`）；单独拷出来的 `maafw.log` 用这个指过去 |
 | `--version` | — | 手动指定资源版本（`vX.Y.Z`）；日志、同装 MFA 日志与安装根 `interface.json` 都取不到时用 |
-| `--x` | `2` | 第三桶的失败候选数；`4+` 是合并桶 |
+| `--x` | `2` | 第三桶的失败候选数（`2..4`）；`4+` 是合并桶 |
 | `--max-ms` | `10000` | 超过这个耗时的窗口当挂起剔除 |
 | `--min-samples` | `3` | 三个桶各自的最低样本数，不够不算完整时间 |
 | `--module` | — | 只看某个模块：`pipeline/` 下（含子目录）的 JSON 文件名去 `.json`（`escort` / `escort.json` 都行），可重复 |
-| `--pipeline-dir` | `assets/resource/pipeline` | 当前 pipeline 目录，读节点名（含子目录）用于核对与补平均 |
+| `--pipeline-dir` | `assets/resource/pipeline` | 当前 pipeline 目录，读节点名（含子目录）用于核对与补平均；目录读不到节点时报错，纯历史日志分析加 `--no-pipeline` |
 | `--no-pipeline` | — | 不读当前 pipeline，跳过核对与平均值补齐 |
 | `--top` | `10` | 派发者表最多显示几个（`0` = 全部） |
 | `--json` | — | 把结果写到这个路径；不能写 `debug/`、不能与任一输入日志同路径（命中时退出码 2） |
