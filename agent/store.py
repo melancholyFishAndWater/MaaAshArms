@@ -79,7 +79,10 @@ class Store(Generic[JSON_VAR]):
         self.__value = self.__load_data()
 
     @property
-    def __default(self) -> JSON_VAR:
+    def value(self) -> JSON_VAR:
+        return self.__value
+
+    def __get_deepcopy_default(self) -> JSON_VAR:
         """
         使用深拷贝复制默认数据
 
@@ -87,10 +90,6 @@ class Store(Generic[JSON_VAR]):
             JsonScalar: 新的默认值对象
         """
         return deepcopy(self.__get_default_func())
-
-    @property
-    def value(self) -> JSON_VAR:
-        return self.__value
 
     def __load_data(self) -> JSON_VAR:
         """
@@ -101,14 +100,14 @@ class Store(Generic[JSON_VAR]):
             data_ = (
                 json.loads(path.read_text(encoding="utf-8"))
                 if path.exists()
-                else self.__default
+                else self.__get_deepcopy_default()
             )
             if not type(data_) == type(self.__get_default_func()):
                 raise ValueError(f"类型错误, type={type(data_)}")
             return data_
         except Exception as e:
             log.warn(f"读取数据失败: path={path} err={e!r}")
-            return self.__default
+            return self.__get_deepcopy_default()
 
     def __cleanup_tmp(self, tmp_path: str):
         """尽力删除临时文件，失败只警告，不影响调用方抛出的原始异常。"""
@@ -180,6 +179,21 @@ class Store(Generic[JSON_VAR]):
             raise
 
         log.debug(f"保存成功: target={path}, bytes={size}")
+
+    def is_default(self) -> bool:
+        """
+        判断当前数据是否为默认值
+
+        Returns:
+            bool: 是否为默认值
+        """
+        return self.__value == self.__get_default_func()
+
+    def reset(self):
+        """
+        重置数据为默认值并触发写入
+        """
+        self.set(self.__get_deepcopy_default())
 
     def set(self, value: JSON_VAR):
         """
