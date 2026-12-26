@@ -316,7 +316,7 @@ def _task_rows(parsed, lines: Sequence[str]) -> list[dict[str, Any]]:
             by_task.setdefault(step.task_id, []).append(step)
     ends: dict[int, bool] = {}
     end_ts: dict[int, Any] = {}
-    for ts, _entry, task_id, ret in parsed.task_ends:
+    for ts, _entry, task_id, ret, _px in parsed.task_ends:
         ends[task_id] = ret
         end_ts[task_id] = ts
     nl_first: dict[int, Any] = {}

@@ -82,6 +82,7 @@ DEFAULT_VERSIONS_COUNT = 3
 DEFAULT_MIN_LATEST_RUNS = 10
 INTERNAL_ERROR = "internal_error"
 OK = "ok"
+CANCELLED = "cancelled"
 DEFAULT_SYSTEM_LABELS = {
     "controller_initialization_failed": "控制器初始化失败",
     "connection_failed": "连接失败",
@@ -159,10 +160,12 @@ def discover_versions(
     min_users: int = CONFIG.min_release_unique_users,
     quiet: bool = False,
 ) -> list[str]:
-    """从 spans 样本里发现用户数达标的最近 N 个版本（降序）。
+    """从 spans 样本里发现用户数达标的、数据量最大的 N 个版本（降序）。
 
     多探索一个版本作为最老展示版本的环比基准。找不到达标版本时逐级放宽门槛，
     而不是直接失败——本项目装机量小，硬门槛会让命令在第一步就退出。
+    选择依据是运行数/用户数，不是版本号；真实分布里旧版样本远多于新版，按版本号
+    选会把每个任务的有效样本压到 1–2 次（见 docs/release-version.md）。
     """
     version_users: dict[tuple[int, int, int, int, int], int] = defaultdict(int)
     version_labels: dict[tuple[int, int, int, int, int], str] = {}
@@ -230,8 +233,6 @@ def discover_versions(
     ]
     if relaxed:
         note = f"没有达到 {min_users} 位{unit}的版本，已放宽到口径内出现过的全部版本"
-        if not include_prerelease:
-            note += "（--stable-only 下没有正式版）"
         show_progress(f"[提示] {note}。", quiet=quiet)
         return keys_to_labels(relaxed[: count + 1], filtered_labels)
 
@@ -290,6 +291,7 @@ def build_trend_rows(
     versions: Sequence[str],
     *,
     display_versions: Sequence[str] | None = None,
+    known_task_names: set[str] | None = None,
     task_filter: str | None = None,
     min_latest_runs: int = DEFAULT_MIN_LATEST_RUNS,
     sort: str = "runs",
@@ -323,7 +325,7 @@ def build_trend_rows(
         if label in version_set and isinstance(description, str) and count:
             if status == INTERNAL_ERROR:
                 task_failures[label][description] += count
-            elif status == OK:
+            elif status in (OK, CANCELLED):
                 task_oks[description] += count
 
     target_versions = list(display_versions) if display_versions else list(versions)
@@ -363,13 +365,19 @@ def build_trend_rows(
     for task in sorted(all_tasks):
         if _is_ignored(task):
             continue
-        # 未显式筛选任务时，排除没有成功样本的纯失败标记（如 BaseReturnHome、HomeFlag）。
-        if not task_filter and task_oks.get(task, 0) == 0:
+        # 未显式筛选任务时，排除没有成功/取消样本的纯失败标记（如 BaseReturnHome、HomeFlag）。
+        # 已知任务（interface 任务表，或任一版本出现过 ok/cancelled）即使本窗口 100% 失败也保留。
+        if (
+            not task_filter
+            and task_oks.get(task, 0) == 0
+            and task not in (known_task_names or set())
+        ):
             continue
 
         latest_version = target_versions[0] if target_versions else ""
         latest_total = task_totals[latest_version].get(task, 0)
-        any_total = sum(task_totals[version].get(task, 0) for version in versions)
+        # 只看展示窗口，别让多带的基准版本把只存在于旧版本的任务拉进来
+        any_total = sum(task_totals[version].get(task, 0) for version in target_versions)
         if latest_total < min_latest_runs and any_total < min_latest_runs * 2:
             continue
 
@@ -459,6 +467,7 @@ def build_report(
     versions: Sequence[str],
     period: str,
     provenance: str,
+    display_versions: Sequence[str] | None = None,
     task_filter: str | None = None,
     resolved_task_filter: str | None = None,
     min_latest_runs: int = DEFAULT_MIN_LATEST_RUNS,
@@ -475,11 +484,28 @@ def build_report(
     """
     totals = measurements.get("task_total", [])
     statuses = measurements.get("task_status", [])
+    all_descriptions = {
+        str(row["description"])
+        for row in statuses
+        if isinstance(row.get("description"), str)
+    }
+    # 与 task-failure 同一口径：interface 任务表里的名字，或任一版本出现 ok/cancelled
+    # 的真实任务，即使当前展示窗口 100% 失败，也不能当成“只在失败时上报的标记”丢掉。
+    known_task_names = {
+        str(row["description"])
+        for row in statuses
+        if isinstance(row.get("description"), str)
+        and str(row.get("status", "")) in (OK, CANCELLED)
+    }
+    known_task_names.update(
+        name for name in task_alias_map().values() if name in all_descriptions
+    )
     rows, detailed = build_trend_rows(
         totals,
         statuses,
         versions,
-        display_versions=versions,
+        display_versions=display_versions or versions,
+        known_task_names=known_task_names,
         task_filter=task_filter,
         min_latest_runs=min_latest_runs,
         sort=sort,
@@ -688,9 +714,11 @@ def collect_report(
                     else "窗口内没有能解析出版本号的 release，检查 config.json 的 release_pattern。"
                 )
             )
+        display_versions = versions[:versions_count]
         report = build_report(
             {"task_total": totals, "task_status": statuses},
             versions=versions,
+            display_versions=display_versions,
             period=artifact.period,
             provenance=provenance_line(artifact, artifact.period),
             task_filter=task_filter,
@@ -702,7 +730,6 @@ def collect_report(
         )
         # 与在线路径一致：discover_versions 多带一个更早版本作为 Δpp 基准，
         # 但它不属于用户要求的展示窗口（--versions N）。
-        display_versions = versions[:versions_count]
         return TrendReport(
             versions=list(display_versions),
             period=report.period,
@@ -796,6 +823,7 @@ def collect_report(
     report = build_report(
         {"task_total": totals, "task_status": statuses},
         versions=versions,
+        display_versions=display_versions,
         period=period,
         provenance=provenance_line(None, period),
         task_filter=task_filter,
@@ -832,7 +860,7 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         "--versions",
         type=int,
         default=DEFAULT_VERSIONS_COUNT,
-        help=f"对比最近 N 个版本（默认 {DEFAULT_VERSIONS_COUNT}）",
+        help=f"对比数据量最大的 N 个版本（另带一个更早版本作 Δpp 基准，默认 {DEFAULT_VERSIONS_COUNT}）",
     )
     parser.add_argument(
         "--task", help="只看某一个任务的详细版本走势（支持模糊匹配，如 --task 训练所）"

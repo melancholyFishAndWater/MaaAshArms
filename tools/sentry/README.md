@@ -126,7 +126,7 @@ python -m tools.sentry.cli issue-resolve --status   # 额外联网核对一次�
 | --- | --- |
 | `fetch` | `--name` 工件名、`--preset <task-failure\|task-trend\|context\|all>`、`--period`、`--query`、`--field`（可重复）、`--sort`、`-o/--output`、`--target`、`--no-fresh` |
 | `task-failure` | `--limit`、`--sort <failures\|rate\|total\|name>`、`--release`、`--min-users`、`--min-samples`、`--input`、`--format <console\|markdown\|json>`、`--sections` |
-| `task-trend` | `--task`（`name` / 面板 `label` / `entry` 都认，如 `Train` / `武装押运` / `TaskTrain`）、`--versions N`（看最近几版）、`--sort <runs\|rate\|delta\|name>`、`--stable-only`、`--min-latest-runs`、`--input`、`--format` |
+| `task-trend` | `--task`（`name` / 面板 `label` / `entry` 都认，如 `Train` / `武装押运` / `TaskTrain`）、`--versions N`（按数据量选最大的 N 版，另带更早版本作 Δpp 基准）、`--sort <runs\|rate\|delta\|name>`、`--stable-only`、`--min-latest-runs`、`--input`、`--format` |
 | `context` | 与 `task-failure` 同一套参数，默认 `--sections runtime`、按运行量排 |
 | `speed` | `--input`（必需，读 `fetch` 工件）、`--last N`、`--task A,B`（同样认 label / entry）、`--compare A..B`、`--min-count`、`--compare-min-count`、`--noise-factor`、`--chart <png>`、`--format` |
 | `evidence` | `--list` 只报告不下载、`--issue`、`--event`（历史事件，需配 `--issue`）、`--period`、`--limit`、`--max-events`、`--no-images` / `--no-log`、`--force`、`--outdir`、`--sort <newest\|oldest>`、`--keep-duplicates`、`--log-limit` |

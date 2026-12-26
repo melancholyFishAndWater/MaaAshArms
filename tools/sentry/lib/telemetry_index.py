@@ -812,12 +812,13 @@ def annotate(
     if task_id is not None:
         # 指定了 task 就只认**它自己**的失败：一份包常含多个 task 的失败，
         # 用整份日志去查会把别的 task 的问题算到这张图上（`--all-tasks` 尤其明显）。
-        owned = [c for c in candidates if c.task_id == task_id]
-        if owned:
-            candidates = owned
+        candidates = [c for c in candidates if c.task_id == task_id]
     out.candidates = len(candidates)
     if not candidates:
-        out.warnings.append("日志里没找到失败标记（PipelineNode.Failed / Task timeout 等），无法反查")
+        scope = f"task_id={task_id} 的" if task_id is not None else ""
+        out.warnings.append(
+            f"日志里没找到{scope}失败标记（PipelineNode.Failed / Task timeout 等），无法反查"
+        )
         return out
 
     out.matches = match(candidates, cards, gap_days=gap)
