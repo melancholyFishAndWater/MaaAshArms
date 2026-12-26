@@ -11,8 +11,8 @@
         "next": [
             "[JumpBack]EntrustRewardableNow",
             "[JumpBack]ShopBranchReward",
-            "[JumpBack]MissionBranchReward",
             "[JumpBack]SikuBranchReward",
+            "[JumpBack]MissionBranchReward",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseReturnHome",
             "BaseTaskStop"

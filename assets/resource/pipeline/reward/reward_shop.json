@@ -22,6 +22,7 @@
     /* -------------------- 分支-作战企划室 -------------------- */
     "ShopBranchReward": {
         "desc": "[once][jp] 领取作战企划室奖励",
+        "max_hit": 1,
         "recognition": "And",
         "all_of": [
             "ShopProbeHomeButton"
