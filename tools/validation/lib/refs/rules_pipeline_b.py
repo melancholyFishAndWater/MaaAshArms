@@ -89,9 +89,9 @@ def check_a33_confirm_template(ctx: Ctx) -> None:
 
 
 def check_a28_next_list_cap(ctx: Ctx) -> None:
-    """非任务入口的 `next` 超过 5 项时提示复核（pipeline-structure.md §10）。
+    """非任务入口的 `next` 超过 7 项时提示复核（pipeline-structure.md §10）。
 
-    Task* 入口不判；计数不含 BaseBranchError / BaseErrorNext，阈值保持 v3.10 的 5 项。
+    Task* 入口不判；计数不含 BaseBranchError / BaseErrorNext，阈值保持 7 项。
     候选数量不等于耗时；是否拆 Branch 由实际命中顺序、识别成本及新增截图/调度开销决定。
     """
     for node in ctx.nodes.values():
@@ -203,8 +203,8 @@ def check_a19_desc_markers(ctx: Ctx) -> None:
     三条判据，都只查"标了标记、但节点字段与标记含义对不上"：
 
     - 四个固定标记之外的写法（含大小写不符）→ `A19-desc-marker-unknown`（warn）；
-    - `[max]` 没有 `max_hit`、`[once]` 的 `max_hit` 不是 1、`[Loop]` 标在名字不含 `Loop`
-      的节点上 → `A19-desc-marker-mismatch`（warn）；
+    - `[max]` 没有 `max_hit`、`[once]` 的 `max_hit` 不是 1 → `A19-desc-marker-mismatch`（warn）；
+      `[Loop]` 已不属于允许的固定标记，统一落到 `A19-desc-marker-unknown`（warn）；
     - `[end]` 却有 `next`，且 next 里不是只收终点节点 → `A19-desc-marker-end`（info：
       "这一段的终点"未必是 `BaseTaskStop`，人工复核；标了 `[end]` 又整条 next 收在
       `BaseTaskStop` / `BaseTaskStopError` 上的不报）。

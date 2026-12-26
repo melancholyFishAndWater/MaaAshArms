@@ -113,12 +113,13 @@ assets/resource/pipeline/*.json + image/ + model/
 
 ## 6. CI / 发布
 
-`.github/workflows/` 有 5 个工作流：
+`.github/workflows/` 有 7 个工作流：
 
 | 工作流 | 触发 | 主要 job / 作用 |
 | --- | --- | --- |
 | `check.yml` | push / PR / 手动 | `resource`：`check-python`、maa-tools check、`validate-schema`、`validate-refs`、`pytest` |
-| `install.yml` | push tag `v*`、分支、PR、手动 | `meta` → `install` → `changelog` → `release` |
+| `install.yml` | push tag `v*`、PR、手动 | `meta` → `install` → `changelog` → `release` |
+| `android.yml` / `android-build.yml` | push / PR / 手动 / 发布后触发 | Android 打包测试与 APK 发布 |
 | `mirrorchyan_release.yml` / `_note.yml` | 手动 / 发布后触发 / release edited | 上传发布包与版本说明到 MirrorChyan（仅仓库 owner 为 `melancholyFishAndWater` 时执行） |
 | `sync_schema_files.yml` | cron / 手动 | 只对上游 boilerplate 生效，本仓库空转 |
 

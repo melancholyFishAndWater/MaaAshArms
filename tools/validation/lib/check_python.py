@@ -237,7 +237,10 @@ def check_repo_root_depth(files: list[Path], report: Report) -> None:
             if not m:
                 continue
             expr = m.group("expr")
-            if "__file__" not in expr:
+            # 只认裸 __file__：`Path(某模块.__file__).parents[N]` 里的 __file__ 属于
+            # 那个模块，不能按当前文件的深度去核对（tests/test_setup_python_runtime_guard.py
+            # 就是这样引用 tools/ci/setup_python_runtime.py 的）。
+            if not re.search(r"(?<![.\w])__file__", expr):
                 continue
             got = _parents_index(expr)
             how = "parents[N]"
