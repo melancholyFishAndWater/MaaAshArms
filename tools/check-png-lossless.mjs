@@ -99,6 +99,12 @@ function unfilter(png) {
 
 const failures = [];
 const entries = readdirSync(OLD_ROOT);
+if (entries.length === 0) {
+    console.error(
+        `ERROR: ${OLD_ROOT} 里没有可核对的文件；先按文件头导出待比较 PNG，空目录不能算通过。`,
+    );
+    process.exit(2);
+}
 
 for (const entry of entries) {
     const file = entry.replaceAll("__", "/");

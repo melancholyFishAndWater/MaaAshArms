@@ -25,7 +25,14 @@
         "OCR": { "$ref": "#/definitions/recognitionBlock" },
         "NeuralNetworkClassify": { "$ref": "#/definitions/recognitionBlock" },
         "NeuralNetworkDetect": { "$ref": "#/definitions/recognitionBlock" },
-        "Custom": { "$ref": "#/definitions/recognitionBlock" },
+        "And": { "$ref": "#/definitions/recognitionBlock" },
+        "Or": { "$ref": "#/definitions/recognitionBlock" },
+        "Custom": {
+            "oneOf": [
+                { "$ref": "#/definitions/recognitionBlock" },
+                { "$ref": "#/definitions/actionBlock" }
+            ]
+        },
         "DoNothing": { "$ref": "#/definitions/actionBlock" },
         "Click": { "$ref": "#/definitions/actionBlock" },
         "LongPress": { "$ref": "#/definitions/actionBlock" },
@@ -42,7 +49,10 @@
         "StartApp": { "$ref": "#/definitions/actionBlock" },
         "StopApp": { "$ref": "#/definitions/actionBlock" },
         "StopTask": { "$ref": "#/definitions/actionBlock" },
-        "Command": { "$ref": "#/definitions/actionBlock" }
+        "Command": { "$ref": "#/definitions/actionBlock" },
+        "Scroll": { "$ref": "#/definitions/actionBlock" },
+        "Shell": { "$ref": "#/definitions/actionBlock" },
+        "Screencap": { "$ref": "#/definitions/actionBlock" }
     },
     "additionalProperties": false,
     "definitions": {
@@ -81,6 +91,8 @@
                         "OCR",
                         "NeuralNetworkClassify",
                         "NeuralNetworkDetect",
+                        "And",
+                        "Or",
                         "Custom"
                     ]
                 },
@@ -98,6 +110,8 @@
                                 "OCR",
                                 "NeuralNetworkClassify",
                                 "NeuralNetworkDetect",
+                                "And",
+                                "Or",
                                 "Custom"
                             ]
                         },
@@ -127,7 +141,11 @@
                         "StartApp",
                         "StopApp",
                         "StopTask",
-                        "Command"
+                        "Command",
+                        "Scroll",
+                        "Shell",
+                        "Screencap",
+                        "Custom"
                     ]
                 },
                 {
@@ -153,7 +171,11 @@
                                 "StartApp",
                                 "StopApp",
                                 "StopTask",
-                                "Command"
+                                "Command",
+                                "Scroll",
+                                "Shell",
+                                "Screencap",
+                                "Custom"
                             ]
                         },
                         "param": { "type": "object" }

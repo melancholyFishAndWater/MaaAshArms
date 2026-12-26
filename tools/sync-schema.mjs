@@ -63,6 +63,14 @@ const schemas = [
 await main();
 
 async function main() {
+    if (process.argv.includes("--help") || process.argv.includes("-h")) {
+        console.log(
+            "用法：MAA_SCHEMA_REF=<ref> node tools/sync-schema.mjs\n" +
+                "      node tools/sync-schema.mjs --local-only\n\n" +
+                "不带 MAA_SCHEMA_REF 时不会联网；--local-only 只按本地快照重写 manifest。",
+        );
+        return;
+    }
     await mkdir(targetDir, { recursive: true });
 
     if (process.argv.includes("--local-only")) {
