@@ -34,13 +34,11 @@ DEFAULT_IGNORE = [
 def load_ignore_file(path: Path | str) -> list[str]:
     """读取 `.cleanupignore` 风格的忽略文件：一行一个模式，空行与 `#` 开头的行忽略。
 
-    文件不存在或读不出时返回空列表；调用方显式给的路径由调用方先做存在性校验。
+    文件读不出时抛 `OSError`：调用方必须中止清理，不能把"保护规则不可读"当成
+    "没有保护规则"继续删除。
     模式本身不在这里解释（文件/目录、glob、`**` 的匹配见 `temp_clean`）。
     """
-    try:
-        text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
-    except OSError:
-        return []
+    text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
     patterns: list[str] = []
     for line in text.splitlines():
         item = line.strip()

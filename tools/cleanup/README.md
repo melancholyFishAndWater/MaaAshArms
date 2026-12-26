@@ -57,6 +57,7 @@ flow/**
 - 含 `/` 的模式按相对路径做 glob（`sub/secret.bin`、`**/keep.txt`、`flow/**`）。
 - 末尾 `/` 只匹配目录；`flow/**` 会连 `flow` 目录本身一起跳过。
 - `.cleanupignore` 文件本身不会被清理；显式 `--ignore-file` 路径不存在时按参数错误返回 2。
+- `.cleanupignore` 存在但读不出来（被占用、权限拒绝）时按参数错误返回 2，不继续清理；否则保护规则会静默失效。
 
 ## 行为
 

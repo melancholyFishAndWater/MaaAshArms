@@ -76,9 +76,17 @@ def _read_ignore_files(
         if not path.is_file():
             print(f"--ignore-file 不存在：{path}")
             return None
-        patterns.extend(config.load_ignore_file(path))
+        try:
+            patterns.extend(config.load_ignore_file(path))
+        except OSError as exc:
+            print(f"--ignore-file 读取失败：{path}：{exc}")
+            return None
     if default_file.is_file():
-        patterns.extend(config.load_ignore_file(default_file))
+        try:
+            patterns.extend(config.load_ignore_file(default_file))
+        except OSError as exc:
+            print(f"忽略规则读取失败，已中止清理：{default_file}：{exc}")
+            return None
     return patterns
 
 

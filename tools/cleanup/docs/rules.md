@@ -41,7 +41,7 @@ pytest 9 的 `_pytest/cacheprovider.py:_make_cachedir` 不是直接建 `.pytest_
 - 被忽略的文件不删，其父目录若没有其它可删内容也不会被当成空目录删掉。
 
 `temp/.cleanupignore`（或 `--ignore-file PATH`）每行一个模式，空行与 `#` 开头的注释忽略；
-`.cleanupignore` 自身始终跳过。显式 `--ignore-file` 不存在时按参数错误退出，不开始清理。
+`.cleanupignore` 自身始终跳过。显式 `--ignore-file` 不存在或已存在的忽略文件读不出来时按参数错误退出，不开始清理；保护规则不可读不能当作没有规则。
 
 ## 和 `pytest` 子命令的分工
 
