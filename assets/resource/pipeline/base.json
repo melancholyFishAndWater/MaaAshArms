@@ -276,6 +276,7 @@
     // INFO 点击获得一览Tap
     "BaseClickRewardTap": {
         "desc": "点击获得一览Tap",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "BaseProbeReward"
@@ -295,11 +296,22 @@
             ]
         },
         "next": [
-            "BaseErrorNext",
-            "[JumpBack]BaseBranchError",
+            "[JumpBack]BaseBranchRewardError",
             "BaseProbeNoReward",
-            "[JumpBack]BaseClickTapBox"
+            "BaseClickRewardTap"
         ]
+    },
+    // INFO 与 BaseBranchError 同步，但排除 BaseClickRewardTap，避免绕过自环限次。
+    "BaseBranchRewardError": {
+        "desc": "[jp] 获得一览内处理其他异常",
+        "recognition": "Or",
+        "any_of": [
+            "BaseClickErrorConfirm",
+            "StartUpEnterLogin",
+            "BaseStopServerMaintenance"
+        ],
+        "action": "Custom",
+        "custom_action": "BaseBranchErrorAct"
     },
     "BaseClickBackButton": {
         "desc": "点击返回按钮",
@@ -330,6 +342,7 @@
     /* -------------------- 动作-今日不再提示 -------------------- */
     "BaseClickNoticeDisable": {
         "desc": "点击公告不再提示",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "StartUp/NoticeDartGreen.png",
         "green_mask": true,
@@ -343,7 +356,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "[JumpBack]BaseClickErrorConfirm",
             "BaseClickNoticeClose",
             "BaseClickNoticeDisable"
@@ -393,6 +405,7 @@
     /* -------------------- 动作-关闭活动选择 -------------------- */
     "BaseClickActivityClose": {
         "desc": "点击左上角返回按钮关闭活动选择页",
+        "max_hit": 10,
         "recognition": "OCR",
         // INFO expected「登录」是顶部导航栏锚点，实际点击 target [57,41] 的左上角返回按钮
         "expected": "登录",
@@ -409,7 +422,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "BaseProbeHome",
             "[JumpBack]BaseClickDisclaimerExpired",
             "[JumpBack]BaseClickErrorConfirm",
@@ -504,18 +516,5 @@
         "desc": "无条件结束任务并报错",
         "action": "Custom",
         "custom_action": "BaseTaskStopErrorAct"
-    },
-    // INFO 兜底节点
-    "BaseErrorNext": {
-        "desc": "[end] 当同一个next中连续识别超过10次后 直接报错并结束任务",
-        "recognition": "Custom",
-        "custom_recognition": "BaseErrorNextReco",
-        "rate_limit": 1000,
-        "next": [
-            "BaseTaskStopError"
-        ],
-        "focus": {
-            "Node.Recognition.Succeeded": "next异常 结束任务"
-        }
     }
 }

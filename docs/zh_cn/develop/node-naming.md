@@ -18,8 +18,7 @@
 **v3.5 变更**：按第四节动词表命名的动作节点必须显式包含 `action` 字段，缺失时报 `A13-action-missing`（error），通用节点同样适用。按 CamelCase 角色位置识别，`Probe` / `Branch` 后的宾语不按动作动词判；`Task*` 入口与 `Success` / `Failed` / `End` 状态后缀不在此规则范围。`Init` 动作仍必须有 `action`。字段值是否合法由 schema 检查，本规则只检查字段存在。
 
 **v3.4 变更**：移除工作循环类别及其旧写法，页面内工作统一由 `Branch` 与动作承担。
-自环重试采用有限 `max_hit` 与结构条件清零；存量 `BaseErrorNext` 的移除和 `max_hit` 的补充留待未来逐步进行。
-计数机制与过渡期工具口径见 [任务链结构](./pipeline-structure.md)「〇」节。
+自环重试采用有限 `max_hit` 与结构条件清零。计数机制见 [任务链结构](./pipeline-structure.md)「〇」节。
 
 **字段怎么配不在本文**：`recognition` / `next` / `pre_wait_freezes` / `rate_limit` / `max_hit` /
 `desc` 标记这些"写法"以编辑器里在用的那套模板为准——`tools/vscode/pipeline.snippets.schema.json`
@@ -141,7 +140,7 @@
 **自环重试节点配置有限 `max_hit`**，由 Agent 按结构条件重置父节点命中次数：
 自身命中不清零；命中其他候选时，仅当父列表含自身，且命中候选非 jp 或其有效 `next` 非空时清零。
 不维护显式节点名单，不按父节点切换重置；它不负责限制多节点往返与 jp 持续命中。
-存量引用未来按任务逐步迁移，本轮不要求批量移除 `BaseErrorNext`。判据与写法见
+判据与写法见
 [任务链结构](./pipeline-structure.md)「〇」节。
 
 **`[jp]` 提示外部调用应使用 `[JumpBack]`，不限制节点内部的普通自环**。

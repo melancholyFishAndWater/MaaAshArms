@@ -20,6 +20,7 @@
     /* -------------------- 动作-进入主页 -------------------- */
     "FastEnterHome": {
         "desc": "从主页进入订单工厂",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Factory/HomeButtonGreen.png",
         "green_mask": true,
@@ -34,7 +35,6 @@
         "action": "Click",
         "post_wait_freezes": 6000,
         "next": [
-            "BaseErrorNext",
             "FastBranchHome",
             "[JumpBack]BaseBranchError",
             "FastEnterHome"
@@ -66,6 +66,7 @@
     /* -------------------- 动作-返回主页 -------------------- */
     "FastClickBackHome": {
         "desc": "从选择角色页面返回主页",
+        "max_hit": 10,
         "recognition": "OCR",
         "expected": "选择需要建造的",
         "roi": [
@@ -81,7 +82,6 @@
         ],
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "FastProbeBackSuccess",
             "FastClickBackHome",
             "[JumpBack]BaseBranchError"

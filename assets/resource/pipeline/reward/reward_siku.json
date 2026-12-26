@@ -57,6 +57,7 @@
     /* -------------------- 动作-进入司库部 -------------------- */
     "SikuEnterHome": {
         "desc": "进入司库部主页",
+        "max_hit": 10,
         "recognition": "TemplateMatch",
         "template": "Reward/SikuHomeButtonGreen.png",
         "green_mask": true,
@@ -71,7 +72,6 @@
         "action": "Click",
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "[JumpBack]BaseProbeBlackPage",
             "SikuBranchHome", // INFO 主页分支
             "[JumpBack]BaseBranchError",
@@ -111,6 +111,7 @@
     // INFO 蓝标模板 30×30；x-47 / y+53 / w+11 / h+9 把落点移到标签可点区
     "SikuClickBlueMark": {
         "desc": "点击有蓝色标记的标签",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "SikuProbeBlueMark"
@@ -124,7 +125,6 @@
         ],
         "post_wait_freezes": 1000,
         "next": [
-            "BaseErrorNext",
             "SikuClickRewardButton", // INFO 点领取
             "[JumpBack]BaseBranchError",
             "SikuClickBlueMark"

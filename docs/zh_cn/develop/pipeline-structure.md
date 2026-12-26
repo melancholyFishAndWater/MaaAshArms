@@ -5,8 +5,7 @@
 **v4.1 变更**：A20 按实际 JumpBack 引用检查自身及嵌套子流程的递归回跳，允许普通自环，不按 `desc` 的 `[jp]` 标记禁止重试。
 
 **v4.0 变更**：自环重试采用有限 `max_hit` 与结构条件清零；删除工作循环分类及其旧写法。
-`BaseErrorNext` 的移除和存量自环节点补充 `max_hit` 留待未来逐步进行，本次不批量迁移 pipeline。
-校验器与自环模板已同步；存量迁移说明见「〇」节。
+校验器与自环模板已同步；重试与退出判据见「〇」节。
 
 本文约定一个任务从入口到页面循环怎么搭：每类节点放在哪、谁负责动作、`[JumpBack]` 和 `max_hit` 怎么算。加新任务或拆现有任务链时按本文搭。
 
@@ -78,19 +77,13 @@
 检查沿 `next` / `on_error` 的有效静态引用遍历，包含普通引用和 JumpBack 子链；
 禁用引用不参与，不推演动态锚点或运行时覆盖。普通自环仍需有限 `max_hit`（A21）。
 
-### `BaseErrorNext` 的过渡期
+### 自环重试的验收
 
-`BaseErrorNext` 仍由 `BaseErrorNextReco` 按派发者累计评估轮数，旧 `_BaseErrorNextSink` 按结构策略清零。
-满 10 轮时合成 `<父节点名>ErrorNext`、覆写父节点的 `next`，由合成节点执行失败动作。
-它的字典计数与框架 `hit_count` 是两套独立状态，新 sink 不会停用旧机制。
-
-未来按任务逐步为自环重试节点补充 `max_hit`，核对清零条件、正常出口、耗尽后的候选接管和超时路径，
-再移除对应的 `BaseErrorNext` 引用；不因更新规范就批量删除引用或旧实现。
-仍依赖它保护 jp 重试的列表单独评审，不能假定父节点的 `max_hit` 已覆盖 jp 持续命中。
+旧 `BaseErrorNext` 已移除。检查正常出口能否清零、次数耗尽后谁接管、没有候选命中时如何超时。
+父节点的 `max_hit` 不限制 jp 叶子反复命中。采购入口等待黑屏不消耗重试次数；只有再次点击入口才计次。
+获得一览重试时只处理其他异常，不能经通用异常分支再次执行同一点击动作而绕过上限。
 
 校验器 `A21-self-loop-without-max-hit` 提示自环缺少有限 `max_hit`；它不证明无限循环，也不推演动态覆盖和耗尽后的接管。
-旧 `BaseErrorNext` 引用不能豁免 A21；存量缺预算的 warn 留待未来按任务逐步处理。
-保留的 `BaseErrorNext` 仍排 `next[0]`（A22），以免前面的命中候选阻止旧计数。
 
 `BaseBranchError` 继续负责挡路弹窗，按第九节安排位次；它与重试计数是不同职责。
 
@@ -182,7 +175,7 @@ TaskX            入口：门控、初始化、选择"去哪"
 + **失败与收尾**：`on_error` 只放必须的收尾；没有收尾需求可留空，让超时或动作失败正常报告失败。
   无条件 `StopTask` 不是失败兜底，不用它掩盖候选耗尽。
 + **持续等待**：`timeout: -1` 仅用于明确需要持续等待且有真实退出条件的流程，并注明业务意图。
-+ **存量迁移**：`BaseErrorNext` 的未来移除范围与验收要求见「〇」节；本轮不批量补次数或删除引用。
++ **重试验收**：见「〇」节。
 
 ## 六、命名对应
 
@@ -342,7 +335,7 @@ shadowed 只查同一候选列表的顺序，不推演截图、额度耗尽后�
 | `A17-guard-in-next` | info | 节点的 `next` 里含本节点 `recognition` 用到的同一个探针（重复识别） |
 | `A20-jp-self-loop` | error | 自身及嵌套子流程以 JumpBack 引用回自身；普通自环合法（见「〇」节） |
 | `A21-self-loop-without-max-hit` | warn | `next` 含自身但没有有限正整数 `max_hit`；静态预算提示，不证明无限循环（见「〇」节） |
-| `A22-error-next-not-first` | warn | 引用了 `BaseErrorNext` 但不在 `next[0]`（见「〇」节） |
+| `A22-error-next-not-first` | warn | 历史资源兼容检查：旧 `BaseErrorNext` 不在 `next[0]`；当前资源已删除该节点 |
 | `A23-section-comment-probe` | warn | 分节注释下面紧跟非通用 `Probe`（见「〇」节「注释口径」） |
 | `A24-node-comment-missing` | warn | 主干节点（有 `next`）前面没有紧挨着的注释；纯辅助节点不要求 |
 | `A25-ensure-banned` | warn | 节点名匹配 `Ensure[A-Z]`：v3.1 起 Ensure 类别停用，此节点待删；改用调用方 `Branch` + 入口动作 + `[JumpBack]BaseBranchError`。存量 9 个节点 2026-10-31 已全部删除，`A25` = 0 |
