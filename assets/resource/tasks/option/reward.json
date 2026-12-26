@@ -31,6 +31,7 @@
             ]
         },
         "shop_battle_daily": {
+            "label": "采购中心-每日一次",
             "type": "switch",
             "default_case": "Yes",
             "cases": [
