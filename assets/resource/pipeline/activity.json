@@ -8,9 +8,9 @@
     "TaskActivity": {
         "desc": "自动活动",
         "next": [
-            "[JumpBack]BaseBranchError",
             "ActivityBranchLevelLock",
             "ActivityClickDifficulty",
+            "[JumpBack]BaseBranchError", // INFO 先处理弹窗，再按难度文字缺失判断是否结束
             "ActivityStopNoActivity"
         ]
     },
