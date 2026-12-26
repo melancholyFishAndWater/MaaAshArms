@@ -318,7 +318,11 @@ def _version_key(value: str) -> tuple[int, int, int, int, int] | None:
     if match is None:
         return None
     major, minor, patch, prerelease, number = match.groups()
-    rank = 2 if prerelease is None else {"a": 0, "alpha": 0, "b": 1, "beta": 1, "rc": 2}[prerelease]
+    rank = (
+        3
+        if prerelease is None
+        else {"a": 0, "alpha": 0, "b": 1, "beta": 1, "rc": 2}[prerelease]
+    )
     return int(major), int(minor), int(patch), rank, int(number or 0)
 
 
@@ -612,7 +616,11 @@ def self_check(exe: Path, dest: Path, platform: str) -> None:
 
 
 def guard_dest(dest: Path) -> None:
-    """第一步就是清空 --dest，这里挡住"把仓库或它的上层当 --dest"的误传。"""
+    """第一步就是清空 --dest，这里挡住"把仓库或它的上层当 --dest"的误传。
+
+    仓库内只允许 `--dest` 落在 `.python-runtime*`（发布包用运行时目录）或 `temp/` 下，
+    其余目录（源码、`.git`、`scripts`、`.agents` 等）一律拒绝。
+    """
     resolved = dest.resolve()
     cwd = Path.cwd().resolve()
     if resolved == cwd or cwd.is_relative_to(resolved):
@@ -620,12 +628,16 @@ def guard_dest(dest: Path) -> None:
     repo_root = Path(__file__).resolve().parents[2]
     if resolved == repo_root or repo_root.is_relative_to(resolved):
         raise SetupError(f"--dest 会覆盖仓库根或其上层目录：{resolved}")
-    source_dirs = [
-        repo_root / name
-        for name in ("agent", "assets", "tools", "tests", "docs", ".github", "Android", "deps")
-    ]
-    if any(resolved == path or resolved.is_relative_to(path) for path in source_dirs):
-        raise SetupError(f"--dest 不能指向仓库源码目录：{resolved}")
+    if resolved.is_relative_to(repo_root):
+        parts = resolved.relative_to(repo_root).parts
+        allowed = bool(parts) and (
+            parts[0].casefold().startswith(".python-runtime")
+            or parts[0].casefold() == "temp"
+        )
+        if not allowed:
+            raise SetupError(
+                f"--dest 只允许仓库的 .python-runtime* 或 temp/ 下（或仓库外）：{resolved}"
+            )
 
 
 def main(argv: list[str] | None = None) -> int:

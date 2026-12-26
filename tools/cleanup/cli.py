@@ -1,11 +1,12 @@
 """清理工具：pytest 缓存目录与 `temp/` 里过期的东西。
 
     python tools/cleanup/cli.py pytest [--root DIR] [--dry-run]
-    python tools/cleanup/cli.py temp [--root DIR] [--days N] [--ignore NAME]... [--dry-run]
+    python tools/cleanup/cli.py temp [--root DIR] [--allow-any-root] [--days N] [--ignore NAME]... [--dry-run]
     python tools/cleanup/cli.py all [--dry-run]
 
 `pytest` 删仓库里的 `.pytest_cache` / `pytest-cache-files-*`（为什么会有见 `lib/pytest_cache.py`）。
-`temp` 删 `temp/` 下超过 N 天（默认 7）的文件，再清掉空目录；忽略目录的默认值与来源见
+`temp` 删 `temp/` 下超过 N 天（默认 7）的文件，再清掉空目录；`--root` 只允许指向 `temp/` 或其
+子目录（其他目录必须显式加 `--allow-any-root`）。忽略目录的默认值与来源见
 `lib/config.py`，可用 `tools/cleanup/config.json` 或 `--ignore` 覆盖。
 `all` = 两者依次跑，`.vscode/tasks.json` 调的是它。
 
@@ -17,6 +18,7 @@ from __future__ import annotations
 import argparse
 import errno
 import io
+import os
 import sys
 from pathlib import Path
 
@@ -55,11 +57,17 @@ def _print_failures(failed: list[tuple[Path, OSError]], total_ok: int) -> None:
 
 
 def _root_or_error(raw_root: Path, label: str) -> Path | None:
-    """解析扫描起点，但先拒绝链接/目录联接：resolve() 会跟进去，删除范围会越界。"""
-    if fs.is_link(raw_root):
-        print(f"{label}是符号链接/目录联接，拒绝跟随：{raw_root}")
-        return None
-    return raw_root.resolve()
+    """解析扫描起点，但先拒绝链接/目录联接：resolve() 会跟进去，删除范围会越界。
+
+    只检查起点本身不够：祖先目录是 junction 时起点自己不是链接，但 resolve()
+    仍然会把它带到仓库外。所以逐段检查绝对路径的所有祖先。
+    """
+    absolute = Path(os.path.abspath(raw_root))
+    for candidate in (absolute, *absolute.parents):
+        if fs.is_link(candidate):
+            print(f"{label}的路径包含符号链接/目录联接，拒绝跟随：{candidate}")
+            return None
+    return absolute.resolve()
 
 
 def _read_ignore_files(
@@ -81,12 +89,20 @@ def _read_ignore_files(
         except OSError as exc:
             print(f"--ignore-file 读取失败：{path}：{exc}")
             return None
-    if default_file.is_file():
-        try:
-            patterns.extend(config.load_ignore_file(default_file))
-        except OSError as exc:
-            print(f"忽略规则读取失败，已中止清理：{default_file}：{exc}")
-            return None
+    try:
+        default_file.stat()
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        print(f"忽略规则无法访问，已中止清理：{default_file}：{exc}")
+        return None
+    else:
+        if default_file.is_file():
+            try:
+                patterns.extend(config.load_ignore_file(default_file))
+            except OSError as exc:
+                print(f"忽略规则读取失败，已中止清理：{default_file}：{exc}")
+                return None
     return patterns
 
 
@@ -108,6 +124,9 @@ def cmd_pytest(args: argparse.Namespace) -> int:
     for rel in removed:
         print(f"{'将删除' if args.dry_run else '已删除'} {rel}")
     if args.dry_run:
+        if failed:
+            _print_failures(failed, len(removed))
+            return 1
         print(f"共 {len(removed)} 个；去掉 --dry-run 再跑一次才真的删")
         return 0
     if failed:
@@ -124,6 +143,12 @@ def cmd_temp(args: argparse.Namespace) -> int:
     raw_root = Path(args.root).expanduser() if args.root else DEFAULT_TEMP
     root = _root_or_error(raw_root, "要清理的目录")
     if root is None:
+        return 2
+    if not args.allow_any_root and not root.is_relative_to(DEFAULT_TEMP):
+        print(
+            f"--root 只允许清理 temp/ 或其子目录（{DEFAULT_TEMP}），拒绝：{root}；"
+            "确实要清理其他目录请显式加 --allow-any-root"
+        )
         return 2
     if not root.is_dir():
         print(f"要清理的目录不存在：{root}")
@@ -208,7 +233,12 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
 
     temp_parser = sub.add_parser("temp", help="删 temp/ 下超过保留期的文件与空目录")
     temp_parser.add_argument(
-        "--root", default=None, help=f"要清理的目录（默认 {DEFAULT_TEMP}）"
+        "--root", default=None, help=f"要清理的目录（默认 {DEFAULT_TEMP}；只允许 temp/ 下）"
+    )
+    temp_parser.add_argument(
+        "--allow-any-root",
+        action="store_true",
+        help="允许 --root 指向 temp/ 之外的目录（默认拒绝，避免误删源码/资源）",
     )
     temp_parser.add_argument(
         "--days",

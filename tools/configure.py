@@ -6,27 +6,30 @@ assets_dir = Path(__file__).parent.parent.resolve() / "assets"
 
 
 def configure_ocr_model():
-    # 先看目标：已经拷过就直接返回，不必要求子模块存在。
-    # 本地重复打包时 assets/resource/model/ocr 是上一次的产物（未被 git 跟踪），
-    # 原顺序会在这里误报 File Not Found 而退出。
-    ocr_dir = assets_dir / "resource" / "model" / "ocr"
-    if ocr_dir.exists():
-        print("Found existing OCR directory, skipping default OCR model import.")
-        return
+    """把子模块里的默认 OCR 模型铺到 `assets/resource/model/ocr`。
 
-    # 只有真的要拷贝时才需要子模块：CI 用 checkout 的 submodules: true，
-    # 本地用 git submodule update --init --recursive。
+    子模块在就每次都从源刷新——本地重复打包时目标目录是上一次的产物（未被 git 跟踪），
+    以前 `ocr_dir.exists()` 为真就直接跳过，子模块更新后旧模型会一直被当成默认模型。
+    子模块不在但已有旧目标时保留旧目录并明确警告；两者都没有才退出。
+    """
+    ocr_dir = assets_dir / "resource" / "model" / "ocr"
     assets_ocr_dir = assets_dir / "MaaCommonAssets" / "OCR"
-    if not assets_ocr_dir.exists():
-        print(f"File Not Found: {assets_ocr_dir}")
+    source = assets_ocr_dir / "ppocr_v6" / "small"
+    if not source.is_dir():
+        if ocr_dir.exists():
+            print(
+                f"Warning: default OCR model source missing ({source}); "
+                "keeping existing OCR directory."
+            )
+            return
+        print(f"File Not Found: {source}")
         print("本地请先执行：git submodule update --init --recursive")
         sys.exit(1)
 
-    shutil.copytree(
-        assets_ocr_dir / "ppocr_v6" / "small",
-        ocr_dir,
-        dirs_exist_ok=True,
-    )
+    # 先删旧目标：`copytree(dirs_exist_ok=True)` 不会清理源里已经删掉的文件。
+    if ocr_dir.exists():
+        shutil.rmtree(ocr_dir)
+    shutil.copytree(source, ocr_dir)
 
 
 if __name__ == "__main__":

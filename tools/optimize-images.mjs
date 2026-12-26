@@ -51,6 +51,20 @@ function main() {
         printUsage();
         return;
     }
+    const unknown = process.argv
+        .slice(2)
+        .filter(
+            (arg) =>
+                arg.startsWith("-") &&
+                arg !== "--dry-run" &&
+                arg !== "--help" &&
+                arg !== "-h",
+        );
+    if (unknown.length > 0) {
+        console.error(`Unknown option: ${unknown.join(", ")}`);
+        console.error("Run with --help for usage.");
+        process.exit(2);
+    }
 
     const targets = resolveTargets();
     // 先确认目标存在，再检查 oxipng：目标写错时报错才指得准。

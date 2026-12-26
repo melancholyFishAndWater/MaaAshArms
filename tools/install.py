@@ -471,8 +471,23 @@ def smoke_check(python_runtime: Path | None) -> None:
 # ---------------------------------------------------------------------------
 
 
-if __name__ == "__main__":
+def reset_install_dir() -> None:
+    """每次打包从空的 `install/` 开始。
+
+    `install_resource` / `install_agent` 是覆盖式 `copytree(dirs_exist_ok=True)`：不清空的话，
+    上一次打过、之后从源码删掉的模板/模块/旧平台文件会继续留在包里。只允许清理
+    仓库根的 `install/`，解析后必须是它，防误删。
+    """
+    expected = working_dir.resolve() / "install"
+    if install_path.resolve() != expected:
+        sys.exit(f"拒绝清理非 install 目录：{install_path}")
+    if install_path.exists():
+        shutil.rmtree(install_path)
     install_path.mkdir(parents=True, exist_ok=True)
+
+
+if __name__ == "__main__":
+    reset_install_dir()
 
     # 顺序有讲究：先铺 GUI（且不带它自带的 runtimes），再让 install_deps() 往
     # runtimes/<platform-tag>/native 写框架；反过来会被 copytree 覆盖。

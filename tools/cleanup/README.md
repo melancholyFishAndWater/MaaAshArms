@@ -16,6 +16,8 @@ python tools/cleanup/cli.py pytest --root D:/repo  # 换扫描起点（默认仓
 python tools/cleanup/cli.py temp                   # 删 temp/ 下超过 7 天的文件 + 空目录
 python tools/cleanup/cli.py temp --dry-run
 python tools/cleanup/cli.py temp --days 3          # 换保留天数
+python tools/cleanup/cli.py temp --root temp/flow  # 只清 temp/ 下的子目录（默认只允许 temp/ 内）
+python tools/cleanup/cli.py temp --root D:/tmp/x --allow-any-root  # 其他目录要显式放行
 python tools/cleanup/cli.py temp --ignore logs     # 额外忽略名称/路径模式（可重复）
 python tools/cleanup/cli.py temp --ignore-file temp/.cleanupignore
 python tools/cleanup/cli.py all --ignore-file temp/.cleanupignore
@@ -24,6 +26,8 @@ python tools/cleanup/cli.py all                    # 先清 temp，再删 pytest
 ```
 
 `all` 的保留天数与额外忽略项只从 `tools/cleanup/config.json` 与默认 `.cleanupignore` 取，不接 `--days` / `--ignore`；`--ignore-file` 可额外指定。需要细调时分开跑 `temp`。
+
+`temp --root` 只允许指向 `temp/` 或其子目录（解析后判断）；指向仓库其它位置会按参数错误退出 2，确需清理其他目录时显式加 `--allow-any-root`。`--root` 路径（含所有祖先）若是符号链接 / 目录联接也会拒绝。
 
 ## 配置
 
