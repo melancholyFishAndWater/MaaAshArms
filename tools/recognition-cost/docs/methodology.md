@@ -1,6 +1,6 @@
 # 识别成本图表的测量口径
 
-本工具只负责渲染；数据来自 2026-12-17 的离线基准（MaaFW **v5.15.0**，`deps/bin`，Python 3.14，CPU 推理，DirectML 无可用 GPU 时回落 CPU）。所有实验都用 `CustomController` 返回内存帧、`Resource` 注入模板/模型、`Tasker.post_task → job.wait()`，单次识别的 `[cost=..ms]` 取自 `maafw.log`（不含派发/截图/动作）。`feature_roi.json` 于 2026-12-24 重测并覆盖旧快照：模板 TavernButton1（165×153）、ratio 0.75、帧 `debug/on_error/2026.12.18-23.49.44.186_FactoryClickCharacter.png`、6 个 ROI × 5 个 detector、n=5、1 轮预热 + 5 s 满载；旧 62×63 LevelArrowGreen 模板在 ratio 0.6 下 ORB/AKAZE 的 good_matches=0，所以换大模板并放宽容差后 5 个 detector 全部 n_ok=5/5。
+本工具只负责渲染；数据来自 2026-12-17 的离线基准（MaaFW **v5.15.0**，`deps/bin`，Python 3.14，CPU 推理，DirectML 无可用 GPU 时回落 CPU）。所有实验都用 `CustomController` 返回内存帧、`Resource` 注入模板/模型、`Tasker.post_task → job.wait()`，单次识别的 `[cost=..ms]` 取自 `maafw.log`（不含派发/截图/动作）。`feature_roi.json` 于 2026-12-24 重测并覆盖旧快照：模板 `data/TavernButton1.png`（165×153）、ratio 0.75、帧 `debug/on_error/2026.12.18-23.49.44.186_FactoryClickCharacter.png`、6 个 ROI × 5 个 detector、n=5、1 轮预热 + 5 s 满载；旧 62×63 LevelArrowGreen 模板在 ratio 0.6 下 ORB/AKAZE 的 good_matches=0，所以换大模板并放宽容差后 5 个 detector 全部 n_ok=5/5。
 
 ## 数据文件与实验
 
@@ -10,7 +10,7 @@
 | `ocr_roi.json` | OCR det+rec / only_rec：紧贴文字→整帧、只改宽/高、行数 1 vs 3、960 饱和、aspect 扫描、真机截图 | n=15，同上 |
 | `counts_roi.json` | Template 候选图片数 1–16；OCR 候选词数 1–6（4 字/词、36 px） | n=15，同上 |
 | `color_roi.json` | ColorMatch：RGB/connected/HSV 三组 ROI 扫描 + 同 run 的 TemplateMatch 4 点 | n=15，同上 |
-| `feature_roi.json` | FeatureMatch 五检测器（SIFT/ORB/BRISK/KAZE/AKAZE）：6 个 ROI；TavernButton1 模板、ratio 0.75 | n=5，1 轮预热 + 5 s 满载（2026-12-24 重测） |
+| `feature_roi.json` | FeatureMatch 五检测器（SIFT/ORB/BRISK/KAZE/AKAZE）：6 个 ROI；`data/TavernButton1.png` 模板、ratio 0.75 | n=5，1 轮预热 + 5 s 满载（2026-12-24 重测） |
 | `nn_roi.json` | NeuralNetworkClassify/Detect：8 个 ROI；最小 ONNX 模型 | n=11，1 轮预热 + 10 s 满载 |
 
 ## 主要结论（图里对应的量）

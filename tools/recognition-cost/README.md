@@ -92,7 +92,7 @@ ROI：1280×720 = 921,600 px^2（92.16 万 px^2）
 
 ## 输入
 
-`data/` 下的六份 JSON 是离线基准快照（MaaFW v5.15.0、CPU、`CustomController` + 内存帧；`feature_roi.json` 为 2026-12-24 重测，其余为 2026-12-17）：
+`data/` 下的六份 JSON 是离线基准快照（MaaFW v5.15.0、CPU、`CustomController` + 内存帧；`feature_roi.json` 为 2026-12-24 重测，其余为 2026-12-17）；同目录的 `TavernButton1.png` 是 FeatureMatch 基准模板，只用于复现实验，不参与工具运行：
 
 | 文件 | 内容 | 来源实验 |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ ROI：1280×720 = 921,600 px^2（92.16 万 px^2）
 | `ocr_roi.json` | OCR det+rec / only_rec 的面积、宽度、高度、行数、aspect | `ocr_roi` |
 | `counts_roi.json` | Template 候选图片数、OCR 候选词数 | `counts_roi` |
 | `color_roi.json` | ColorMatch RGB/连域/HSV 的面积扫描 + TM 同 run 对照 | `color_roi` |
-| `feature_roi.json` | FeatureMatch 五检测器（SIFT/ORB/BRISK/KAZE/AKAZE）的 ROI 面积扫描（TavernButton1 165×153 模板，ratio 0.75） | `feature_roi` |
+| `feature_roi.json` | FeatureMatch 五检测器（SIFT/ORB/BRISK/KAZE/AKAZE）的 ROI 面积扫描（`data/TavernButton1.png` 165×153 模板，ratio 0.75） | `feature_roi` |
 | `nn_roi.json` | NeuralNetworkClassify/Detect 的 ROI 面积扫描（最小 ONNX 模型） | `nn_roi` |
 
 测量方法、样本量、公式与已知偏差见 [`docs/methodology.md`](docs/methodology.md)。数据是快照：**改图不改数据；要换数据得重跑对应实验**（实验脚本目前是一次性脚本，不在本工具内）。
@@ -134,7 +134,7 @@ tools/recognition-cost/
 │   ├── cost.py           # `cost` 子命令：识别类型别名、ROI（尺寸/图片/文件夹）解析、成本拟合
 │   ├── roi_metrics.py    # 纯逻辑 ROI 度量：wh / det_size / det_input / median_by_x / 面积上限
 │   └── selftest.py       # 纯逻辑自检（只 import cost / roi_metrics / chart_args）
-├── data/                 # 六份 JSON 快照
+├── data/                 # 六份 JSON 快照 + FeatureMatch 基准模板 TavernButton1.png
 ├── models/               # NN 基准用的最小 ONNX（tiny_cls / tiny_det）
 └── docs/methodology.md   # 口径与偏差
 ```
