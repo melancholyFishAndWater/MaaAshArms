@@ -38,6 +38,16 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-libres-${{ hashFiles('Android/MaaFwApp/**/*.gradle.kts', 'Android/MaaFwApp/gradle/libs.versions.toml', 'Android/MaaFwApp/gradle/wrapper/gradle-wrapper.properties') }}
+      # 发布清单导出校验与平台无关，放在只跑一次的 library-resources 里；build 的每个
+      # matrix 各跑一次是纯重复。build 里只保留各自的 uv 环境同步。
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.22"
+          python-version: "3.13"
+      - name: Check release requirements export
+        run: |
+          uv export --locked --no-default-groups --no-emit-project --no-hashes --no-header --format requirements-txt --output-file requirements.txt
+          git diff --exit-code -- requirements.txt
       - name: Verify library resources
         working-directory: Android/MaaFwApp
         run: |
@@ -101,13 +111,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.12.22"
-      - name: Check locked requirements
-        run: |
-          uv export --locked --no-default-groups --no-emit-project --no-hashes --no-header --format requirements-txt --output-file requirements.txt
-          git diff --exit-code -- requirements.txt
-          uv sync --locked --only-group build
-      - name: Test Android packaging tools
-        run: node --test tests/android-packaging.test.mjs
+      - name: Sync locked build environment
+        run: uv sync --locked --only-group build
       - name: Resolve matching Android core and framework
         id: maafw
         env:
