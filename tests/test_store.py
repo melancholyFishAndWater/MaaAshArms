@@ -33,10 +33,10 @@ def _argv():
     return SimpleNamespace(custom_recognition_param=None, node_name="GiftStopDaily")
 
 
-def test_data_dir_is_store_under_agent_log_dir():
+def test_data_dir_is_store_under_log_dir():
     repo_root = Path(__file__).resolve().parents[1]
     value = store.Store[bool]("data_dir_probe.json", lambda: False)
-    assert value.data_dir == repo_root / "debug" / "agent" / "store"
+    assert value.data_dir == repo_root / "debug" / "store"
 
 
 def test_store_default_roundtrip_and_invalid_state(data_dir):

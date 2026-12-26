@@ -72,8 +72,8 @@ class Store(Generic[JSON_VAR]):
 
     @property
     def data_dir(self) -> Path:
-        """状态文件目录：框架 log_dir（agent/main.py:52-54）下的 store 文件夹。"""
-        return Path(__file__).resolve().parents[1] / "debug" / "agent" / "store"
+        """状态文件目录：日志目录（debug）下的 store 文件夹。"""
+        return Path(__file__).resolve().parents[1] / "debug" / "store"
 
     @property
     def value(self) -> JSON_VAR:
