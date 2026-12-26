@@ -83,6 +83,11 @@ def build_ctx(args) -> Ctx:
             data = load_jsonc(interface_path)
             if isinstance(data, dict):
                 ctx.interface = data
+                # interface 顶层的 preset（Project Interface V2 允许直接写在这里，
+                # 不只在 tasks 片段里）：和 tasks 片段加载的 preset 一起进 B6 / B3 校验。
+                for preset in to_list(data.get("preset")):
+                    if isinstance(preset, dict):
+                        ctx.presets.append((interface_path, preset))
             else:
                 ctx.add(
                     "B0-parse-error",
@@ -179,7 +184,13 @@ def build_ctx(args) -> Ctx:
         d = repo_root / "assets" / "resource" / "pipeline"
         if d.is_dir():
             pipeline_dirs.append(d)
-    if not task_dirs and not args.tasks:
+    # 默认 tasks 片段里的 preset 引用的是默认 interface 的任务名；`--interface` 指向
+    # 另一个（可能最小的）interface 时不能把默认 tasks 一起加载，否则 B6 全是假报。
+    if (
+        not task_dirs
+        and not args.tasks
+        and interface_path == (repo_root / "assets" / "interface.json").resolve()
+    ):
         d = repo_root / "assets" / "resource" / "tasks"
         if d.is_dir():
             task_dirs.append(d)

@@ -22,12 +22,14 @@ from .model import (
     Node,
     VERBS,
     _TAG_RE,
+    action_parts,
     complement_of,
     find_line,
     hits_always,
     iter_custom_refs,
     leading_word,
     parse_ref,
+    recognition_parts,
     ref_lists,
     to_list,
     walk_key,
@@ -111,18 +113,30 @@ def check_a3_custom_mapping(ctx: Ctx) -> None:
     BaseMoveUp/Down 可共用 <模块>BaseMoveReco/Act；只豁免明确的方向对，
     不按任意子串放宽。内联子识别及已有多节点共用注册的行为保持不变。
     """
+    def custom_refs(data: dict) -> list[tuple[str, str, str]]:
+        """`(字段路径, 注册名, 后缀)`；同时认 v1 平铺字段与 v2 `{type, param}`。"""
+        refs: list[tuple[str, str, str]] = []
+        for key, suffix in (("custom_recognition", "Reco"), ("custom_action", "Act")):
+            value = data.get(key)
+            if isinstance(value, str):
+                refs.append((key, value, suffix))
+        rtype, rparams = recognition_parts(data)
+        value = rparams.get("custom_recognition")
+        if rtype == "Custom" and isinstance(value, str):
+            refs.append(("recognition.param.custom_recognition", value, "Reco"))
+        atype, aparams = action_parts(data)
+        value = aparams.get("custom_action")
+        if atype == "Custom" and isinstance(value, str):
+            refs.append(("action.param.custom_action", value, "Act"))
+        return refs
+
     users: dict[str, list[str]] = {}
     for node in ctx.nodes.values():
-        for key in ("custom_recognition", "custom_action"):
-            value = node.data.get(key)
-            if isinstance(value, str):
-                users.setdefault(value, []).append(node.name)
+        for _key, value, _suffix in custom_refs(node.data):
+            users.setdefault(value, []).append(node.name)
 
     for node in ctx.nodes.values():
-        for key, suffix in (("custom_recognition", "Reco"), ("custom_action", "Act")):
-            value = node.data.get(key)
-            if not isinstance(value, str):
-                continue
+        for key, value, suffix in custom_refs(node.data):
             want = node.name + suffix
             if value == want:
                 continue
@@ -699,11 +713,10 @@ def guard_probes(node: dict) -> set[str]:
 
     只取一层：`And[Probe]` 与 `Or[A, B]` 都算，内联对象子项跳过（拿不到名字）。
     """
-    if node.get("recognition") not in ("And", "Or"):
+    rtype, params = recognition_parts(node)
+    if rtype not in ("And", "Or"):
         return set()
-    subs = (
-        node.get("all_of") if node.get("recognition") == "And" else node.get("any_of")
-    )
+    subs = params.get("all_of") if rtype == "And" else params.get("any_of")
     if not isinstance(subs, list):
         return set()
     return {

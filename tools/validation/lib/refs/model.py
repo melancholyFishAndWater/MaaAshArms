@@ -359,16 +359,34 @@ def ref_lists(node: dict):
             yield key, to_list(node[key])
 
 
+def recognition_parts(data: dict) -> tuple[object, dict]:
+    """识别类型与参数字典；兼容 v1 平铺写法和 v2 `recognition: {type, param}`。
+
+    v1 的参数字段直接平铺在节点上，所以返回 `data` 本身；v2 的参数在 `param` 里，
+    缺失或不是对象时返回空字典。类型可能是 None / 非法值，调用方按字符串比较即可。
+    """
+    rec = data.get("recognition")
+    if isinstance(rec, dict):
+        params = rec.get("param")
+        return rec.get("type"), params if isinstance(params, dict) else {}
+    return rec, data
+
+
+def action_parts(data: dict) -> tuple[object, dict]:
+    """动作类型与参数字典；兼容 v1 平铺与 v2 `action: {type, param}`。"""
+    act = data.get("action")
+    if isinstance(act, dict):
+        params = act.get("param")
+        return act.get("type"), params if isinstance(params, dict) else {}
+    return act, data
+
+
 def always_hit(node: dict) -> bool:
     """必然命中：没有 recognition（默认 DirectHit）或显式 DirectHit。"""
-    rec = node.get("recognition")
+    rec, _params = recognition_parts(node)
     if rec is None:
         return True
-    if isinstance(rec, str):
-        return rec == "DirectHit"
-    if isinstance(rec, dict):
-        return rec.get("type") == "DirectHit"
-    return False
+    return rec == "DirectHit"
 
 
 # 内置输入动作：Click / Swipe / TouchDown … 这类节点当 [JumpBack] 候选是
@@ -416,9 +434,10 @@ def hits_always(target: Node | None) -> TypeGuard[Node]:
 
 def complement_of(node: dict) -> str | None:
     """`And all_of [X] + inverse` 这种严格取反节点：返回被取反的节点名 X。"""
-    if node.get("recognition") != "And" or node.get("inverse") is not True:
+    rtype, params = recognition_parts(node)
+    if rtype != "And" or params.get("inverse") is not True:
         return None
-    all_of = node.get("all_of")
+    all_of = params.get("all_of")
     if isinstance(all_of, list) and len(all_of) == 1 and isinstance(all_of[0], str):
         return _TAG_RE.sub("", all_of[0]).strip()
     return None
@@ -430,9 +449,10 @@ def guard_probe(node: dict) -> str | None:
     用来判"两个守卫是不是同一个判据"：工作循环的守卫与它末项兜底的取反守卫
     取同一个探针时，兜底等于把"守卫不成立"修成"守卫成立"（结构文档 §3）。
     """
-    if node.get("recognition") != "And":
+    rtype, params = recognition_parts(node)
+    if rtype != "And":
         return None
-    all_of = node.get("all_of")
+    all_of = params.get("all_of")
     if isinstance(all_of, list) and len(all_of) == 1 and isinstance(all_of[0], str):
         return _TAG_RE.sub("", all_of[0]).strip()
     return None

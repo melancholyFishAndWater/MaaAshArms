@@ -3,7 +3,6 @@ import argparse
 import io
 import json
 import sys
-import tempfile
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -101,8 +100,8 @@ def strip_jsonc_comments(text):
 
 
 def load_jsonc(file_path):
-    """加载 JSONC 文件"""
-    with open(file_path, "r", encoding="utf-8") as f:
+    """加载 JSONC 文件（UTF-8 BOM 与运行时同口径：`utf-8-sig`）。"""
+    with open(file_path, "r", encoding="utf-8-sig") as f:
         content = f.read()
 
     # 移除注释
@@ -112,11 +111,6 @@ def load_jsonc(file_path):
         return json.loads(clean_content)
     except json.JSONDecodeError as e:
         print(f"JSON decode error in {file_path}: {e}")
-        # 调试：保存清理后的内容
-        debug_file = Path(tempfile.gettempdir()) / f"debug_{Path(file_path).name}"
-        with open(debug_file, "w") as f:
-            f.write(clean_content)
-        print(f"Cleaned content saved to {debug_file}")
         raise
 
 

@@ -62,39 +62,69 @@ def git(repo: Path, *args: str) -> tuple[int, str]:
     return proc.returncode, proc.stdout
 
 
-def strip_jsonc(text: str) -> str:
-    """去掉 JSONC 注释与行尾逗号，好让 pipeline 文件用标准 json 解析。"""
-    out: list[str] = []
-    i, n = 0, len(text)
-    in_str = False
+def _next_significant(text: str, start: int) -> str:
+    """跳过空白与注释，返回下一个有意义的字符（判断逗号是不是末尾那个）。"""
+    i, n = start, len(text)
     while i < n:
-        ch = text[i]
-        if in_str:
-            out.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out.append(text[i + 1])
-                i += 2
-                continue
-            if ch == '"':
-                in_str = False
+        if text[i] in " \t\r\n":
             i += 1
-            continue
-        if ch == '"':
-            in_str = True
-            out.append(ch)
-            i += 1
-            continue
-        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end < 0 else end + 1
+        elif text.startswith("/*", i):
             end = text.find("*/", i + 2)
             i = n if end < 0 else end + 2
-            continue
-        if ch == "/" and i + 1 < n and text[i + 1] == "/":
-            end = text.find("\n", i)
-            i = n if end < 0 else end
-            continue
-        out.append(ch)
-        i += 1
-    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+        else:
+            return text[i]
+    return ""
+
+
+def strip_jsonc(text: str) -> str:
+    r"""去掉 JSONC 注释与行尾逗号，好让 pipeline 文件用标准 json 解析。
+
+    尾逗号必须在字符串**外**才丢：早先用全局正则 `,(\s*[}\]])` 处理，会把 `"a,}"` 这样的
+    字符串值也改掉（`node_definitions` 比较会当成定义变了）。这里按状态机走，字符串内原样保留。
+    """
+    out: list[str] = []
+    state = 0  # 0=正常, 1=字符串中, 2=转义
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if state == 0:
+            if ch == '"':
+                out.append(ch)
+                state = 1
+                i += 1
+            elif text.startswith("//", i):
+                while i < n and text[i] != "\n":
+                    i += 1
+                if i < n:
+                    out.append("\n")
+                    i += 1
+            elif text.startswith("/*", i):
+                i += 2
+                while i + 1 < n and text[i : i + 2] != "*/":
+                    if text[i] == "\n":
+                        out.append("\n")
+                    i += 1
+                i += 2
+            elif ch == "," and _next_significant(text, i + 1) in ("]", "}"):
+                i += 1
+            else:
+                out.append(ch)
+                i += 1
+        elif state == 1:
+            out.append(ch)
+            if ch == "\\":
+                state = 2
+            elif ch == '"':
+                state = 0
+            i += 1
+        else:
+            out.append(ch)
+            state = 1
+            i += 1
+    return "".join(out)
 
 
 def interface_version_from_text(text: str) -> str | None:

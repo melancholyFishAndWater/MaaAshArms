@@ -19,6 +19,7 @@ from .model import (
     find_line,
     guard_probe,
     parse_ref,
+    recognition_parts,
     ref_lists,
     to_list,
 )
@@ -130,12 +131,13 @@ def check_a29_and_box_index(ctx: Ctx) -> None:
     纯 `Probe` / `Branch` / `Loop` 的框只进日志与事件，换个索引没有任何行为差别。
     """
     for node in ctx.nodes.values():
-        if node.data.get("recognition") != "And":
+        rtype, params = recognition_parts(node.data)
+        if rtype != "And":
             continue
         if "action" not in node.data:
             continue
-        items = to_list(node.data.get("all_of"))
-        if len(items) <= 1 or node.data.get("box_index") is not None:
+        items = to_list(params.get("all_of"))
+        if len(items) <= 1 or params.get("box_index") is not None:
             continue
         ctx.add(
             "A29-and-box-index",
@@ -158,9 +160,10 @@ def check_a30_and_inline_sub(ctx: Ctx) -> None:
     子项（`recognition: And` + `all_of: [{…}]`），那是 A26 认可的写法。
     """
     for node in ctx.nodes.values():
-        if node.data.get("recognition") != "And":
+        rtype, params = recognition_parts(node.data)
+        if rtype != "And":
             continue
-        items = to_list(node.data.get("all_of"))
+        items = to_list(params.get("all_of"))
         if len(items) <= 1:
             continue
         inline = [item for item in items if isinstance(item, dict)]

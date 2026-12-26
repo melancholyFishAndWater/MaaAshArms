@@ -249,23 +249,45 @@ def check_option_shape(ctx: Ctx) -> None:
         for case in cases:
             if not isinstance(case, dict):
                 continue
-            for opt in to_list(case.get("option")):
-                if opt not in ctx.options:
-                    ctx.add(
-                        "B3-bad-option",
-                        "error",
-                        file,
-                        line,
-                        f"option {name} 的 case {case.get('name')!r} 引用了不存在的 option {opt!r}",
-                    )
+            raw_options = case.get("option")
+            if raw_options is not None and not isinstance(raw_options, list):
+                ctx.add(
+                    "B3-bad-option",
+                    "error",
+                    file,
+                    line,
+                    f"option {name} 的 case {case.get('name')!r} 的 option 必须是字符串数组",
+                )
+            else:
+                for opt in raw_options or []:
+                    if not isinstance(opt, str):
+                        ctx.add(
+                            "B3-bad-option",
+                            "error",
+                            file,
+                            line,
+                            f"option {name} 的 case {case.get('name')!r} 的 option "
+                            f"项必须是字符串，收到 {type(opt).__name__}",
+                        )
+                        continue
+                    if opt not in ctx.options:
+                        ctx.add(
+                            "B3-bad-option",
+                            "error",
+                            file,
+                            line,
+                            f"option {name} 的 case {case.get('name')!r} 引用了不存在的 option {opt!r}",
+                        )
             check_override_targets(ctx, case.get("pipeline_override"), file, name)
 
     for name, opt in ctx.options.items():
         one(name, opt.data, opt.file)
     if ctx.interface and ctx.interface_file:
-        for name, opt in (ctx.interface.get("option") or {}).items():
-            if isinstance(opt, dict):
-                one(name, opt, ctx.interface_file)
+        interface_options = ctx.interface.get("option")
+        if isinstance(interface_options, dict):
+            for name, opt in interface_options.items():
+                if isinstance(opt, dict):
+                    one(name, opt, ctx.interface_file)
 
 
 def check_interface(ctx: Ctx) -> None:
@@ -305,15 +327,33 @@ def check_interface(ctx: Ctx) -> None:
                     line,
                     f"任务 {label!r} 引用了不存在的 group {g!r}",
                 )
-        for opt in to_list(task.get("option")):
-            if opt not in ctx.options:
-                ctx.add(
-                    "B3-bad-option",
-                    "error",
-                    file,
-                    line,
-                    f"任务 {label!r} 引用了不存在的 option {opt!r}",
-                )
+        raw_options = task.get("option")
+        if raw_options is not None and not isinstance(raw_options, list):
+            ctx.add(
+                "B3-bad-option",
+                "error",
+                file,
+                line,
+                f"任务 {label!r} 的 option 必须是字符串数组",
+            )
+        else:
+            for opt in raw_options or []:
+                if not isinstance(opt, str):
+                    ctx.add(
+                        "B3-bad-option",
+                        "error",
+                        file,
+                        line,
+                        f"任务 {label!r} 的 option 项必须是字符串，收到 {type(opt).__name__}",
+                    )
+                elif opt not in ctx.options:
+                    ctx.add(
+                        "B3-bad-option",
+                        "error",
+                        file,
+                        line,
+                        f"任务 {label!r} 引用了不存在的 option {opt!r}",
+                    )
         check_override_targets(ctx, task.get("pipeline_override"), file, label)
 
     for path, preset in ctx.presets:
@@ -328,6 +368,16 @@ def check_interface(ctx: Ctx) -> None:
                     find_line(path, plabel),
                     f"preset {plabel!r} 引用了不存在的任务 {name!r}",
                 )
+            if isinstance(t, dict) and isinstance(t.get("option"), dict):
+                for opt in t["option"]:
+                    if opt not in ctx.options:
+                        ctx.add(
+                            "B3-bad-option",
+                            "error",
+                            path,
+                            find_line(path, plabel),
+                            f"preset {plabel!r} 的任务 {name!r} 引用了不存在的 option {opt!r}",
+                        )
 
 
 def check_interface_paths(ctx: Ctx) -> None:
@@ -343,7 +393,7 @@ def check_interface_paths(ctx: Ctx) -> None:
         if not isinstance(res, dict):
             continue
         for p in to_list(res.get("path")):
-            if isinstance(p, str) and not (base / p).exists():
+            if isinstance(p, str) and not (base / p).is_dir():
                 ctx.add(
                     "B8-bad-path",
                     "error",
@@ -352,9 +402,9 @@ def check_interface_paths(ctx: Ctx) -> None:
                     f"resource 路径不存在：{p}",
                 )
     for key in ("welcome", "doc"):
-        v = iface.get(key)
-        if isinstance(v, str) and v and not (base / v).exists():
-            ctx.add("B8-bad-path", "warn", file, None, f"{key} 指向的文件不存在：{v}")
+        for item in to_list(iface.get(key)):
+            if isinstance(item, str) and item and not (base / item).exists():
+                ctx.add("B8-bad-path", "warn", file, None, f"{key} 指向的文件不存在：{item}")
     for arg in to_list((iface.get("agent") or {}).get("child_args")):
         if isinstance(arg, str) and arg.endswith(".py"):
             if not any((c / arg).exists() for c in (base, ctx.repo_root)):

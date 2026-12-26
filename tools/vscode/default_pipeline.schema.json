@@ -190,7 +190,14 @@
                     "type": "object",
                     "properties": {
                         "time": { "type": "integer", "minimum": 0 },
-                        "target": { "type": "array" },
+                        "target": {
+                            "anyOf": [
+                                { "const": true },
+                                { "type": "string" },
+                                { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2 },
+                                { "type": "array", "items": { "type": "integer" }, "minItems": 4, "maxItems": 4 }
+                            ]
+                        },
                         "target_offset": { "type": "array" },
                         "threshold": { "type": "number" },
                         "method": { "type": "integer" },

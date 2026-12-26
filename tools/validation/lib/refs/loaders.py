@@ -54,7 +54,17 @@ def load_tasks(ctx: Ctx, paths: list[Path]) -> None:
         if not isinstance(data, dict):
             continue
         ctx.task_files.append(path)
-        for name, opt in (data.get("option") or {}).items():
+        options = data.get("option")
+        if options is not None and not isinstance(options, dict):
+            ctx.add(
+                "B0-parse-error",
+                "error",
+                path,
+                None,
+                "tasks 片段的 option 必须是对象（键 → 选项定义）",
+            )
+            options = {}
+        for name, opt in (options or {}).items():
             if not isinstance(opt, dict):
                 continue
             if name in ctx.options:
