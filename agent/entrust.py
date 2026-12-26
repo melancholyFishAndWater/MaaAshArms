@@ -464,7 +464,8 @@ class EntrustInitAct(CustomAction):
     ) -> CustomAction.RunResult | bool:
         node_name = argv.node_name
         try:
-            global stage_name, level, _number, _times, _max, target_chapter
+            global stage_name, level, _number, _times, _max, target_chapter, _move
+            _move = "BaseMoveRight"
             attach = parse_attach(context, argv, "stage_name", "level", "times")
             stage_name = attach["stage_name"]
             t_target_chapter = next(
