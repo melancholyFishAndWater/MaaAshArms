@@ -43,6 +43,10 @@
                 {
                     "name": "Replays",
                     "enabled": false
+                },
+                {
+                    "name": "Activity",
+                    "enabled": false
                 }
             ]
         }
