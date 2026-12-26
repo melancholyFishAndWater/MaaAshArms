@@ -49,6 +49,7 @@ try:
         resolve_sentry_command,
         row_count,
         show_progress,
+        task_alias_map,
         version_label,
         warn_on_truncated_period,
         write_console_table,
@@ -69,6 +70,7 @@ except ImportError:
         resolve_sentry_command,
         row_count,
         show_progress,
+        task_alias_map,
         version_label,
         warn_on_truncated_period,
         write_console_table,
@@ -198,6 +200,7 @@ def build_task_rows(
     sort: str = "failures",
     reverse: bool = False,
     limit: int | None = None,
+    known_task_names: set[str] | None = None,
 ) -> tuple[list[TaskRow], list[TaskRow]]:
     """聚合各任务的成功率与失败率，并把纯失败标记分流出去。"""
     total_by_task: dict[str, int] = defaultdict(int)
@@ -233,7 +236,10 @@ def build_task_rows(
         failed = status_counts.get(INTERNAL_ERROR, 0)
         cancelled = status_counts.get(CANCELLED, 0)
         # 没有成功样本也没有取消样本，却出现过失败 → 只在失败时上报的标记。
-        if ok == 0 and cancelled == 0 and failed > 0:
+        # 真实任务在某个版本可能 100% 失败；只要它在任一版本有过 ok/cancelled，
+        # 或名字出现在 interface.json 的任务表里，就不能当成节点标记移出任务表。
+        is_known_task = description in (known_task_names or set())
+        if ok == 0 and cancelled == 0 and failed > 0 and not is_known_task:
             markers.append(TaskRow(task=description, total=failed, failed=failed, cancelled=0, failure_rate=None))
             continue
         total = total_by_task.get(description) or (ok + failed + cancelled)
@@ -360,11 +366,35 @@ def build_report(
     samples_threshold = CONFIG.min_samples if min_samples is None else min_samples
     version_key = _target_version_key(release)
     version = version_label(release) or (release if version_key is not None else None)
+    all_statuses = measurements.get("task_status", [])
     measurements = _scope_measurements(measurements, release)
+    # 真实任务可能在本版本 100% 失败；必须从收窄前的状态行和 interface.json
+    # 的任务表补全身份，否则它会被当成“只在失败时上报的节点标记”。
+    known_task_names = {
+        str(row.get("description"))
+        for row in all_statuses
+        if isinstance(row.get("description"), str)
+        and str(row.get("status", "")) in (OK, CANCELLED)
+    }
+    all_descriptions = {
+        str(row.get("description")) for row in all_statuses
+        if isinstance(row.get("description"), str)
+    }
+    known_task_names.update(
+        name for name in task_alias_map().values() if name in all_descriptions
+    )
 
     totals = measurements.get("task_total", [])
     statuses = measurements.get("task_status", [])
-    tasks, markers = build_task_rows(totals, statuses, version_key, sort=sort, reverse=reverse, limit=limit)
+    tasks, markers = build_task_rows(
+        totals,
+        statuses,
+        version_key,
+        sort=sort,
+        reverse=reverse,
+        limit=limit,
+        known_task_names=known_task_names,
+    )
 
     runs: list[ReleaseRow] = []
     if TASK_RUN_SPANS and ("run_total" in measurements or "run_failed" in measurements):
@@ -582,10 +612,15 @@ def collect_report(
 ) -> Report:
     """取得 measurement 行集合并构造报告；工件路径与实时查询共用 build_report。"""
     if artifact is not None:
-        measurements = {
-            "task_total": artifact.get("task_total", "task-failure"),
-            "task_status": artifact.get("task_status", "task-failure"),
-        }
+        measurements: dict[str, list[dict[str, Any]]] = {}
+        needs_tasks = "tasks" in sections or "markers" in sections
+        if needs_tasks:
+            measurements["task_total"] = artifact.get("task_total", "task-failure")
+            measurements["task_status"] = artifact.get("task_status", "task-failure")
+        else:
+            for optional in ("task_total", "task_status"):
+                if optional in artifact.measurements:
+                    measurements[optional] = artifact.get(optional)
         for optional in ("run_total", "run_failed", "runtime_os", "runtime_env"):
             if optional in artifact.measurements:
                 measurements[optional] = artifact.get(optional)
@@ -593,7 +628,8 @@ def collect_report(
         if effective_release is None:
             candidates = {
                 str(row["release"])
-                for row in (*measurements["task_total"], *measurements["task_status"])
+                for rows in measurements.values()
+                for row in rows
                 if isinstance(row.get("release"), str) and release_version_key(str(row["release"])) is not None
             }
             if not candidates:

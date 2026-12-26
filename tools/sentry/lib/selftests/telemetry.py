@@ -9,7 +9,7 @@ import shutil
 
 
 from .asserts import save_probe_artifact, CheckFailure, _eq, _contains
-from .deps import CONFIG, task_alias_map, task_failure_report, task_trend_report, to_neutral_rows, DEFAULT_ARTIFACT_DIR, Artifact, release_version_key, repo_root, version_label, wilson_interval
+from .deps import CONFIG, task_alias_map, task_failure_report, task_trend_report, to_neutral_rows, DEFAULT_ARTIFACT_DIR, Artifact, Measurement, release_version_key, repo_root, version_label, wilson_interval
 from .fixtures import RELEASE_D38, RELEASE_D37_NEW_MFA, V38, V37, V36, ROWS_TOTAL, ROWS_STATUS, ROWS_RUN_TOTAL, ROWS_RUN_FAILED, ROWS_RELEASE_USERS, ROWS_RUNTIME_OS, ROWS_RUNTIME_ENV, MEASUREMENTS, EXPECTED_BETA37_TOTAL, EXPECTED_BETA37_FAILED, ARTIFACT_FIXTURE_TIME
 def check_release_parsing() -> list[str]:
     """release 解析：双 @ 拼接取资源版本，不能命中前面的 MFA 版本。"""
@@ -220,6 +220,22 @@ def check_task_rows() -> list[str]:
         sorted(["HomeFlag", "BaseReturnHome"]),
         "不限版本时的标记全集",
     )
+
+    # 某版本 100% 失败的真实任务仍是任务，不是“只在失败时上报的节点标记”。
+    training_total = [{"description": "Training", "release": RELEASE_D38, "_count": 8}]
+    training_status = [
+        {"description": "Training", "release": RELEASE_D38,
+         "status": "internal_error", "_count": 8}
+    ]
+    training_tasks, training_markers = task_failure_report.build_task_rows(
+        training_total,
+        training_status,
+        version_key,
+        known_task_names={"Training"},
+    )
+    _eq([row.task for row in training_tasks], ["Training"], "100% 失败的真实任务进任务表")
+    _eq((training_tasks[0].total, training_tasks[0].failed), (8, 8), "100% 失败任务计数")
+    _eq(training_markers, [], "100% 失败的真实任务不进失败标记表")
 
     # 同一版本跨两个渠道 release 合并：beta.37 的总数必须是 20+20。
     beta37_tasks, _ = task_failure_report.build_task_rows(
@@ -444,6 +460,62 @@ def check_artifact_roundtrip() -> list[str]:
         _contains(str(error), "task_total", "缺 measurement 的报错")
     else:
         raise CheckFailure("缺 measurement 时没有报错")
+    context_only = Artifact(
+        target=CONFIG.target,
+        period="7d",
+        measurements={
+            "runtime_os": Measurement(
+                name="runtime_os",
+                rows=ROWS_RUNTIME_OS,
+                fields=("os.name", "release", "count_unique(trace)"),
+            ),
+            "runtime_env": Measurement(
+                name="runtime_env",
+                rows=ROWS_RUNTIME_ENV,
+                fields=("environment", "release", "count_unique(trace)"),
+            ),
+        },
+        generated_at="2026-01-01T00:00:00Z",
+    )
+    context_report = task_failure_report.collect_report(
+        sentry_command=None,
+        release=None,
+        target=CONFIG.target,
+        period="7d",
+        artifact=context_only,
+        sort="failures",
+        reverse=False,
+        limit=None,
+        fresh=True,
+        timeout_seconds=1.0,
+        verbose=False,
+        quiet=True,
+        sections=("runtime",),
+    )
+    _eq(context_report.tasks, [], "context-only 工件不要求任务表")
+    _eq(context_report.markers, [], "context-only 工件不生成失败标记")
+    if not context_report.context:
+        raise CheckFailure("context-only 工件应生成运行环境分布")
+    try:
+        task_failure_report.collect_report(
+            sentry_command=None,
+            release=None,
+            target=CONFIG.target,
+            period="7d",
+            artifact=context_only,
+            sort="failures",
+            reverse=False,
+            limit=None,
+            fresh=True,
+            timeout_seconds=1.0,
+            verbose=False,
+            quiet=True,
+            sections=("tasks",),
+        )
+    except ValueError as error:
+        _contains(str(error), "task_total", "task-failure 仍要求任务表")
+    else:
+        raise CheckFailure("task-failure 的产物缺 task_total 时必须报错")
     return lines
 
 
