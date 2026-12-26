@@ -167,14 +167,16 @@ def pipeline_modules(repo: Path) -> dict[str, str]:
     root = repo / PIPELINE_REL
     if not root.is_dir():
         return {}
-    paths = sorted(root.glob("*.json"))
+    # MaaFW 会递归加载 pipeline 子目录（battle/、entrust/、factory/、reward/ …），
+    # 这里也必须递归；否则子目录里的节点会被当成“当前 pipeline 已删除”。
+    paths = sorted(root.rglob("*.json"))
     signature: list[tuple[str, int, int]] = []
     for path in paths:
         try:
             stat = path.stat()
         except OSError:
             continue
-        signature.append((path.name, stat.st_mtime_ns, stat.st_size))
+        signature.append((path.relative_to(root).as_posix(), stat.st_mtime_ns, stat.st_size))
     key = (str(repo), tuple(signature))
     cached = _PIPELINE_MODULES_CACHE.get(key)
     if cached is not None:
@@ -189,7 +191,7 @@ def pipeline_modules(repo: Path) -> dict[str, str]:
             continue
         if isinstance(data, dict):
             for name in data:
-                owner.setdefault(name, path.name)
+                owner.setdefault(name, path.relative_to(root).as_posix())
     _PIPELINE_MODULES_CACHE[key] = owner
     return dict(owner)
 
@@ -235,7 +237,7 @@ def _show_many(repo: Path, rev: str, paths: list[Path]) -> dict[str, str]:
             size = int(parts[-1])
         except ValueError:
             continue
-        out[path.name] = data[pos : pos + size].decode("utf-8", "replace")
+        out[path.relative_to(repo).as_posix()] = data[pos : pos + size].decode("utf-8", "replace")
         pos += size + 1  # 内容后面那个换行
     return out
 
@@ -255,7 +257,7 @@ def node_definitions(repo: Path, rev: str | None = None) -> dict[str, dict[str, 
     root = repo / PIPELINE_REL
     if not root.is_dir():
         return {}
-    paths = sorted(root.glob("*.json"))
+    paths = sorted(root.rglob("*.json"))
     key: tuple[str, str] | None = None
     texts: dict[str, str] = {}
     if rev is None:
@@ -274,7 +276,7 @@ def node_definitions(repo: Path, rev: str | None = None) -> dict[str, dict[str, 
             except OSError:
                 continue
         else:
-            text = texts.get(path.name, "")
+            text = texts.get(path.relative_to(repo).as_posix(), "")
             if not text.strip():
                 code, text = git(
                     repo, "show", f"{rev}:{path.relative_to(repo).as_posix()}"
@@ -286,7 +288,9 @@ def node_definitions(repo: Path, rev: str | None = None) -> dict[str, dict[str, 
         except ValueError:
             continue
         if isinstance(data, dict):
-            out[path.name] = {k: v for k, v in data.items() if isinstance(v, dict)}
+            out[path.relative_to(root).as_posix()] = {
+                k: v for k, v in data.items() if isinstance(v, dict)
+            }
     if key is not None:
         _NODE_DEFINITION_CACHE[key] = out
     return {name: dict(nodes) for name, nodes in out.items()}

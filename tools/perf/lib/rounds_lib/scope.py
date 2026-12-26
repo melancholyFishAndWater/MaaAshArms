@@ -113,7 +113,7 @@ def _definitions_subset(
             except OSError:
                 continue
         else:
-            text = texts.get(path.name, "")
+            text = texts.get(path.relative_to(repo).as_posix(), "")
             if not text.strip():
                 code, text = git(
                     repo, "show", f"{rev}:{path.relative_to(repo).as_posix()}"
