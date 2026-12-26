@@ -76,6 +76,18 @@
     /* -------------------- 分支-战斗胜利 -------------------- */
     "EntrustBranchBattleWin": {
         "desc": "战斗胜利 点击tap区域",
+        "recognition": "And",
+        "all_of": [
+            "EntrustProbeBattleWin"
+        ],
+        "next": [
+            "EntrustUpdateReward",
+            "[JumpBack]BaseBranchError",
+            "[JumpBack]BaseClickTapBox"
+        ]
+    },
+    "EntrustProbeBattleWin": {
+        "desc": "[end] 有战斗胜利文字",
         "recognition": "OCR",
         "only_rec": true,
         "expected": "战斗胜利",
@@ -84,11 +96,25 @@
             464,
             237,
             75
+        ]
+    },
+    // 同帧确认结算，后续退出页面失败也不重复代领
+    "EntrustUpdateReward": {
+        "desc": "确认委派奖励结算",
+        "recognition": "And",
+        "all_of": [
+            "EntrustProbeFinishButton",
+            "EntrustProbeBattleWin"
         ],
+        "box_index": 0,
+        "action": "Custom",
+        "custom_action": "EntrustUpdateRewardAct",
+        "focus": {
+            "Node.Action.Succeeded": "领取委派奖励成功"
+        },
         "next": [
             "EntrustClickFinish",
-            "[JumpBack]BaseBranchError",
-            "[JumpBack]BaseClickTapBox"
+            "[JumpBack]BaseBranchError"
         ]
     },
     /* -------------------- 动作-领取完成 -------------------- */
@@ -104,20 +130,16 @@
         "next": [
             "EntrustClickFinish",
             "[JumpBack]BaseBranchError",
-            "EntrustProbeRewardSuccess"
+            "EntrustProbeFinishClosed"
         ]
     },
-    // 领取成功
-    "EntrustProbeRewardSuccess": {
-        "desc": "[end] 领取奖励成功",
+    "EntrustProbeFinishClosed": {
+        "desc": "[end] 完成按钮消失",
         "recognition": "And",
         "all_of": [
             "EntrustProbeFinishButton"
         ],
-        "inverse": true,
-        "focus": {
-            "Node.Recognition.Succeeded": "领取委派奖励成功"
-        }
+        "inverse": true
     },
     "EntrustProbeFinishButton": {
         "desc": "[end] 有完成按钮",
