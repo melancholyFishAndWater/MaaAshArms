@@ -118,7 +118,9 @@ def _reconcile_input_paths(args: argparse.Namespace, cases: list[Case]) -> list[
     raw: list[str] = []
     raw.extend(args.case or [])
     for value in (args.vision, args.on_error, args.log_file):
-        if value:
+        if isinstance(value, (list, tuple)):
+            raw.extend(str(item) for item in value)
+        elif value:
             raw.append(value)
     for values in (
         args.local_release,
@@ -633,14 +635,20 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     )
     ap.add_argument(
         "--vision",
+        nargs="+",
+        action="extend",
         default=None,
-        help="截图目录（默认取 `<case>/vision`；传单个日志文件时取日志所在目录的 `vision/`）",
+        help="截图目录或归档（可给多个 zip / 多卷 -partNN.zip；默认取 `<case>/vision`；"
+        "传单个日志文件时取日志所在目录的 `vision/`）",
     )
     ap.add_argument(
         "--on-error",
         dest="on_error",
+        nargs="+",
+        action="extend",
         default=None,
-        help="on_error 现场图目录（默认取 `<case>/on_error`，单日志文件同理取日志所在目录）",
+        help="on_error 现场图目录或归档（可给多个 zip / 多卷；默认取 `<case>/on_error`，"
+        "单日志文件同理取日志所在目录）",
     )
     ap.add_argument(
         "--outdir",
@@ -1021,6 +1029,8 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                     )
                     if options.px:
                         tasks = [task for task in tasks if task.px == options.px]
+                    if options.task_id is not None:
+                        tasks = [task for task in tasks if task.task_id == options.task_id]
                     tasks_by_case[id(case)] = tasks
                 except (OSError, TypeError) as exc:
                     scan_errors[id(case)] = exc
@@ -1053,6 +1063,14 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 task_count,
                 task_count,
             )
+
+    # `--list-cases` 只是列本地证据包：默认不初始化/刷新遥测、不发现本地 release，
+    # 不能因为 Sentry 未登录与列表无关而失败。显式 `--telemetry-offline` 时仍按
+    # “读本地库、不联网”的契约走到下面的 load_index（不 refresh）。
+    if args.list_cases and not (args.telemetry and args.telemetry_offline):
+        for case in cases:
+            print(f"{case.label}\t{case.describe()}")
+        return 0
 
     # 遥测（默认开）：先刷新一次本地库，之后每个包都只在本地查。
     # 刷新失败直接停止；只有显式 offline 才读取旧库。
@@ -1153,8 +1171,14 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             log.info(
                 "批量出图前清空输出目录（--clean-flow）：%s（没有旧产物）", args.outdir
             )
-    os.makedirs(args.outdir, exist_ok=True)
-    manifest = load_manifest(args.outdir)
+    # `--telemetry-only` 是只读预览：不创建输出目录、不读也不写 manifest。
+    if not args.telemetry_only:
+        os.makedirs(args.outdir, exist_ok=True)
+    manifest = (
+        {"schema": 2, "cases": {}}
+        if args.telemetry_only
+        else load_manifest(args.outdir)
+    )
     set_release_mark_enabled(args.release_mark)
     label, marked = release_mark.fixed_issue_ids()
     if marked:
@@ -1239,6 +1263,8 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                     )
                     if options.px:
                         tasks = [task for task in tasks if task.px == options.px]
+                    if options.task_id is not None:
+                        tasks = [task for task in tasks if task.task_id == options.task_id]
                 except (OSError, TypeError) as exc:
                     failed += 1
                     failed_issues.update(_failed_issue_keys(case, manifest))
@@ -1380,7 +1406,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                         else ""
                     ),
                 )
-            except (FileNotFoundError, ValueError, OSError) as exc:
+            except (FileNotFoundError, ValueError, OSError, ModuleNotFoundError) as exc:
                 last_error = exc
                 if render_case is not case:
                     log.warning(
@@ -1578,7 +1604,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                             kept=kept,
                             issue_label=current_label,
                         )
-                    except (FileNotFoundError, ValueError, OSError) as exc:
+                    except (FileNotFoundError, ValueError, OSError, ModuleNotFoundError) as exc:
                         log.warning(
                             "当前事件本地日志画不出流程（%s）：%s", card.short_id, exc
                         )
@@ -1658,7 +1684,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                                 kept=kept,
                                 issue_label=getattr(card, "label", ""),
                             )
-                        except (FileNotFoundError, ValueError, OSError) as exc:
+                        except (FileNotFoundError, ValueError, OSError, ModuleNotFoundError) as exc:
                             last_error = exc
                             if render_case is not ev_case:
                                 log.warning(
@@ -1898,7 +1924,8 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 reconciled.files,
                 reconciled.dirs,
             )
-    save_manifest(args.outdir, manifest)
+    if not args.telemetry_only:
+        save_manifest(args.outdir, manifest)
     if args.telemetry_only:
         print(f"\n共 {telemetry_shown} 个证据包（未画图）。")
         return 0

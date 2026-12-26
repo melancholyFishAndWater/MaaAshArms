@@ -19,6 +19,7 @@ from tools.drawing.lib.flow_from_log import (
     VERSION_SOURCE_TELEMETRY,
     FlowOptions,
     FlowResult,
+    MediaResolver,
     render_flow,
     stale_summary,
 )
@@ -52,6 +53,8 @@ def _target_name(name: str, matched: str) -> str:
 
 def _verified_scene_signature(resolver: Any) -> list[tuple[str, str]]:
     """批量已核验现场图的来源与内容；迁移前旧轨迹不含此字段。"""
+    if not hasattr(resolver, "iter_entries"):
+        resolver = MediaResolver(resolver)
     result: list[tuple[str, str]] = []
     for entry in resolver.iter_entries():
         data = entry.data
@@ -167,6 +170,8 @@ def run_case(
     for label, source in (("vision_override", vision_override), ("on_error_override", on_error_override)):
         if isinstance(source, (str, os.PathLike)):
             trace_extra["input"][label] = os.path.abspath(source)
+        elif isinstance(source, (list, tuple)):
+            trace_extra["input"][label] = [os.path.abspath(str(item)) for item in source]
     hit = None if force or old else lookup(outdir, flow_key(trace_extra, case_options), mermaid)
     if hit:
         matched = hit[1]['name']

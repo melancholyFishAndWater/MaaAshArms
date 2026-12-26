@@ -13,6 +13,7 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from .cache import flow_key, lookup, remember_single, restore, single_trace
 from .logparse import scan_tasks
@@ -76,6 +77,17 @@ def _uses_default_outdir(args: argparse.Namespace) -> bool:
     return should_reconcile_default_outdir(args.outdir)
 
 
+def _flat_inputs(*values: Any) -> list[str]:
+    """把 `--vision` / `--on-error` 的单值或多值参数摊平成路径列表。"""
+    out: list[str] = []
+    for value in values:
+        if isinstance(value, (list, tuple)):
+            out.extend(str(item) for item in value if item)
+        elif value:
+            out.append(str(value))
+    return out
+
+
 def _default_vision(args: argparse.Namespace) -> str | None:
     """识别帧来源：`--vision` 优先；没给时取**日志同目录**的 `vision/`。
 
@@ -104,14 +116,16 @@ def _default_on_error(args: argparse.Namespace) -> str | None:
     if args.on_error:
         return _pick_subdir(args.on_error, "on_error")
     vision = getattr(args, "vision", None)
-    if isinstance(vision, str) and vision:
+    if vision:
         # 显式给了 --vision：先取它同级的 on_error——那份图与这批画面同源，
         # 比"日志同目录"更可信（日志可能已经被复制到别处）
         resolved = _pick_subdir(vision, "vision")
-        if isinstance(resolved, str):
-            sibling = os.path.join(os.path.dirname(resolved), "on_error")
-            if os.path.isdir(sibling):
-                return sibling
+        candidates = resolved if isinstance(resolved, (list, tuple)) else [resolved]
+        for candidate in candidates:
+            if isinstance(candidate, str):
+                sibling = os.path.join(os.path.dirname(candidate), "on_error")
+                if os.path.isdir(sibling):
+                    return sibling
     log_path = getattr(args, "log", None)
     if not isinstance(log_path, str) or not log_path or log_path == "-":
         return None
@@ -217,15 +231,20 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     )
     ap.add_argument(
         "--vision",
+        nargs="+",
+        action="extend",
         default=None,
         help="vision 目录，或 MFA 导出包（zip / 多个 archive-partNN.zip），或它们的父目录（如 debug/）；"
-        "**默认取日志同目录的 `vision/`**（本地 debug/ 旁边就有），不想要画面用 --no-thumbs",
+        "**默认取日志同目录的 `vision/`**（本地 debug/ 旁边就有），不想要画面用 --no-thumbs；"
+        "可一次给多个目录或归档",
     )
     ap.add_argument(
         "--on-error",
         dest="on_error",
+        nargs="+",
+        action="extend",
         default=None,
-        help="on_error 目录或导出包（可选；默认取**日志同目录**的 `on_error/`，没有才退到 "
+        help="on_error 目录或导出包（可选，可给多个；默认取**日志同目录**的 `on_error/`，没有才退到 "
         "--vision 同级的那个）：给超时/失败框贴现场图。给了 `--vision` 却没给本参数时，"
         "不会因为默认值把 --vision 指到别处的那份盖掉",
     )
@@ -624,11 +643,8 @@ def main(argv: list[str] | None = None) -> int:
             keep_stems={image_stem},
             keep_paths=[
                 args.log,
-                args.vision,
-                args.on_error,
                 args.log_file,
-                options.vision,
-                options.on_error,
+                *_flat_inputs(args.vision, args.on_error, options.vision, options.on_error),
             ],
             manifest=None,
         )

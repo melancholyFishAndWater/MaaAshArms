@@ -175,7 +175,7 @@ class VisionIndex:
         self.source = (
             source if isinstance(source, MediaResolver) else MediaResolver(source)
         )
-        self.by_reco: dict[tuple[str, int], MediaEntry] = {}
+        self.by_reco: dict[tuple[str, int], list[tuple[datetime, MediaEntry]]] = {}
         self.freezes: list[tuple[datetime, str, MediaEntry]] = []
         self.frames: list[tuple[datetime, MediaEntry]] = []
         for entry in self.source.iter_entries():
@@ -189,7 +189,11 @@ class VisionIndex:
             if m.group("tail") == "wait_freezes":
                 self.freezes.append((ts, m.group("name"), entry))
             else:
-                self.by_reco[(m.group("name"), int(m.group("tail")))] = entry
+                # reco_id 是进程内计数器，跨进程/多次运行会重复；同 (节点名, reco_id)
+                # 的截图全部保留，find() 按步骤时刻挑最近的一张。
+                self.by_reco.setdefault((m.group("name"), int(m.group("tail"))), []).append(
+                    (ts, entry)
+                )
             self.frames.append((ts, entry))
         # 按时间排序，但**用 member 名做次键**：文件名毫秒段位数不固定（`.51` 与 `.510`
         # 解析成同一个 datetime），同一时刻有多张图时，裸 `sort()` 会继续比较 `MediaEntry`
@@ -202,9 +206,16 @@ class VisionIndex:
     def find(self, step: Step, tol: float = 3.0, neighbor_tol: float = 2.0):
         """返回 (MediaEntry, 是否该节点自己的识别图)。找不到返回 (None, False)。"""
         if step.reco_id is not None:
-            p = self.by_reco.get((step.name, int(step.reco_id)))
-            if p:
-                return p, True
+            candidates = self.by_reco.get((step.name, int(step.reco_id)))
+            if candidates:
+                chosen: tuple[datetime, MediaEntry] = min(
+                    candidates,
+                    key=lambda item: (
+                        abs((item[0] - step.ts).total_seconds()),
+                        item[1].member,
+                    ),
+                )
+                return chosen[1], True
         best, best_d = None, tol
         for ts, name, entry in self.freezes:
             if name != step.name:

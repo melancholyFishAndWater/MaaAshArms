@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -163,7 +164,24 @@ def out_filename(
         name = f"{base}_{stamp}.png"
         if not taken(name):
             return name
-    return f"{base}_{digest}.png"
+    name = f"{base}_{digest}.png"
+    if not taken(name):
+        return name
+    # 最后一级也必须判占用：同一份日志、同一时间窗下换参数会生成第四个及以后的变体，
+    # 都落到 `_<日志digest>.png` 会互相覆盖（manifest 只剩最后一条）。用完整指纹的
+    # 短摘要继续区分，仍冲突时再展开位数 / 加序号。
+    if fingerprint is not None:
+        canonical = json.dumps(fingerprint, ensure_ascii=False, sort_keys=True, default=str)
+        fp_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        for width in (8, 12, 16, 24, 64):
+            candidate = f"{base}_{digest}_{fp_digest[:width]}.png"
+            if not taken(candidate):
+                return candidate
+    for index in range(2, 1000):
+        candidate = f"{base}_{digest}_{index}.png"
+        if not taken(candidate):
+            return candidate
+    return candidate
 
 
 def stale_name(name: str) -> str:

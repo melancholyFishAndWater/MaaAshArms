@@ -221,8 +221,15 @@ def _norm_source(source: Any) -> Any:
     return source
 
 
+_PART_ZIP_RE = re.compile(r"-part\d+\.zip$", re.IGNORECASE)
+
+
 def _pick_subdir(path: Any, name: str) -> Any:
-    """`--vision debug/` 这种父目录入参：往下找 `debug/vision`。支持列表与 zip。"""
+    """`--vision debug/` 这种父目录入参：往下找 `debug/vision`。支持列表与 zip。
+
+    目录里没有同名子目录、但有多卷导出（`*-partNN.zip`）时把分卷一起当来源：
+    `MediaResolver` 对普通目录只遍历文件，不会把目录里的 zip 当归档打开。
+    """
     if path is None:
         return None
     items = path if isinstance(path, (list, tuple)) else [path]
@@ -231,7 +238,22 @@ def _pick_subdir(path: Any, name: str) -> Any:
         item = str(item)
         if os.path.isdir(os.path.join(item, name)):
             out.append(os.path.join(item, name))
-        elif os.path.isdir(item) or _is_zip(item):
+        elif os.path.isdir(item):
+            try:
+                names = sorted(os.listdir(item))
+            except OSError:
+                names = []
+            parts = [
+                os.path.join(item, entry)
+                for entry in names
+                if _PART_ZIP_RE.search(entry)
+                and os.path.isfile(os.path.join(item, entry))
+            ]
+            if parts:
+                out.extend(parts)
+            else:
+                out.append(item)
+        elif _is_zip(item):
             out.append(item)
     if not out:
         return None

@@ -162,8 +162,8 @@ def main() -> int:
     vault_root = (
         Path(args.root).resolve()
         if args.root
-        # 仓库根 = tools/drawing/ 上溯两级；改目录层级要同步改这里。
-        else Path(__file__).resolve().parents[2]
+        # 仓库根 = tools/drawing/lib/ 上溯三级（源码在 lib/，不要再按 tools/drawing/ 算）。
+        else Path(__file__).resolve().parents[3]
     )
     scan_dir = (vault_root / args.dir).resolve()
 
@@ -214,9 +214,18 @@ def main() -> int:
 
     # 引用改写按磁盘现状做，不依赖本次转了哪些，可重复执行
     for t in rewrite_refs(scan_dir, args.format, args.dry_run):
-        print(f"引用已更新: {t}")
+        if args.dry_run:
+            print(f"[dry-run] 引用将更新: {t}")
+        else:
+            print(f"引用已更新: {t}")
 
     remaining = collect_targets(scan_dir, args.format)
+    if args.dry_run:
+        # dry-run 只报告计划，不写盘，也不该因为“计划未执行”而 exit 1。
+        print(
+            f"[dry-run] 将转换 {len(remaining)} 个非 {args.format} 的图片；未改动任何文件。"
+        )
+        return 0
     if remaining:
         print(f"仍有 {len(remaining)} 个非 {args.format} 的图片，未处理完。")
         return 1

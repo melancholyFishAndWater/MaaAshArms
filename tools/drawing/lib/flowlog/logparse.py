@@ -315,9 +315,9 @@ def parse_log(
     seen_action_failed: dict[tuple[str, int | None, int | None, str], datetime] = {}
     # 终止失败归集（见 parse_log 末尾）：
     #   pipeline_failures = 全部 Node.PipelineNode.Failed，元素是 (ts, 节点名, task_id, 进程)；
-    #   task_failed = 任务确实终止失败的时刻，元素是 (ts, task_id)。
+    #   task_failed = 任务确实终止失败的时刻，元素是 (ts, task_id, 进程)。
     pipeline_failures: list[tuple[datetime, str, int | None, str]] = []
-    task_failed: list[tuple[datetime, int | None]] = []
+    task_failed: list[tuple[datetime, int | None, str]] = []
     # `Node.Recognition.Succeeded/Failed` 事件总线记录：OnEventNotify 优先，ctx_event_sink 兜底。
     # 除 --list-reco 兜底外，还用于关联 StopTask 反转后的最终识别结果。
     event_reco_on: list[Step] = []
@@ -506,7 +506,7 @@ def parse_log(
         # 「疑似过时」据此把"pipeline 里找不到"的节点分成"合成"与"真的没了"两类。
         # 不 continue：覆写行本身不含步骤，但没有必要改变后续解析的路径
         override_names = _override_names(msg)
-        if override_names:
+        if override_names and (target_px is None or line_px == target_px):
             out.override_nodes.update(override_names)
 
         # 谁在评估 next 表（父节点 + 候选表）；同时记一份"评估账"——
@@ -534,21 +534,21 @@ def parse_log(
 
         # agent 缺位：Custom 回调没注册（框架打 ERR），以及 agent 客户端的生死
         cm = CUSTOM_NULL_RECO_RE.search(msg)
-        if cm:
+        if cm and (target_px is None or line_px == target_px):
             out.custom_missing.append(
                 CustomMissing(ts, line_px, cm.group("node"), cm.group("reg"), "reco")
             )
             continue
         cm = CUSTOM_NULL_ACT_RE.search(msg)
-        if cm:
+        if cm and (target_px is None or line_px == target_px):
             out.custom_missing.append(
                 CustomMissing(ts, line_px, cm.group("node"), cm.group("reg"), "act")
             )
             continue
-        if func == AGENT_DESTROY_FUNC and "| enter" in msg:
+        if (target_px is None or line_px == target_px) and func == AGENT_DESTROY_FUNC and "| enter" in msg:
             out.agent_state.append((ts, line_px, False))
             continue
-        if func == AGENT_CONNECT_FUNC and "| leave" in msg:
+        if (target_px is None or line_px == target_px) and func == AGENT_CONNECT_FUNC and "| leave" in msg:
             out.agent_state.append((ts, line_px, True))
             continue
 
@@ -561,6 +561,8 @@ def parse_log(
         # 任务起止
         ms = TASK_START_RE.search(msg)
         if ms:
+            if target_px is not None and line_px != target_px:
+                continue
             try:
                 d = json.loads(ms.group(1))
             except json.JSONDecodeError:
@@ -591,6 +593,8 @@ def parse_log(
             continue
         me = TASK_END_RE.search(msg)
         if me:
+            if target_px is not None and line_px != target_px:
+                continue
             try:
                 d = json.loads(me.group(1))
             except json.JSONDecodeError:
@@ -628,8 +632,10 @@ def parse_log(
                 continue
             if mtf.group(1) == "Failed":
                 tf_tid = jf.get("task_id")
-                if isinstance(tf_tid, int):
-                    task_failed.append((ts, tf_tid))
+                if isinstance(tf_tid, int) and (
+                    target_px is None or line_px == target_px
+                ):
+                    task_failed.append((ts, tf_tid, line_px))
             continue
 
         # 识别结果（命中或不命中都记）
@@ -716,6 +722,8 @@ def parse_log(
         # 动作失败事件（Node.Action.Failed）：比框架随后补的 `node not completed` 早且精确
         mf = ACTION_FAILED_RE.search(msg)
         if mf:
+            if target_px is not None and line_px != target_px:
+                continue
             try:
                 jf = json.loads(mf.group(1))
             except json.JSONDecodeError:
@@ -803,7 +811,8 @@ def parse_log(
                 stats.lines_internal_skipped += 1
                 continue
             if target_px is not None and line_px != target_px:
-                # 别的进程的同号任务：task_id 在各进程内复用，只按编号切会把它混进来
+                # 别的进程的同号任务：task_id 在各进程内复用。其余任务的第一步仍可当
+                # “本任务之后第一件别的事”来给没有 task end 的任务收右界（既有口径）。
                 stats.lines_other_task += 1
                 stats.other_task_ts.append(ts)
                 continue
@@ -886,6 +895,8 @@ def parse_log(
         # 异常
         mt = TIMEOUT_RE.search(msg)
         if mt:
+            if target_px is not None and line_px != target_px:
+                continue
             dur, tout = mt.group("dur"), mt.group("tout")
             dur_ok = bool(dur and mt.group("dur_ms"))
             tout_ok = bool(tout and mt.group("tout_ms"))
@@ -917,12 +928,16 @@ def parse_log(
             continue
         mi = INVALID_RE.search(msg)
         if mi:
+            if target_px is not None and line_px != target_px:
+                continue
             out.events.append(
                 event_step(ts, "invalid node id", mi.group(1), mi.group(1), px=line_px)
             )
             continue
         mn = NOT_COMPLETED_RE.search(msg)
         if mn:
+            if target_px is not None and line_px != target_px:
+                continue
             out.events.append(
                 event_step(
                     ts, "node not completed", mn.group(1), mn.group(1), px=line_px
@@ -933,44 +948,52 @@ def parse_log(
         # 上面全不匹配：可能是被导出裁断的记录
         _count_truncated(msg, stats, line_px, target_px)
 
-    if task_id is not None:
-        # 严格过滤，不回退成"保留全部事件"：兜底会把别的任务的失败收尾画进单任务图里。
-        # 框架级事件（task_id=None：Task timeout / invalid node id / node not completed）本身没法
-        # 归属，改用**选中任务的活动区间**排掉别的运行——装了多次运行的日志里它们的 task_id 全是空，
-        # 只按 task_id 过滤会漏。
-        # 只记"本来会画进图里"的那些（进图的只有失败事件），否则正常窗口也会刷一条提示。
-        out.span = task_span(out, task_id)
-        if out.span is None:
-            # 仅事件日志没有 node-done：用本任务 NextList 与带 task_id 的终止事件
-            # 建立有界窗口，不能把后续其他任务的无归属错误纳入。
-            starts = [
-                stat.first_ts
-                for (tid, _), stat in out.nextlist_stats.items()
-                if tid == task_id and stat.first_ts is not None
-            ]
-            ends = [ts for ts, tid in task_failed if tid == task_id]
-            ends += [
-                ts
-                for ts, _entry, tid, _ret, px in out.task_ends
-                if tid == task_id and (out.target_px is None or px == out.target_px)
-            ]
-            if starts:
-                lo = min(starts)
-                valid_ends = [ts for ts in ends if ts >= lo]
-                if valid_ends:
-                    out.span = (lo, min(valid_ends))
+    if task_id is not None or target_px is not None:
+        if task_id is not None:
+            # 严格过滤，不回退成"保留全部事件"：兜底会把别的任务的失败收尾画进单任务图里。
+            # 框架级事件（task_id=None：Task timeout / invalid node id / node not completed）本身没法
+            # 归属，改用**选中任务的活动区间**排掉别的运行——装了多次运行的日志里它们的 task_id 全是空，
+            # 只按 task_id 过滤会漏。
+            # 只记"本来会画进图里"的那些（进图的只有失败事件），否则正常窗口也会刷一条提示。
+            out.span = task_span(out, task_id)
+            if out.span is None:
+                # 仅事件日志没有 node-done：用本任务 NextList 与带 task_id 的终止事件
+                # 建立有界窗口，不能把后续其他任务的无归属错误纳入。
+                starts = [
+                    stat.first_ts
+                    for (tid, _), stat in out.nextlist_stats.items()
+                    if tid == task_id and stat.first_ts is not None
+                ]
+                ends = [
+                    ts
+                    for ts, tid, px in task_failed
+                    if tid == task_id and (target_px is None or px == target_px)
+                ]
+                ends += [
+                    ts
+                    for ts, _entry, tid, _ret, px in out.task_ends
+                    if tid == task_id and (out.target_px is None or px == out.target_px)
+                ]
+                if starts:
+                    lo = min(starts)
+                    valid_ends = [ts for ts in ends if ts >= lo]
+                    if valid_ends:
+                        out.span = (lo, min(valid_ends))
         kept: list[Step] = []
         dropped = 0
         for event in out.events:
-            owned = event.task_id in (None, task_id)
+            owned = (target_px is None or event.px == target_px) and (
+                task_id is None or event.task_id in (None, task_id)
+            )
             inside = (
-                not out.span
+                task_id is None
+                or not out.span
                 or event.task_id is not None
                 or (out.span[0] <= event.ts <= out.span[1])
             )
             if owned and inside:
                 kept.append(event)
-            elif not event.completed:
+            elif not event.completed and task_id is not None:
                 dropped += 1
         stats.events_dropped = dropped
         out.events = kept
@@ -1069,21 +1092,24 @@ def parse_log(
     # 终止失败框：只在「任务确实终止失败」时，取该 task 最后一条
     # `Node.PipelineNode.Failed` 出框。可恢复的节点失败（占绝大多数）不出框，避免满屏红。
     if task_failed and pipeline_failures:
-        seen_terminal: set[tuple[str, datetime]] = set()
-        for tf_ts, tf_tid in task_failed:
-            cands = [
+        seen_terminal: set[tuple[str, str, datetime]] = set()
+        for tf_ts, tf_tid, tf_px in task_failed:
+            if target_px is not None and tf_px != target_px:
+                continue
+            if task_id is not None and tf_tid != task_id:
+                continue
+            cands: list[tuple[datetime, str, int | None, str]] = [
                 pf
                 for pf in pipeline_failures
-                if (pf[2] is None or pf[2] == tf_tid)
+                if pf[2] == tf_tid
+                and pf[3] == tf_px
                 and pf[0] <= tf_ts
                 and (tf_ts - pf[0]).total_seconds() <= 30.0
-                and (target_px is None or pf[3] == target_px)
-                and (task_id is None or pf[2] is None or pf[2] == task_id)
             ]
             if not cands:
                 continue
             best = max(cands, key=lambda p: p[0])
-            key = (best[1], best[0])
+            key = (best[3], best[1], best[0])
             if key in seen_terminal:
                 continue
             seen_terminal.add(key)

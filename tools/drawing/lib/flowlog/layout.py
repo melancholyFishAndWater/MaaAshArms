@@ -241,6 +241,7 @@ def compose_columns(
                     agent_missing=next(
                         (a.agent_missing for a in items if a.agent_missing), ""
                     ),
+                    px=items[-1].px,
                 )
             )
         rows.sort(key=lambda s: (-s.run_len, s.ts))

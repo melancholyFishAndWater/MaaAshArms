@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -213,13 +214,17 @@ def _candidates_in(root: str, short_id: str) -> list[str]:
 
 
 def _zips_in(root: str, short_id: str) -> list[str]:
-    """这个根下文件名带问题号的归档；多卷按名字排序一起给（`load_case` 认多卷）。"""
+    """这个根下文件名带问题号的归档；多卷按名字排序一起给（`load_case` 认多卷）。
+
+    问题号按完整 token 匹配：`PYTHON-1` 不能命中 `PYTHON-10-part01.zip`。
+    """
     if not os.path.isdir(root):
         return []
+    pattern = re.compile(rf"(?<![0-9A-Za-z]){re.escape(short_id)}(?![0-9A-Za-z])")
     return [
         os.path.join(root, name)
         for name in sorted(os.listdir(root))
-        if short_id in name
+        if pattern.search(name)
         and os.path.isfile(os.path.join(root, name))
         and _is_zip(os.path.join(root, name))
     ]
