@@ -951,6 +951,21 @@ def check_template_roi(ctx: Ctx) -> None:
         visit(node.data, node.file, node.name)
 
 
+_TEMPLATE_NAME_EN_RE = re.compile(r"[A-Z][A-Za-z0-9]*")
+_TEMPLATE_NAME_ZH_RE = re.compile(
+    r"(?:\d+_)?[\u3400-\u4dbf\u4e00-\u9fff]+"
+    r"(?:·[\u3400-\u4dbf\u4e00-\u9fff]+)*"
+)
+
+
+def is_valid_template_element_name(stem: str) -> bool:
+    """§8：英文 CamelCase，或可带 `数字_` 索引前缀的中文名（中文段用 `·` 分隔）。"""
+    return bool(
+        _TEMPLATE_NAME_EN_RE.fullmatch(stem)
+        or _TEMPLATE_NAME_ZH_RE.fullmatch(stem)
+    )
+
+
 def check_images(ctx: Ctx) -> None:
     """C 域：模板引用是否存在、有没有没被引用的图、扩展名与元素命名（C1–C5）。"""
     if not ctx.image_roots:
@@ -1026,13 +1041,14 @@ def check_images(ctx: Ctx) -> None:
                 None,
                 f"没有被任何 pipeline/agent 引用的图片：{rel}",
             )
-        if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", path.stem):
+        if not is_valid_template_element_name(path.stem):
             ctx.add(
                 "C5-image-name",
                 "warn",
                 path,
                 None,
-                f"模板元素名不是英文 CamelCase（node-naming.md §8）：{rel}",
+                f"模板元素名既不是英文 CamelCase，也不是中文名（可带“数字_”前缀，"
+                f"中文段可用 `·` 分隔）（node-naming.md §8）：{rel}",
             )
 
 

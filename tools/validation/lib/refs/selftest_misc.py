@@ -755,6 +755,10 @@ def _checks_rest(checks: list[tuple]) -> None:
         for rel in (
             "Factory/ChooseBuild/NeedChoose.png",
             "Entrust/Chapters/0_边境巡回篇·上.png",
+            "Entrust/Chapters/6_红帷幕·下.png",
+            "Entrust/Chapters/红帷幕·下.png",
+            "Entrust/Chapters/6_红帷幕_下.png",
+            "Entrust/Chapters/6_RedCurtainLower.png",
             "Other/Unused.png",
         ):
             path = c2_image / rel
@@ -782,6 +786,23 @@ def _checks_rest(checks: list[tuple]) -> None:
             (
                 any("Unused.png" in f.message for f in c2_unused),
                 "C2 动态模板：模式之外仍报 unused",
+            ),
+            (
+                not any(
+                    name in f.message
+                    for f in c2_c5
+                    for name in (
+                        "0_边境巡回篇·上.png",
+                        "6_红帷幕·下.png",
+                        "红帷幕·下.png",
+                    )
+                ),
+                "C5：中文元素名（可带数字索引前缀）不报",
+            ),
+            (
+                any("6_红帷幕_下.png" in f.message for f in c2_c5)
+                and any("6_RedCurtainLower.png" in f.message for f in c2_c5),
+                "C5：中文内部下划线、数字前缀英文仍报",
             ),
             (
                 not any(f.id == "C1-missing-template" for f in c2_ctx.findings),
