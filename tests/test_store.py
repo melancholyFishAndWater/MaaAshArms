@@ -1,5 +1,6 @@
 """第一层：持久化与日期门控的业务契约，不断言框架调用时机。"""
 from datetime import datetime
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -17,7 +18,7 @@ class Clock(datetime):
 
 @pytest.fixture
 def data_dir(tmp_path, monkeypatch):
-    monkeypatch.setattr(store, "_data_dir", lambda: tmp_path)
+    monkeypatch.setattr(store.Store, "data_dir", property(lambda self: tmp_path))
     return tmp_path
 
 
@@ -30,6 +31,12 @@ def clock(monkeypatch):
 
 def _argv():
     return SimpleNamespace(custom_recognition_param=None, node_name="GiftStopDaily")
+
+
+def test_data_dir_is_store_under_agent_log_dir():
+    repo_root = Path(__file__).resolve().parents[1]
+    value = store.Store[bool]("data_dir_probe.json", lambda: False)
+    assert value.data_dir == repo_root / "debug" / "agent" / "store"
 
 
 def test_store_default_roundtrip_and_invalid_state(data_dir):

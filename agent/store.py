@@ -35,14 +35,6 @@ import factory
 import battle_training
 
 
-def _data_dir() -> Path:
-    """状态文件目录，与框架的 log_dir 同一基准。
-
-    抽成函数只为让测试能重定向；生产路径不变。
-    """
-    return Path(__file__).resolve().parents[1] / "debug"
-
-
 # JSON 标量：null / bool / number / string
 JsonScalar: TypeAlias = Union[None, bool, int, float, str]
 
@@ -79,6 +71,11 @@ class Store(Generic[JSON_VAR]):
         self.__value = self.__load_data()
 
     @property
+    def data_dir(self) -> Path:
+        """状态文件目录：框架 log_dir（agent/main.py:52-54）下的 store 文件夹。"""
+        return Path(__file__).resolve().parents[1] / "debug" / "agent" / "store"
+
+    @property
     def value(self) -> JSON_VAR:
         return self.__value
 
@@ -95,7 +92,7 @@ class Store(Generic[JSON_VAR]):
         """
         加载数据
         """
-        path = _data_dir() / self.__state
+        path = self.data_dir / self.__state
         try:
             data_ = (
                 json.loads(path.read_text(encoding="utf-8"))
@@ -131,7 +128,7 @@ class Store(Generic[JSON_VAR]):
                 - 写入临时文件失败
                 - 原子替换失败
         """
-        path = _data_dir() / self.__state
+        path = self.data_dir / self.__state
         path.parent.mkdir(parents=True, exist_ok=True)
 
         payload = json.dumps(self.__value, allow_nan=False)

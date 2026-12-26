@@ -8,7 +8,7 @@ from rect import DEFAULT_HIT_BOX
 
 
 def make_daily(tmp_path, monkeypatch):
-    monkeypatch.setattr(store, "_data_dir", lambda: tmp_path)
+    monkeypatch.setattr(store.Store, "data_dir", property(lambda self: tmp_path))
     return store.Daily[bool]("adapter.json", False, "每日赠礼")
 
 
