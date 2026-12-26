@@ -28,7 +28,7 @@ _TrainStatus = Literal["acceptable", "rewardable", "busy"]
 _train_list: list[_Train] = []
 # 当前路线名
 _current_info_name = ""
-# 目标路线列表
+# 目标路线映射 路线名 -> 候选站号列表（兼容多选）
 _targets: dict[str, list[int]] = {}
 # 总路线
 _ROUTE: dict[str, int] = {
@@ -736,10 +736,22 @@ class TrainProbeAcceptInfoButtonReco(CustomRecognition):
                     _current_info_name = text
                     return i.box
 
-        # 若候选词字典长度大于等于2 则跳过默认返回
+        # 若候选词字典长度大于等于2 遍历
         if len(_targets) >= 2:
-            log.debug(f"{node_name} 候选词充足，跳过使用备选候选词")
-            return
+            # 遍历列车列表 统计出可以派遣的路线数量
+            count = 0
+            for i in _targets:
+                if i in self.route_status:
+                    count += 1
+                    continue
+                else:
+                    log.debug(f"{node_name} 路线 {i} 未识别，跳过使用备选候选词")
+                    return None
+            else:
+                # 路线数量大于等于2，跳过使用候选
+                if count >= 2:
+                    log.debug(f"{node_name} 候选路线数量大于等于2, 跳过使用备选候选词")
+                    return None
 
         # 有未识别状态的路线且不在列表底部：先让父节点继续滚动扫描
         unknown_routes = [
