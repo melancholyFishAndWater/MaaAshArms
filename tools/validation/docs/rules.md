@@ -231,13 +231,15 @@ Pipeline 节点直接声明同类参数时由 `A32-custom-param-type` 检查。�
 | `C3-non-png`（warn） | image 目录下有非 png 文件 |
 | `C4-empty-folder-template`（error） | 目录模板（`xxx/`）里没有图片 |
 | `C8-template-larger-than-roi`（error） | pipeline TemplateMatch 的 PNG 模板宽/高超过固定 ROI（含 roi_offset 后的尺寸），模板匹配无法执行；支持模板列表、目录、嵌套及内联 And/Or。动态/引用 ROI、非 PNG、宽高非正的框架边界语义不推断；不读取图片内容，仅使用 PNG IHDR。 |
-| `C5-image-name`（warn） | 模板元素名不是英文 CamelCase；非 png/jpg/jpeg/webp 文件不参与 C5 |
+| `C5-image-name`（warn） | 模板元素名既不是英文 CamelCase，也不是中文名；非 png/jpg/jpeg/webp 文件不参与 C5 |
 | `C6-agent-template-missing`（error） | agent 里 `JTemplateMatch(...)` 的字面量模板在 `image/` 下不存在（消息带 `类.方法` 与行号） |
 | `C7-agent-template-dynamic`（info） | 模板实参是变量 / f-string，静态查不出指向 |
 
 `C6` 对同一函数内、同一接收对象在匹配前通过 `override_image` 注册的字面量图片名，不要求磁盘模板存在。支持顺序注册，以及 `if not context.override_image(...): return ...` 或循环内失败后 `continue` 这类失败即离开当前路径的写法；仅条件分支内注册、跨函数、不同接收对象、注册晚于使用等情况不自动豁免。不根据 `temp` 等名称全局放行，也不追踪接收对象别名或任意跨过程控制流。
 
 运行期图片名不计作磁盘图片引用。普通磁盘模板仍由 C6 检查，变量 / f-string 仍由 C7 提示；C1 不重复报告已由 C6 接管的调用。
+
+`C5` 认可的英文 CamelCase 匹配 `[A-Z][A-Za-z0-9]*`；中文元素名匹配“可选 `数字_` 索引前缀 + 中文名”，中文段之间可用 `·` 分隔（如 `6_红帷幕·下`、`红帷幕·下`）。英文与中文混写、英文内部下划线、数字前缀后接英文仍报 warn。
 
 `C2` 的动态路径匹配只用于避免把 Python 侧间接使用的图片误报为 unused：动态片段换成 `[^/]*`，不要求磁盘文件存在，也不生成 C1/C6 缺失报错。静态字面量仍按原样逐张检查；通配模式会覆盖同形状的全部图片，不能证明具体哪张在运行期被使用。
 

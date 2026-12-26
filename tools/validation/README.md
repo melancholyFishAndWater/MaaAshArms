@@ -126,7 +126,7 @@ python tools/recognition-cost/cli.py selftest                 # 识别成本：5
 **通过判据**  
 
 - `check-python`、`ruff`、`check_pyright.mjs` 必须 **0 error / 0 命中**；`validate-refs` 必须 `error 0`。
-  它的 `warn` / `info` 不算失败，但要么是仓库既有的已知项（旧 `Is` 前缀、非 CamelCase 图片名、
+  它的 `warn` / `info` 不算失败，但要么是仓库既有的已知项（旧 `Is` 前缀、不符合元素命名规则的图片名、
   `max_hit` 预算、过期头部注解），要么在结论里说清为什么留下。
 - 脚本有自己的自检（`--self-test`、`selftest` 子命令）时**必须全过**；新加的可复用逻辑要补进自检。
 - 某个校验**跑不了**（需要网络、缺包、缺设备）时，在结论里写明"没跑 + 为什么"，不能默认通过。

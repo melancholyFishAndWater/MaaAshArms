@@ -1,6 +1,8 @@
 # 节点命名与分类
 
-版本号: v3.9
+版本号: v4.0
+
+**v4.0 变更**：识别模板元素名除英文 CamelCase 外，也允许中文名（可带“数字_”索引前缀，中文段可用 `·` 分隔）。
 
 **v3.9 变更**：标准动作动词新增 `Update`，用于更新状态、计数或缓存等数据；作为动作节点时必须显式包含 `action`，`DailyUpdate` 类后缀的既有豁免不变。
 
@@ -271,4 +273,4 @@ A20 检查 `next` / `on_error` 的有效静态引用，不推演动态锚点或�
 
 - pipeline 片段：任务名全小写 snake_case，一个任务一个文件，公共节点进 `base.json`。
 - 选项片段：与任务同名，放 `assets/resource/tasks/option/`。
-- 识别模板：`assets/resource/image/<任务目录>/<元素名>.png`，元素名用英文 CamelCase（`Battle/BattleButton.png`、`Train/GoTrainLight.png`）。新任务沿用已有目录，不要为同一个页面再建一个。
+- 识别模板：`assets/resource/image/<任务目录>/<元素名>.png`。元素名用英文 CamelCase（`Battle/BattleButton.png`、`Train/GoTrainLight.png`），或按画面中文元素命名：可选的“数字_”索引前缀 + 中文名，中文段之间可用 `·` 分隔（`Entrust/Chapters/6_红帷幕·下.png`、`红帷幕·下.png`）。新任务沿用已有目录，不要为同一个页面再建一个。
