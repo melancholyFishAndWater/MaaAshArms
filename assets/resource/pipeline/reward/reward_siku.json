@@ -17,26 +17,8 @@
         ],
         "next": [
             "[JumpBack]BaseBranchError",
-            "SikuProbeUnrewardable", // INFO 无奖励不进
-            "SikuEnterHome" // INFO 进入司库部
+            "SikuEnterHome" // INFO 不依赖主页蓝标，进入司库部后判断各标签
         ]
-    },
-    // INFO 无奖励
-    "SikuProbeUnrewardable": {
-        "desc": "[end] 司库部无奖励",
-        "recognition": "TemplateMatch",
-        "template": "Base/BlueMarkGreen.png",
-        "green_mask": true,
-        "roi": [
-            990,
-            609,
-            48,
-            45
-        ],
-        "inverse": true,
-        "focus": {
-            "Node.Recognition.Succeeded": "司库部无奖励 跳过领取"
-        }
     },
     /* -------------------- 通用探测 -------------------- */
     // INFO 蓝标标签
