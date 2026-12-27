@@ -48,11 +48,11 @@
 | --- | --- | --- |
 | 任务入口 | `Task<任务名>` | `TaskEntrust`、`TaskFactory`、`TaskReplays` |
 | 动作节点 | `<任务前缀><动词><宾语>` | `EscortClickConfirm`、`FactoryChooseNumber` |
-| 探测节点 | `<任务前缀>Probe<页面/状态/元素>` | `EscortProbeHome`、`TrainProbeAcceptable`、`TrainingProbeHomeName` |
-| 分支节点 | `<任务前缀>Branch<状态/对象>` | `GiftBranchSortPage` |
+| 探测节点 | `<任务前缀>Probe<页面/状态/元素>` | `EscortProbeHomeName`、`TrainProbeAcceptInfoButton`、`TrainingProbeHomeName` |
+| 分支节点 | `<任务前缀>Branch<状态/对象>` | `GiftBranchHome` |
 | 子过程入口 | `<任务前缀>Init` | `TrainingInit`、`EntrustInit` |
 | 出口节点 | `<任务前缀><动词>…Success/Failed` | `TrainGetRewardSuccess`、`FactoryBranchRewardFailed` |
-| 日常门控 | `<任务前缀>ProbeDaily` / `<任务前缀>DailyUpdate` | `EntrustProbeDaily`、`GiftDailyUpdate` |
+| 日常门控 | `<任务前缀>ProbeDaily` / `<任务前缀>DailyUpdate` | `ShopProbeDaily`、`GiftDailyUpdate` |
 
 ## 三、节点分类（探测 / 分支 / 动作）
 
@@ -85,11 +85,11 @@
 
 | 观察对象 | 例 |
 | --- | --- |
-| 页面 | `EscortProbeHome`、`BattleProbeBlack`、`FactoryProbeHome` |
-| 布尔状态 | `TrainProbeAcceptable`、`BattleProbeLoading`、`BattleProbeAutoLight` |
-| 页面元素 | `TrainingProbeHomeName`、`ProbeProbeHelpButton`（通用元素，放 `base.json`） |
-| 可操作性 | `EntrustProbeAble`、`MaintenanceProbeRecyclable` |
-| 每日门控 | `EntrustProbeDaily`、`TrainingProbeDaily` |
+| 页面 | `EscortProbeHomeName`、`BattleProbeHome`、`FeiduProbeHome` |
+| 布尔状态 | `TrainProbeNeedRecommend`、`BattleProbeLoading`、`BattleProbeAutoLight` |
+| 页面元素 | `TrainingProbeHomeName`、`BaseProbeHelpButton`（通用元素，放 `base.json`） |
+| 可操作性 | `EntrustProbeCanStart`、`TrainProbeGoButtonMissing` |
+| 每日门控 | `ShopProbeDaily`、`TrainingStopDaily` |
 
 旧写法都并入 `Probe` + 状态词：`In`、`Is`、`Has`、`At`、`Able` / `Unable`、`Can`，以及没有前缀的状态词（`TrainFormation` 这类）。
 
@@ -122,7 +122,7 @@
 
 做法：把探针的 `recognition` / `expected` / `template` / `roi` 等识别字段原样搬到引用方，搬完删掉 `Probe` 节点。`Branch` 的单探针同样内联（`Branch` 自带 `recognition`，包装层没有额外语义）。
 
-**多条件 `And` 不适用**（v3.3）：`all_of` 组合两个以上条件时，子识别**保持独立 `Probe` 节点、按名字引用**，不要写成内联对象。命名节点才带得上 §7 的注册名校验、`box_index` 的落点指认（`EntrustMoveToFind` 的 `box_index: 1` 指的就是 `EntrustProbeMover`），也才好单独复测；内联对象没有名字，这三项全部落空。校验器 `A30-and-inline-sub`（warn）报内联对象。
+**多条件 `And` 不适用**（v3.3）：`all_of` 组合两个以上条件时，子识别**保持独立 `Probe` 节点、按名字引用**，不要写成内联对象。命名节点才带得上 §7 的注册名校验、`box_index` 的落点指认（`ShopClickBuy` 的 `box_index: 1` 指的就是 `ShopProbeBuyText`），也才好单独复测；内联对象没有名字，这三项全部落空。校验器 `A30-and-inline-sub`（warn）报内联对象。
 
 多消费者（两处以上引用）保留 `Probe`：它承担的是复用，不是一次性判据。**"合并"这个话题只对通用 Probe 成立**——它被多处引用，本来就不合并。
 
@@ -155,7 +155,7 @@ A20 检查 `next` / `on_error` 的有效静态引用，不推演动态锚点或�
 
 一次性动作的名字按同一套动词表写；与自环动作的区别是**宾语要能看出是同一个东西的另一种点法**：
 本仓库的惯例是在宾语后加 `Button`（点按钮本体）或 `Box`（点按钮所在的框/区域），
-如 `EscortEnterHome` 配 `EscortClickHomeButton`、`ShopClickTap` 配 `ShopClickTapBox`。
+如 `TrainEnterHome` 配 `TrainClickHomeButton`、`ShopClickTap` 配 `ShopClickTapBox`。
 
 - 一次性动作**不加 `Button` / `Box` 后缀**时，多半是"这一步走不通就换个方式"（如 `BaseMoveUp` 滑动列表），不是"再点一次"——写错成重试会一直点同一个东西。
 - 一次性动作**整个不带识别**（无条件点一次）时，`desc` 里写清点的是哪个区域的哪一边（"点击tap区域"），否则排查时无从判断它会点到哪。
@@ -181,7 +181,7 @@ A20 检查 `next` / `on_error` 的有效静态引用，不推演动态锚点或�
 
 离开当前页面，进入另一个页面。宾语必须是页面名。
 
-例：`EntrustEnterMainLine`（主线页面）、`EntrustEnterRewardStage`（领奖页面）、`BattleEnterMainPage`（出击页面）。
+例：`EntrustEnterMainLine`（主线页面）、`EntrustEnterRewardStage`（领奖页面）、`BattleEnterHome`（出击页面）。
 
 不算 `Enter`：页内点按钮切到本页的另一块内容、展开折叠、切页签。
 
@@ -201,13 +201,13 @@ A20 检查 `next` / `on_error` 的有效静态引用，不推演动态锚点或�
 
 | 动词 | 用途 | 示例 |
 | --- | --- | --- |
-| `TouchDown` / `TouchUp` | 按住、松手 | `EntrustTouchDown`、`EntrustTouchUp`、`EntrustTouchUp2` |
+| `TouchDown` / `TouchUp` | 按住、松手 | `EntrustTouchDown`、`EntrustTouchUp`、`EntrustTouchUpOnce` |
 | `Move` | 滑动、移动列表 | `BaseMoveUp`、`BaseMoveRight`、`TrainInfoMover` |
-| `Close` | 关掉弹窗/页面 | `NoticeClose`、`TrainCloseStatusArrow` |
-| `Stop` | 因某个条件结束任务（`action: StopTask`，提示写 `focus`） | `StopNoMetal` |
+| `Close` | 关掉弹窗/页面 | `BaseClickNoticeClose`、`TrainCloseStatusArrow` |
+| `Stop` | 因某个条件结束任务（`action: StopTask`，提示写 `focus`） | `BaseStopNoMetal` |
 | `Init` | 进入某页后的初始化（清计数、读参数） | `TrainingInit`、`ReplaysInit` |
-| `Update` | 更新状态、计数或缓存等数据 | `TrainingUpdateStatus` |
-| `Enable` | 不点界面，开关另一条任务链的节点（`override_pipeline`） | `EntrustEnableTaskReward`（启用领奖任务） |
+| `Update` | 更新状态、计数或缓存等数据 | `TrainingUpdateBattleWin` |
+| `Enable` | 不点界面，开关另一条任务链的节点（`override_pipeline`） | 历史例：`EntrustEnableTaskReward`（已删除）；现无同动词的现役节点 |
 
 ## 五、术语分层
 
@@ -217,15 +217,15 @@ A20 检查 `next` / `on_error` 的有效静态引用，不推演动态锚点或�
 
 ```text
 主线篇章（EntrustEnterMainLine，OCR"主线篇章"）
-└── 章节（EntrustNextChapter，点"下一章"翻页）
-    └── 大关（EntrustProbeStage，如"结晶废墟"）
+└── 章节（EntrustClickSwitchChapter，点击切换章节）
+    └── 大关（EntrustProbeStageText，如"结晶废墟"）
         └── 小关（EntrustProbeLevel，匹配数字）
 ```
 
 | 层级 | 节点名用 | 参数键用 |
 | --- | --- | --- |
-| 章节 | `Chapter`（`EntrustNextChapter`） | — |
-| 大关 | `Stage`（`EntrustProbeStage`） | `stage_name` |
+| 章节 | `Chapter`（`EntrustClickSwitchChapter`） | — |
+| 大关 | `Stage`（`EntrustProbeStageText`） | `stage_name` |
 | 小关 | `Level`（`EntrustProbeLevel`） | `level` |
 
 新任务出现类似层级时沿用这套词：`Chapter` / `Stage` / `Level` 分别指章节、大关、小关，不要写 `Section`、`Part`、`SubLevel` 之类的同义词。
@@ -235,7 +235,7 @@ A20 检查 `next` / `on_error` 的有效静态引用，不推演动态锚点或�
 - 确认按钮统一以 `Confirm` 结尾，**不允许 `ClickOk`**（含 `…Ok` 后缀）：`BaseClickConfirm`、`EscortClickConfirm`、`FactoryClickSkipConfirm`。校验器 `A27-click-ok-banned` 按 error 报。
 - 宾语与界面文字对齐（`确认` → `ClickConfirm`、`取消` → `BaseClickCancel`、`完成` → `ClickFinish`）。
 - 同一个按钮在不同任务里叫法保持一致：`ClickConfirm`、`EscortClickConfirm`、`FactoryClickSkipConfirm`；不要出现 `ClickOk`、`ClickYes` 这类同义写法。
-- 出口/收尾节点在名字里标出性质：`*End`（链结束）、`*Success`（动作生效）、`*Failed`（失败分支）。成功探针节点用 `And all_of [<被探针节点>] + inverse` 时，名字取 `<被探针节点>Success`，例如 `EntrustClickFinishSuccess`。
+- 出口/收尾节点在名字里标出性质：`*End`（链结束）、`*Success`（动作生效）、`*Failed`（失败分支）。成功探针节点用 `And all_of [<被探针节点>] + inverse` 时，名字取 `<被探针节点>Success`，例如 `ShopClickTapSuccess`。
 - `desc` 由模板生成（`[end]`、`[jp]` 这些标记见 `tools/vscode/pipeline.snippets.schema.json`），名字里不重复这些标记。
 - `desc` 的方括号标记一共四个，含义固定：
 
