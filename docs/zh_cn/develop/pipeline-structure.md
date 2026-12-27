@@ -184,7 +184,7 @@ TaskX            入口：门控、初始化、选择"去哪"
 | 探测 | `<前缀>Probe<对象>` |
 | 分支 | `<前缀>Branch<状态>` |
 
-`Probe` / `Branch` 后面的对象是页面或状态的短名，与 `Probe` 用的一致（`TrainingProbeHome` / `TrainingBranchHome`）。页面导航需要的动作节点仍按动词表命名（`EnterBattleMainPage`、`ClickConfirm` 等）。
+`Probe` / `Branch` 后面的对象是页面或状态的短名，与 `Probe` 用的一致（`TrainingProbeHomeName` / `TrainingBranchHome`）。页面导航需要的动作节点仍按动词表命名（`BattleEnterHome`、`BaseClickConfirm` 等）。
 
 ## 七、等次与枢纽
 
@@ -203,13 +203,13 @@ TaskX            入口：门控、初始化、选择"去哪"
 | 类型 | 特征 | 位置与命名 |
 | --- | --- | --- |
 | 真初始化 | 写全局变量、读参数、清计数（`TrainingInitAct` 读 `attach`、`ReplaysInitAct` 写 `_max_count`） | 放 `Task.next` 前段（`ProbeDaily` 之后）合理，`max_hit: 1` 也是对的 |
-| 取状态再初始化 | 先识别一次状态再写全局（`TrainingProbeStatusReco`、`TrainInitReco`） | **本质是探测**，按 `...Probe...` 命名；位置交给调用它的 `Branch` 决定，不要顶在 `Task.next` 第一位挡住后面候选 |
+| 取状态再初始化 | 先识别一次状态再写全局（`TrainingProbeStatusReco`、`TrainProbeStatusReco`） | **本质是探测**，按 `...Probe...` 命名；位置交给调用它的 `Branch` 决定，不要顶在 `Task.next` 第一位挡住后面候选 |
 
 这条只能人工判：一个动作节点到底"只是初始化"还是"顺便取状态"，工具看不出来。落到校验器上的只有 `A4-shadowed-candidate`——它报的是**必然命中且没有 `max_hit`** 的候选：那种每一轮都命中，后面的候选永远轮不到。两类**不报**：**`*Init`**（v3.4，「真初始化」本来就该顶在前段挡一轮）与**带 `max_hit` 的**（v3.7，额度用尽即让位，`EntrustDelegatingReward` 这种 `[jp][once]` 一次性动作就是靠它排在前段先做一次）。
 
 ## 九、通用错误分支放哪
 
-`BaseBranchError`（`base.json`）是"点掉挡路弹窗、留一份日志"的通用分支：中央弹窗区（ROI `320,148,636,423`）出现「确认」就命中，先判维护弹窗（`BaseBranchSeverClose` → `StopTask` 并弹通知），否则把弹窗标题与正文写进日志、点掉确认、等画面稳定，再弹回调用方继续。它**不判断"是不是错误"**，所以位置只影响"谁先抢画面"，不影响正常流程的语义。
+`BaseBranchError`（`base.json`）是"点掉挡路弹窗、留一份日志"的通用分支：中央弹窗区（ROI `320,148,636,423`）出现「确认」就命中，先判维护弹窗（`BaseStopServerMaintenance` → `StopTask` 并弹通知），否则把弹窗标题与正文写进日志、点掉确认、等画面稳定，再弹回调用方继续。它**不判断"是不是错误"**，所以位置只影响"谁先抢画面"，不影响正常流程的语义。
 
 ### 放哪几类节点
 
@@ -239,9 +239,9 @@ TaskX            入口：门控、初始化、选择"去哪"
 
 ### 不要和专责的停止判断混排
 
-`BaseStopNoMetal` / `IsServerMaintenance` / `IsNetworkError` 是"判到就停"，`BaseBranchError` 是"点掉继续"。两类放在同一列表会互相抢顺序：同一个「确认」既可能被当成错误弹窗点掉，也可能被专责节点判成终止条件。维护弹窗尤其重复——`BaseBranchSeverClose` 与 `IsServerMaintenance` 都是 OCR「维护中」→ `StopTask`，接线时只留一处。
+`BaseStopNoMetal` / `BaseStopServerMaintenance` 是"判到就停"，`BaseBranchError` 是"点掉继续"。两类放在同一列表会互相抢顺序：同一个「确认」既可能被当成错误弹窗点掉，也可能被专责节点判成终止条件。维护弹窗的停止判断只有 `BaseStopServerMaintenance`，接线时只留一处。
 
-列表里已经有专门点确认的候选（`BaseClickConfirm`、`TrainOverrideConfirm` 这类）时通常不再加：它已经能点掉弹窗，再加只是多一次 OCR。要补的是这类列表之外的入口、页面分支与出口分支。
+列表里已经有专门点确认的候选（`BaseClickConfirm`、`FactoryClickSkipConfirm` 这类）时通常不再加：它已经能点掉弹窗，再加只是多一次 OCR。要补的是这类列表之外的入口、页面分支与出口分支。
 
 ### 成本
 
@@ -281,18 +281,21 @@ shadowed 只查同一候选列表的顺序，不推演截图、额度耗尽后�
 ```json
 "TaskGift": {
     "next": [
-        "[JumpBack]GiftProbeDaily",
-        "GiftBranchSortPage",      // 在排序页 → 排序 + 点第一个
-        "GiftBranchCharacters",    // 在选择页 → 点好感度
+        "GiftStopDaily",           // 每日门控
         "GiftBranchHome",          // 在赠礼主页 → 点赠礼
+        "GiftEnterTavern",         // 在废都 → 进入酒馆
         "[JumpBack]BaseBranchError",
         "[JumpBack]BaseReturnHome"
     ]
 },
-"GiftBranchSortPage": {
-    "recognition": "TemplateMatch",   // 原单探针的识别字段，已按「单探针内联」搬进来
-    "template": "Gift/SortPage.png",
-    "next": ["GiftChooseFavorability", "[JumpBack]BaseBranchError"]
+"GiftBranchHome": {
+    "recognition": "And",
+    "all_of": ["GiftProbeHome"],
+    "next": [
+        "GiftEnterGifts",
+        "[JumpBack]GiftClickCharacters",
+        "[JumpBack]BaseBranchError"
+    ]
 }
 ```
 
