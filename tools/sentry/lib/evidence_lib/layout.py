@@ -14,6 +14,15 @@ from collections.abc import Sequence
 import io
 from .traces import safe_members
 
+
+def _nonempty_log(path: Path) -> bool:
+    """存在且非空：0 字节 `maafw.log` 当没有日志（否则旧的空文件会挡住重新取日志）。"""
+    try:
+        return path.is_file() and path.stat().st_size > 0
+    except OSError:
+        return False
+
+
 def existing_artifacts(directory: Path) -> tuple[str | None, list[str]]:
     """扫一眼证据目录里已经有什么，返回 (日志相对路径, 现场图相对路径列表)。
 
@@ -21,7 +30,12 @@ def existing_artifacts(directory: Path) -> tuple[str | None, list[str]]:
     上一趟留下的文件仍在原地（工具不删旧文件），清单必须照实写，否则照清单走的人会以为画不了图。
     """
     log_name = next(
-        (name for name in LOG_NAMES if (directory / "debug" / name).is_file()), None
+        (
+            name
+            for name in LOG_NAMES
+            if _nonempty_log(directory / "debug" / name)
+        ),
+        None,
     )
     log_rel = f"debug/{log_name}" if log_name else None
     on_error = directory / "debug" / "on_error"

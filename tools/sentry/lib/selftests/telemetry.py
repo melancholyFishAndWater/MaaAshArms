@@ -21,6 +21,12 @@ def check_release_parsing() -> list[str]:
         (RELEASE_D37_NEW_MFA, (1, 0, 0, 0, 37), V37),
         ("MaaAshArms@v1.0.0", (1, 0, 0, 2, 0), "v1.0.0"),
         ("MFA@v2.16.1+MaaAshArms@v1.0.0-rc.4", (1, 0, 0, 1, 4), "v1.0.0-rc.4"),
+        # MXU 2.12.3 把预发布写成点号（v1.0.0.beta.112），与 -beta.112 是同一个预发布版本
+        (
+            "MXU@2.12.3+MaaAshArms@v1.0.0.beta.112",
+            (1, 0, 0, 0, 112),
+            "v1.0.0-beta.112",
+        ),
         # 不含本项目前缀的 release 必须解析失败，而不是退回 MFA 版本。
         ("MFA@v2.16.1", None, None),
         ("MFA@v2.16.1+MaaAshArms@v1.0.0-alpha.1", (1, 0, 0, -1, 1), "v1.0.0-alpha.1"),
@@ -88,6 +94,16 @@ def check_version_filter() -> list[str]:
         ((1, 0, 0, 0, 105), "v1.0.0-beta.105"),
         "无构建后缀的 beta.105 不变",
     )
+    _eq(
+        parse_version("v1.0.0.beta.112"),
+        ((1, 0, 0, 0, 112), "v1.0.0-beta.112"),
+        "点号 beta 按 -beta 解析并统一标签",
+    )
+    _eq(
+        parse_version("MXU@2.12.3+MaaAshArms@v1.0.0.beta.112"),
+        ((1, 0, 0, 0, 112), "v1.0.0-beta.112"),
+        "MXU 整串 release 的点号 beta 不按正式版",
+    )
     _eq(parse_version("v1.0.0-junk"), None, "认不出的预发布后缀仍解析失败")
     _eq(
         parse_version("v1.0.0+abc"),
@@ -122,6 +138,18 @@ def check_version_filter() -> list[str]:
         ),
         True,
         ">=beta.101 命中带构建后缀的 beta.105",
+    )
+    _eq(
+        VersionFilter.parse(["==v1.0.0-beta.112"]).matches(
+            "MXU@2.12.3+MaaAshArms@v1.0.0.beta.112"
+        ),
+        True,
+        "==beta.112 命中 MXU 点号 release（不误判成正式版 v1.0.0）",
+    )
+    _eq(
+        at_least.matches("v1.0.0.beta.112"),
+        True,
+        ">=beta.61 命中点号 beta.112",
     )
 
     # 4) 分堆：命中 / release 缺失 / 版本不在范围内，三种处置不同

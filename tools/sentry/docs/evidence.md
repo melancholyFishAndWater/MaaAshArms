@@ -98,7 +98,19 @@ temp/evidence/PYTHON-14/
 这份日志里还带着 `Node.NextList` 事件，所以画出来的图上**每一步的父节点（本轮派发者）与它的候选表**也有
 （见 [`tools/drawing` 的「解析口径」](../../drawing/docs/parsing.md)）——不需要本机 `debug/` 才能看父子链。
 
+**`trace logs` 返回 0 行时改查 Sentry Logs（实测 PYTHON-6V / PYTHON-6T，MXU 2.12.3）**：
+MXU 把任务日志写成 Sentry Logs 记录，记录带 `sentry.event_id`（带连字符的 UUID）、`run.id`、
+`diagnostic.source`、`log.chunk_index` / `log.chunk_count`；但记录的 `trace` 不在失败事件那条 trace 上，
+`sentry trace logs <trace>` 会返回空（`data: []`）。这时 `evidence` 用
+`sentry explore <target> --dataset logs --query "sentry.event_id:<UUID>"` 取回记录，按
+`diagnostic.source` + `log.chunk_index` 拼回 `debug/maafw.log`（只把根级 `maafw.log` / `maa.log` 当主日志，
+`agent/maafw.log` 等不冒充），去重账记在 `evidence.json` 的 `trace.duplicates_dropped`，每个源取到多少块、
+缺哪些块记在 `trace.sources`。`--period` 固定取 30 天；单次查询上限 1000 条（应用侧日志上限约 1 MiB，
+分块后约 181 条）。两路都取不到时不写 0 字节 `maafw.log`：0 字节文件会被当成"已有日志"挡住重新取证，
+下游也只会报「没有一行匹配日志格式」。
+
 同一个证据包 + 同一套参数重复跑会**跳过**（记在 `temp/flow/manifest.json`），`--force` 才重画。
+下载侧同样增量：已有日志文件为 0 字节时按"没有日志"处理，会重新取一次（不把空文件当已有证据）。
 渲染器是 [`tools/drawing/lib/flow_from_log.py`](../../drawing/lib/flow_from_log.py)（也可 `import` 调用：`render_flow()`）。
 
 ## `telemetry`：本地遥测库与反查

@@ -8,7 +8,7 @@
 产出（`temp/`，不入库）刻意照真机 `debug/` 那棵树，`flow --case` 与 `flow_from_log` 两条路都认：
 
     temp/evidence/<SHORT-ID>/
-      debug/maafw.log                          ← `sentry trace logs` 拼出来的那次运行日志
+      debug/maafw.log                          ← `sentry trace logs`（为空时按事件 ID 查 Sentry Logs）拼出的日志
       debug/on_error/<run_id>/<时间戳>_<节点名>.png  ← **按失败事件分目录**：一个 issue 常有多次失败，
                                                   每次一份 `<mfa|maafwapp|mxu>-task-failure-<run_id>-<task_id>-screenshots.zip`
       evidence.json                            ← 账目：两道闸门的状态、失败字段、重复行数、写了什么、每个事件的图
@@ -46,6 +46,13 @@
 **为什么还要写一份 `maafw.log`**：附件 zip 里只有 `debug/on_error/*.png`，而 `flow_cases.load_case()`
 对目录要求根下有 `maafw.log`/`maa.log`——直接把解出来的目录喂 `--case` 会报"找不到 maafw.log"。
 工具把 `trace logs` 写进 `debug/maafw.log`，这条目录才成为完整的证据包。
+
+**trace logs 返回 0 行时改查 Sentry Logs**：MXU 2.12.3 的任务日志记在 Sentry Logs 里（记录带
+`sentry.event_id` / `run.id` / `log.chunk_index`），但记录的 trace 不在失败事件那条 trace 上，
+`sentry trace logs <trace>` 返回空（实测 PYTHON-6V / PYTHON-6T）。工具改按
+`sentry.event_id:<UUID>` 用 `sentry explore --dataset logs` 取回，按 `diagnostic.source` +
+`log.chunk_index` 拼回主日志；缺块记进 `evidence.json` 的 `trace.sources`。两路都取不到时不写
+0 字节 `maafw.log`（0 字节日志会被下游当"没有日志"并触发重新取证）。
 
 **清单说的是目录里有什么，不是本次下了什么**（`written` / `events` / `hints` 都按这个口径）：工具不删旧文件，
 所以 `--force` 配 `--no-log` / `--no-images` 只重下一半时，`collect()` 会先扫目录

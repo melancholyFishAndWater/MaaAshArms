@@ -1,7 +1,7 @@
 {
     "target": "5e4d413b64a7/python",
     "project_prefix": "MaaAshArms",
-    "release_pattern": "MaaAshArms@v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-(alpha|beta|rc)\\.(\\d+))?",
+    "release_pattern": "MaaAshArms@v?(\\d+)\\.(\\d+)\\.(\\d+)(?:[.-](alpha|beta|rc)\\.(\\d+))?",
     "task_run_spans": [
         "mfa.task_run",
         "maafwapp.task_run",

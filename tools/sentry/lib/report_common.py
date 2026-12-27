@@ -301,12 +301,16 @@ def task_alias_map() -> dict[str, str]:
 
 
 def get_release_pattern() -> re.Pattern[str]:
-    """获取项目 Release 匹配正则。"""
+    """获取项目 Release 匹配正则。
+
+    预发布分隔符同时认 `-` 与 `.`：MXU 2.12.3 的遥测 release 写成
+    `MXU@2.12.3+MaaAshArms@v1.0.0.beta.112`，`.beta.N` 与 `-beta.N` 是同一个预发布版本。
+    """
     if CONFIG.release_pattern:
         return re.compile(CONFIG.release_pattern)
     prefix = CONFIG.project_prefix
     return re.compile(
-        rf"(?:^|[+/]){re.escape(prefix)}@v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$",
+        rf"(?:^|[+/]){re.escape(prefix)}@v?(\d+)\.(\d+)\.(\d+)(?:[.-](alpha|beta|rc)\.(\d+))?$",
         re.IGNORECASE,
     )
 

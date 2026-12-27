@@ -12,6 +12,7 @@ from ..config import CONFIG
 from .constants import DEFAULT_MAX_EVENTS
 from .constants import EVIDENCE_KIND
 from .constants import EVIDENCE_SCHEMA
+from .constants import MAX_LOG_LIMIT
 from .model import Evidence
 from .model import Issue
 from tools.drawing.lib.flow_cases import LOG_NAMES
@@ -20,12 +21,15 @@ from collections.abc import Sequence
 from typing import TextIO
 from .download import collect_image_attachments
 from .traces import dedupe_lines
+from .traces import event_log_query_id
+from .traces import fetch_event_log_rows
 from .download import download_attachment
 from .layout import event_index
 from .layout import existing_artifacts
 from .layout import existing_run_ids
 from .traces import fetch_log_lines
 from .traces import marker_lines
+from .traces import rebuild_log_chunks
 from .layout import reconcile_written
 from .. import report_common
 from .download import sentry_token
@@ -178,68 +182,144 @@ def collect(
             )
 
     got_log = False
+    log_attempted = False
     # 日志取当前事件（`issue view` 的最新事件，或 `--event` 指定的那个）的 trace。
     # 已下过、且**事件没变**（reused）才不重下；事件变了必须重下——否则 `evidence.json`
     # 说最新事件、`debug/maafw.log` 还是旧事件的（ISSUES 第 1 条：拿两周前的日志画图）。
-    if do_log and issue.logs and issue.trace_id and (
+    if do_log and issue.logs and (issue.trace_id or issue.event_id) and (
         force or not existing_log or not reused
     ):
-        lines, has_more = fetch_log_lines(
-            sentry,
-            CONFIG.target,
-            issue.trace_id,
-            limit=log_limit,
-            sort=log_sort,
-            verbose=verbose,
-            timeout=timeout,
-        )
-        total = len(lines)
-        kept, dropped = dedupe_lines(lines) if not keep_duplicates else (list(lines), 0)
-        ordered, out_of_order = sort_lines(kept)
-        log_path = directory / "debug" / LOG_NAMES[0]
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        text = "\n".join(ordered) + ("\n" if ordered else "")
-        log_path.write_text(text, encoding="utf-8", newline="\n")
-        written["log"] = f"debug/{LOG_NAMES[0]}"
-        written["log_bytes"] = len(text.encode("utf-8"))
-        trace_meta = {
-            "event_id": issue.event_id,
-            "id": issue.trace_id,
-            "items_limit": log_limit,
-            "sort": log_sort,
-            "has_more": has_more,
-            "lines": total,
-            "duplicates_dropped": dropped,
-            "out_of_order": out_of_order,
-            "markers": marker_lines(ordered),
-        }
-        if has_more:
-            notes.append(
-                f"日志超过 {log_limit} 条上限（Sentry CLI 没有游标）：只含 {log_sort} 的那一段"
+        log_attempted = True
+        text = ""
+        # trace logs 可能返回空：MXU 2.12.3 的任务日志实际记在 Sentry Logs 里
+        # （`sentry.event_id` 属性指到本事件），但记录挂在另一条 trace 上，
+        # `sentry trace logs <trace>` 查不到（实测 PYTHON-6V / PYTHON-6T）。
+        lines: list[str] = []
+        has_more = False
+        fallback_error = ""
+        if issue.trace_id:
+            lines, has_more = fetch_log_lines(
+                sentry,
+                CONFIG.target,
+                issue.trace_id,
+                limit=log_limit,
+                sort=log_sort,
+                verbose=verbose,
+                timeout=timeout,
             )
-        if dropped:
-            notes.append(
-                f"去掉 {dropped} 行完全重复的行（MFA 续写日志的 64 KB 前缀重叠）"
-            )
-        if not marker_lines(ordered):
-            notes.append(
-                "日志里没有看到 Task timeout / invalid node id / node not completed"
-            )
-        # 日志是"整个运行"的：一次运行常排多个任务，标记可能来自同一运行里的别的任务。
-        # 同一条 trace 会同时挂多个 issue（实测 PYTHON-14 与 PYTHON-16 就是这样），
-        # 所以上面那几条标记不能默认都算在这个 issue 头上——用 --task-id 定到 failure.task_id 才准。
-        tasks_run = issue.evidence.get("instance_task_count")
-        try:
-            task_count = int(tasks_run) if tasks_run is not None else 0
-        except (TypeError, ValueError):
-            task_count = 0
-        if task_count > 1:
-            notes.append(
-                f"这次运行共 {task_count} 个任务，日志是整段的：标记可能来自别的任务，"
-                f"按 --task-id {issue.evidence.get('failure_task_id')} 才只看本次失败的那个"
-            )
-        got_log = True
-    elif do_log and not existing_log:
+        if lines:
+            total = len(lines)
+            kept, dropped = dedupe_lines(lines) if not keep_duplicates else (list(lines), 0)
+            ordered, out_of_order = sort_lines(kept)
+            text = "\n".join(ordered) + ("\n" if ordered else "")
+            trace_meta = {
+                "event_id": issue.event_id,
+                "id": issue.trace_id,
+                "source": "trace_logs",
+                "items_limit": log_limit,
+                "sort": log_sort,
+                "has_more": has_more,
+                "lines": total,
+                "duplicates_dropped": dropped,
+                "out_of_order": out_of_order,
+                "markers": marker_lines(ordered),
+            }
+            if has_more:
+                notes.append(
+                    f"日志超过 {log_limit} 条上限（Sentry CLI 没有游标）：只含 {log_sort} 的那一段"
+                )
+            if dropped:
+                notes.append(
+                    f"去掉 {dropped} 行完全重复的行（MFA 续写日志的 64 KB 前缀重叠）"
+                )
+            if not marker_lines(ordered):
+                notes.append(
+                    "日志里没有看到 Task timeout / invalid node id / node not completed"
+                )
+            got_log = True
+        elif issue.event_id:
+            rows: list[dict[str, Any]] = []
+            try:
+                rows, has_more = fetch_event_log_rows(
+                    sentry,
+                    CONFIG.target,
+                    issue.event_id,
+                    limit=MAX_LOG_LIMIT,
+                    verbose=verbose,
+                    timeout=timeout,
+                )
+            except (RuntimeError, OSError) as exc:
+                fallback_error = str(exc)
+            rebuilt = rebuild_log_chunks(rows, LOG_NAMES)
+            sources = rebuilt["sources"]
+            if rebuilt["main_text"]:
+                text = str(rebuilt["main_text"])
+                if not text.endswith(("\n", "\r")):
+                    text += "\n"
+                ordered = text.splitlines()
+                trace_meta = {
+                    "event_id": issue.event_id,
+                    "id": issue.trace_id,
+                    "source": "sentry_logs",
+                    "query": "sentry.event_id:"
+                    + (event_log_query_id(issue.event_id) or issue.event_id),
+                    "has_more": has_more,
+                    "records": rebuilt["records"],
+                    "chunks_used": rebuilt["chunks_used"],
+                    "duplicates_dropped": rebuilt["duplicates"],
+                    "lines": len(ordered),
+                    "markers": marker_lines(ordered),
+                    "sources": {
+                        name: {
+                            "chunks": info["chunks"],
+                            "total": info["total"],
+                            "missing": info["missing"],
+                        }
+                        for name, info in sources.items()
+                    },
+                }
+                parts = "、".join(
+                    f"{name} {info['chunks']}/{info['total']} 块"
+                    for name, info in sources.items()
+                )
+                notes.append(
+                    f"trace logs 返回 0 行，已改按 Sentry Logs 取回这次事件的日志（{parts}）"
+                )
+                if any(info["missing"] for info in sources.values()):
+                    notes.append(
+                        "Sentry Logs 日志块有缺失（缺块处可能断行；图上按识别记录还原并标注跳过条数）"
+                    )
+                if has_more:
+                    notes.append(
+                        "Sentry Logs 记录超过查询上限，只取回了前一批"
+                    )
+                got_log = True
+            else:
+                reason = f"（{fallback_error}）" if fallback_error else ""
+                notes.append(
+                    "trace logs 返回 0 行，按 sentry.event_id 查 Sentry Logs "
+                    f"也没有可用日志{reason}"
+                )
+        if got_log:
+            log_path = directory / "debug" / LOG_NAMES[0]
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            log_path.write_text(text, encoding="utf-8", newline="")
+            written["log"] = f"debug/{LOG_NAMES[0]}"
+            written["log_bytes"] = len(text.encode("utf-8"))
+            # 日志是"整个运行"的：一次运行常排多个任务，标记可能来自同一运行里的别的任务。
+            # 同一条 trace 会同时挂多个 issue（实测 PYTHON-14 与 PYTHON-16 就是这样），
+            # 所以上面那几条标记不能默认都算在这个 issue 头上——用 --task-id 定到 failure.task_id 才准。
+            tasks_run = issue.evidence.get("instance_task_count")
+            try:
+                task_count = int(tasks_run) if tasks_run is not None else 0
+            except (TypeError, ValueError):
+                task_count = 0
+            if task_count > 1:
+                notes.append(
+                    f"这次运行共 {task_count} 个任务，日志是整段的：标记可能来自别的任务，"
+                    f"按 --task-id {issue.evidence.get('failure_task_id')} 才只看本次失败的那个"
+                )
+    elif do_log and not existing_log and not log_attempted:
         notes.append(
             f"没有日志（logs.status={issue.evidence.get('logs_status') or '未知'}）"
         )
@@ -390,6 +470,19 @@ def format_result(evidence: Evidence, output: TextIO, stderr: TextIO) -> None:
             f"{'，还有更多' if trace.get('has_more') else ''}）",
             file=output,
         )
+        if trace.get("source") == "sentry_logs":
+            parts = []
+            for name, info in (trace.get("sources") or {}).items():
+                if isinstance(info, dict):
+                    parts.append(
+                        f"{name} {info.get('chunks', '?')}/{info.get('total', '?')} 块"
+                    )
+            detail = f"；{'、'.join(parts)}" if parts else ""
+            print(
+                f"  日志来源: Sentry Logs（{trace.get('query', '')}"
+                f"{detail}；记录 {trace.get('records', '?')} 条）",
+                file=output,
+            )
     else:
         print("  日志:   无", file=output)
     rel = inventory.get("event", {}).get("release")

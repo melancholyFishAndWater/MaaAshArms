@@ -63,6 +63,8 @@ python -m tools.sentry.cli flow --telemetry-bulk --telemetry-version "==v1.0.0-b
   `v1.0.0-beta.61`、`1.0.0-beta.61`、`v1.0.0`，也接受整串 release
   （`MFA@v2.16.1+MaaAshArms@v1.0.0-beta.61`，取其中的**资源版本**，不是 `MFA@` 那个客户端版本）。
   CI 构建的 `-ci.N-gHASH` 后缀忽略，按 `beta.N` 比较（如 `v1.0.0-beta.105-ci.17-g2692b65`）。
+  MXU 2.12.3 的点号预发布 `v1.0.0.beta.112` 与 `-beta.112` 等价：解析按 beta 处理，标签与 `_pack_version`
+  统一成 `v1.0.0-beta.112`；不会误判成正式版 `v1.0.0`，也不会因为解析不出被排除在版本范围外。
 - **排序口径**：`alpha < beta < rc < 正式版`，同档位比序号，与 `task-trend` / `speed` 的版本排序同一套
   （`tools/sentry/lib/report_common.py` 的 `release_version_key()`）。所以 `>=v1.0.0-beta.61` 也会命中
   `v1.0.0-rc.1` 与 `v1.0.0`；要排除它们再加一条上界。
@@ -80,6 +82,9 @@ python -m tools.sentry.cli flow --telemetry-bulk --telemetry-version "==v1.0.0-b
   批量出图前用包内版本（清单 `event.release` → 日志「资源版本：」行）核一遍：不在范围内就按最新
   事件重拉（`evidence` 增量判据是 `event.id`，事件变了会重下日志），重拉不了或仍不符就不用这个包，
   退概览卡并在终端说明——不会拿旧版本的日志画一张"看起来是筛选结果"的图。
+  本地 `debug/maafw.log` 为 0 字节时按"没有可用日志"处理：批量侧会重新拉取证据包，而不是拿空文件
+  直接进入渲染再退概览卡。`evidence` 在 `sentry trace logs` 返回 0 行时会按 `sentry.event_id` 查
+  Sentry Logs 拼回日志（MXU 记录挂在另一条 trace 上，详见 [sentry evidence.md](../../sentry/docs/evidence.md)）。
 - **被排掉的会分开报数**：`库内 4 个 issue → 命中 1 个（0 个没有可解析 release、3 个版本不在范围内）`。
   `release` 里解析不出本项目版本的 issue **不算命中**——版本未知不能算落进范围。
 - **命中的是哪几个会打出来**：紧跟一行 `命中的 issue：PYTHON-…`。本地库会随刷新变（有人 resolve、

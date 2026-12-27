@@ -195,6 +195,89 @@ def check_evidence() -> list[str]:
     _contains(buffer.getvalue(), "图 + 日志", "状态表的标记")
 
     _eq(ev.MAX_LOG_LIMIT, 1000, "trace logs 的 limit 上限")
+
+    # 8) trace logs 为空时按 sentry.event_id 反查 Sentry Logs：事件 ID 归一成 UUID，
+    #    日志记录按 (diagnostic.source, log.chunk_index) 拼回，重复 item 只算一次。
+    from tools.sentry.lib.evidence_lib import traces as ev_traces
+
+    _eq(
+        ev_traces.event_log_query_id("336384aa42364de9bfe124f26341a6db"),
+        "336384aa-4236-4de9-bfe1-24f26341a6db",
+        "事件 ID 归一成 Sentry Logs 的 sentry.event_id UUID 形式",
+    )
+    _eq(ev_traces.event_log_query_id("not-an-event-id"), None, "非事件 ID 不拼查询")
+    rows = [
+        {
+            "sentry.item_id": "item-1",
+            "diagnostic.source": "maafw.log",
+            "message": "B\n",
+            "tags[log.chunk_index,number]": 1,
+            "tags[log.chunk_count,number]": 3,
+        },
+        {
+            "sentry.item_id": "item-2",
+            "diagnostic.source": "maafw.log",
+            "message": "A\n",
+            "tags[log.chunk_index,number]": 0,
+            "tags[log.chunk_count,number]": 3,
+        },
+        {
+            "sentry.item_id": "item-2",
+            "diagnostic.source": "maafw.log",
+            "message": "A\n",
+            "tags[log.chunk_index,number]": 0,
+            "tags[log.chunk_count,number]": 3,
+        },
+        {
+            "sentry.item_id": "item-3",
+            "diagnostic.source": "maafw.log",
+            "message": "C\n",
+            "tags[log.chunk_index,number]": 2,
+            "tags[log.chunk_count,number]": 3,
+        },
+        {
+            "sentry.item_id": "item-4",
+            "diagnostic.source": "agent/maafw.log",
+            "message": "agent\n",
+            "tags[log.chunk_index,number]": 0,
+            "tags[log.chunk_count,number]": 1,
+        },
+    ]
+    rebuilt = ev_traces.rebuild_log_chunks(rows)
+    _eq(
+        (rebuilt["main_source"], rebuilt["main_text"]),
+        ("maafw.log", "A\nB\nC\n"),
+        "Sentry Logs 分块按 source + chunk_index 拼回，重复 item 被去掉",
+    )
+    _eq(rebuilt["duplicates"], 1, "重复 item_id 计数")
+    _eq(
+        (rebuilt["sources"]["agent/maafw.log"]["chunks"], rebuilt["sources"]["agent/maafw.log"]["total"]),
+        (1, 1),
+        "agent 日志单独成源、不冒充主日志",
+    )
+    partial = ev_traces.rebuild_log_chunks(
+        [
+            {
+                "sentry.item_id": "p-0",
+                "diagnostic.source": "maafw.log",
+                "message": "first\n",
+                "tags[log.chunk_index,number]": 0,
+                "tags[log.chunk_count,number]": 3,
+            },
+            {
+                "sentry.item_id": "p-2",
+                "diagnostic.source": "maafw.log",
+                "message": "last\n",
+                "tags[log.chunk_index,number]": 2,
+                "tags[log.chunk_count,number]": 3,
+            },
+        ]
+    )
+    _eq(
+        partial["sources"]["maafw.log"]["missing"],
+        [1],
+        "缺块记进 missing，拼回仍保留已取到的块",
+    )
     return [
         f"解包白名单 / 附件名取 task_id / 去重 / 扁平 context / 失败标记 / 命令 各自有断言"
         f"（schema {ev.EVIDENCE_SCHEMA}）"
@@ -357,6 +440,16 @@ def check_evidence_disk_agreement() -> list[str]:
             "空目录不补任何东西",
         )
         _eq(ev.existing_artifacts(empty), (None, []), "空目录扫出来是空的")
+
+        # 0 字节 maafw.log 不算可用日志：不算已有日志，才会重新取证覆盖它
+        zero = scratch / "zero-log"
+        (zero / "debug").mkdir(parents=True, exist_ok=True)
+        (zero / "debug" / "maafw.log").write_bytes(b"")
+        _eq(
+            ev.existing_artifacts(zero),
+            (None, []),
+            "0 字节日志不被当成可用日志（否则挡住重拉）",
+        )
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
 

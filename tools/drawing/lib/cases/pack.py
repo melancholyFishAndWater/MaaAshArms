@@ -50,11 +50,19 @@ def resource_version_from_release(release: str) -> str | None:
 
     与 `tools/sentry/report_common.version_label` 同一结论，但这里只依赖正则、不依赖 sentry 包，
     让 `flow_cases` 不必反向 import `tools.sentry`。拿不到返回 None。
+    MXU 的点号预发布 `v1.0.0.beta.112` 归一成 `v1.0.0-beta.112`（版本筛选、stale 基线都认这个 tag 名）。
     """
     if not release:
         return None
     matches = RELEASE_VERSION_RE.findall(release)
-    return matches[-1] if matches else None
+    if not matches:
+        return None
+    return re.sub(
+        r"^v(\d+\.\d+\.\d+)\.(alpha|beta|rc)(\.\d+)$",
+        r"v\1-\2\3",
+        matches[-1],
+        flags=re.IGNORECASE,
+    )
 
 
 def _evidence_manifest(case: Case) -> dict[str, Any]:
@@ -152,6 +160,14 @@ def _warn_extra_logs(directory: str, chosen: str) -> None:
         )
 
 
+def _nonempty_file(path: str) -> bool:
+    """日志文件存在且非空；0 字节 `maafw.log` 不是可用日志（画不出，也不该挡住重新取证）。"""
+    try:
+        return os.path.isfile(path) and os.path.getsize(path) > 0
+    except OSError:
+        return False
+
+
 def _pick_log(directory: str, *, task_id: int | None = None) -> str | None:
     """目录里的日志文件：先认确切名字（`LOG_NAMES` 顺序），没有再认轮转名。
 
@@ -165,7 +181,7 @@ def _pick_log(directory: str, *, task_id: int | None = None) -> str | None:
     装的是 11-07 20:59 → 11-08 13:22），同一小时里可能好几份。
     """
     exact = [os.path.join(directory, name) for name in LOG_NAMES]
-    exact = [path for path in exact if os.path.isfile(path)]
+    exact = [path for path in exact if _nonempty_file(path)]
     try:
         names = sorted(os.listdir(directory))
     except OSError:
@@ -173,7 +189,7 @@ def _pick_log(directory: str, *, task_id: int | None = None) -> str | None:
     rotated = [
         os.path.join(directory, name)
         for name in names
-        if ROTATED_LOG_RE.match(name) and os.path.isfile(os.path.join(directory, name))
+        if ROTATED_LOG_RE.match(name) and _nonempty_file(os.path.join(directory, name))
     ]
     rotated = [path for path in rotated if path not in exact]
     if not exact and not rotated:

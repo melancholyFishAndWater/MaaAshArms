@@ -5,6 +5,7 @@
 （`MFA@v2.16.1+MaaAshArms@v1.0.0-beta.61`）。CI 构建的 `-ci.N-gHASH` 后缀忽略，按
 `beta.N` 比较（如 `v1.0.0-beta.105-ci.17-g2692b65`）。两边都归一到同一套排序键再比：
 `(major, minor, patch, 预发布档位, 预发布序号)`，档位是 alpha < beta < rc < 正式版。
+MXU 2.12.3 把预发布写成点号（`v1.0.0.beta.112`），与 `-beta.112` 等价，解析后标签统一成 `-beta.N`。
 这套键沿用 `tools/sentry/lib/report_common.py` 的 `release_version_key()`，不另造一套排序。
 
 于是 `>=v1.0.0-beta.61` 同时命中 beta.62、rc.1 与 v1.0.0；`<=v1.0.0-beta.55` 只命中 beta.55 及更早。
@@ -41,11 +42,12 @@ _OPS: dict[str, Callable[[VersionKey, VersionKey], bool]] = {
 }
 _SPEC_RE = re.compile(r"^(>=|<=|==|!=|>|<)?\s*(\S.*)$")
 # 裸版本号（`v` 可省）。release 串不在这里解析，交给报告侧的 release_pattern。
+# 预发布分隔符同时认 `-` 与 `.`（MXU 遥测的 `v1.0.0.beta.112`），归一后标签统一是 `-beta.N`。
 # 预发布号后可跟 CI/构建后缀（`-ci.17-g2692b65`，也接受 `.1` / `+abc` 形态）；正式版可跟
 # `+build` 元数据。未知后缀（如 `-junk`）仍不认，避免把别的发行标记当成本项目版本。
 _BARE_RE = re.compile(
     r"^v?(\d+)\.(\d+)\.(\d+)"
-    r"(?:-(alpha|beta|rc)\.(\d+)(?:[-+.][0-9A-Za-z.-]+)?|\+[0-9A-Za-z.-]+)?$",
+    r"(?:[.-](alpha|beta|rc)\.(\d+)(?:[-+.][0-9A-Za-z.-]+)?|\+[0-9A-Za-z.-]+)?$",
     re.IGNORECASE,
 )
 _SPEC_HELP = "写成 >=v1.0.0-beta.61 / <=1.0.0 / ==v1.0.0-rc.1（运算符可省，默认 ==）"
@@ -80,6 +82,7 @@ def parse_version(text: str) -> tuple[VersionKey, str] | None:
 
     整串 release 走报告侧的 `release_pattern`（双 `@` 拼接时取**最后一个**匹配，
     否则 `MFA@v2.16.1+MaaAshArms@v1.0.0-beta.61` 会解析成客户端版本 2.16.1）。
+    点号预发布（`v1.0.0.beta.112`）按 `-beta.112` 处理，返回的标签统一用 `-`。
     """
     if not isinstance(text, str):
         return None

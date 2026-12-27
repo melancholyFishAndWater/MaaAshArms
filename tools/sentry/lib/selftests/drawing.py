@@ -1450,6 +1450,7 @@ def check_evidence_pack_gate() -> list[str]:
         _usable_evidence_case,
         load_case,
     )
+    from tools.drawing.lib.cases.pack import _pick_log
     from tools.sentry.lib.telemetry_index import IssueCard
 
     tmp = root / "temp" / "flow" / "_selftest_pack"
@@ -1599,6 +1600,44 @@ def check_evidence_pack_gate() -> list[str]:
             ),
             case,
             "清单 release 落入范围时照用",
+        )
+
+        # MXU 2.12.3 的点号 beta（v1.0.0.beta.112）就是 -beta.112：既不能当正式版，
+        # 也不能因为解析不了被判成不在 >=beta.110 的范围里。
+        manifest["event"]["release"] = "MXU@2.12.3+MaaAshArms@v1.0.0.beta.112"
+        (pack / "evidence.json").write_text(
+            _json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
+        )
+        _eq(_pack_version(case), "v1.0.0-beta.112", "MXU 点号 beta 归一为 -beta.112")
+        _eq(
+            _usable_evidence_case(
+                card,
+                case,
+                VersionFilter.parse([">=v1.0.0-beta.110"]),
+                allow_fetch=False,
+            ),
+            case,
+            "点号 beta.112 命中 >=beta.110，不退概览卡",
+        )
+        _eq(
+            _usable_evidence_case(
+                card,
+                case,
+                VersionFilter.parse([">=v1.0.0-beta.113"]),
+                allow_fetch=False,
+            ),
+            None,
+            "点号 beta.112 不算正式版、也不落入 beta.113 之后",
+        )
+
+        # 0 字节 maafw.log 不算可用日志：批量侧才会发现"没日志"并重新取证。
+        zero_pack = tmp / "PYTHON-ZERO"
+        (zero_pack / "debug").mkdir(parents=True)
+        (zero_pack / "debug" / "maafw.log").write_bytes(b"")
+        _eq(
+            _pick_log(str(zero_pack / "debug")),
+            None,
+            "0 字节 maafw.log 不算可用日志",
         )
 
         # 任务级失败（标题没有 `(节点/阶段)`，如 `Maa task failed: Replays`）：靠 `Task<label>`
