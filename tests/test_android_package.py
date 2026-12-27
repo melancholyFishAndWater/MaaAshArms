@@ -91,6 +91,20 @@ def test_accept_empty_child_output(project):
     assert package.stage("v1", target, project_root=root) == target
 
 
+@pytest.mark.parametrize(
+    "relative",
+    ["agent/shared/helper.new.py", "agent/UPPER.NEW.PY", "assets/resource/tasks/option.new.py"],
+)
+def test_temp_python_copies_are_not_staged(project, relative):
+    root, _ = project
+    source = root / relative
+    source.write_text("# temporary edit copy\n", encoding="utf-8")
+    target = package.stage("v1", project_root=root)
+    payload = relative.removeprefix("assets/")
+    assert source.is_file()
+    assert not (target / payload).exists()
+
+
 @pytest.mark.parametrize("model", ["det.onnx", "rec.onnx", "keys.txt"])
 def test_missing_ocr_fails_before_output(project, model):
     root, _ = project

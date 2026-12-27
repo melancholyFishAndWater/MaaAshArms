@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NATIVE_SUFFIXES = {".so", ".dll", ".dylib"}
 IGNORED_DIRS = {"__pycache__", "debug", ".git", ".venv"}
 IGNORED_SUFFIXES = {".pyc", ".pyo", ".log"}
+IGNORED_NAME_SUFFIXES = (".new.py",)
 
 
 def _output_path(root: Path, output: Path | str | None) -> Path:
@@ -47,7 +48,11 @@ def _payload_files(source: Path) -> list[tuple[Path, Path]]:
             raise ValueError(f"Payload must not contain links: {path}")
         if not path.is_file():
             continue
-        if path.suffix.lower() in IGNORED_SUFFIXES or ".log." in path.name.lower():
+        if (
+            path.suffix.lower() in IGNORED_SUFFIXES
+            or path.name.casefold().endswith(IGNORED_NAME_SUFFIXES)
+            or ".log." in path.name.lower()
+        ):
             continue
         if path.suffix.lower() in NATIVE_SUFFIXES or ".so." in path.name.lower():
             raise ValueError(f"Native library must not be shipped as PI resource: {path}")
