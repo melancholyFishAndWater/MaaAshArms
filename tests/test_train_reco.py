@@ -66,7 +66,7 @@ def test_invalid_priority_slot_is_skipped(monkeypatch, slot, route, number):
 
 
 def test_invalid_priority_slots_do_not_drop_other_slots(monkeypatch):
-    """第三、第四槽位非法时，第一和第四的合法配置仍保留。"""
+    """第二、第三槽位非法时，第一和第四的合法配置仍保留。"""
     attach = {
         "level_one": "荒原",
         "level_one_number": 7,
