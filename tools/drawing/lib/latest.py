@@ -359,6 +359,7 @@ def collect_candidates(
             getattr(item.task, "first_ts", None) or datetime.min,
             getattr(item.task, "px", ""),
             getattr(item.task, "task_id", 0),
+            getattr(item.task, "instance", 0),
         ),
     )
 
@@ -397,7 +398,10 @@ def pick_candidates(
     ]
     return sorted(
         same_run,
-        key=lambda item: getattr(item.task, "first_ts", None) or datetime.min,
+        key=lambda item: (
+            getattr(item.task, "first_ts", None) or datetime.min,
+            getattr(item.task, "instance", 0),
+        ),
     )
 
 
@@ -406,7 +410,10 @@ def _fmt(value: datetime | None) -> str:
 
 
 def _print_candidates(candidates: list[Candidate]) -> None:
-    head = f"{'时间':<20} {'进程':<9} {'task_id':>9}  {'入口':<16} 状态 / 日志"
+    head = (
+        f"{'时间':<20} {'进程':<9} {'task_id':>9} {'实例':>4}  "
+        f"{'入口':<16} 状态 / 日志"
+    )
     print(head)
     print("-" * len(head))
     for item in candidates:
@@ -419,7 +426,8 @@ def _print_candidates(candidates: list[Candidate]) -> None:
             state = "无任务收尾"
         print(
             f"{_fmt(getattr(task, 'first_ts', None)):<20} "
-            f"{getattr(task, 'px', ''):<9} {getattr(task, 'task_id', 0):>9}  "
+            f"{getattr(task, 'px', ''):<9} {getattr(task, 'task_id', 0):>9} "
+            f"{getattr(task, 'instance', 0):>4}  "
             f"{str(getattr(task, 'entry', '') or '-'):<16} {state}  {item.log_path}"
         )
 

@@ -12,9 +12,11 @@ import re
 # 兼容已有导入面；格式定义由日志层拥有。
 from ....logs.lib.formats import (
     LINE_RE as LINE_RE,
+    NODE_EVENT_RE as NODE_EVENT_RE,
     NODE_DONE_RE as NODE_DONE_RE,
     TASK_START_RE as TASK_START_RE,
     TASK_END_RE as TASK_END_RE,
+    TASKER_TASK_RE as TASKER_TASK_RE,
 )
 
 
@@ -130,12 +132,6 @@ PIPE_FAILED_NAME_RE = re.compile(
 # 导出按字节裁剪时 `[details={…}]` 可能没有收尾：直接抠第一个 `"name"` / `"task_id"`。
 PIPE_FAILED_NAME_FIELD_RE = re.compile(r'"name":"([^"\\]+)"')
 PIPE_FAILED_TASK_FIELD_RE = re.compile(r'"task_id":(\d+)')
-# 任务级失败事件（事件总线版）：`[msg=Tasker.Task.Failed] [details={entry,task_id,…}]`。
-# 有些 task 只有这一条、没有 `task end: … [ret=false]`（实测 PYTHON-2C 的 TaskMaintenance），
-# 所以它是判断"任务确实终止"的补充来源。
-TASKER_TASK_RE = re.compile(
-    r"\[msg=Tasker\.Task\.(Failed|Succeeded)\] \[details=(\{.*\})\]\s*$"
-)
 # 动作失败事件：`!!!OnEventNotify!!! [msg=Node.Action.Failed] [details={…}]`。
 # 它比框架随后补的 `node not completed` 早（实测 3.4 s / 0.2 s），且带节点名、动作名、
 # `action_id` 与 `box`——两者对应完全相反的排查方向（动作/坐标 vs 识别/ROI）。

@@ -2729,6 +2729,64 @@ def check_latest_selection() -> list[str]:
         [("Px3", 8), ("Px4", 8)],
         "同一 task_id 跨进程是两行",
     )
+    same_px_log = tmp / "same_px_restart" / "maafw.log"
+    same_px_log.parent.mkdir(parents=True)
+    same_px_log.write_text(
+        "\n".join(
+            [
+                start("11:30:00.000", "TaskDup", 8),
+                done("11:30:01.000", "DupClick", 8),
+                end("11:30:02.000", "TaskDup", 8, True),
+                start("11:40:00.000", "TaskDup", 8),
+                done("11:40:01.000", "DupClick", 8),
+                end("11:40:02.000", "TaskDup", 8, False),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    same_px_refs = scan_tasks(str(same_px_log))
+    _eq(
+        [(task.instance, task.steps) for task in same_px_refs],
+        [(1, 1), (2, 1)],
+        "同一 Px 重启后复用 task_id 拆成两个实例",
+    )
+    _eq(
+        [task.ret for task in same_px_refs],
+        [True, False],
+        "同号两实例的收尾结果各自保留",
+    )
+    event_log = tmp / "event_only" / "maafw.log"
+    event_log.parent.mkdir(parents=True)
+    event_log.write_text(
+        "\n".join(
+            [
+                raw(
+                    "11:50:00.000",
+                    '!!!OnEventNotify!!! [handle=true] [msg=Tasker.Task.Starting] '
+                    '[details={"entry":"TaskEvent","task_id":9}]',
+                ),
+                raw(
+                    "11:50:01.000",
+                    '!!!OnEventNotify!!! [handle=true] [msg=Node.PipelineNode.Succeeded] '
+                    '[details={"name":"EventClick","node_id":1,"task_id":9}]',
+                ),
+                raw(
+                    "11:50:02.000",
+                    '!!!OnEventNotify!!! [handle=true] [msg=Tasker.Task.Succeeded] '
+                    '[details={"entry":"TaskEvent","task_id":9}]',
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    event_refs = scan_tasks(str(event_log))
+    _eq(
+        [(task.steps, task.entry) for task in event_refs],
+        [(1, "TaskEvent")],
+        "只有事件总线的日志也能扫出任务节点终态",
+    )
     import io as _io
     from contextlib import redirect_stdout as _redirect_stdout
 

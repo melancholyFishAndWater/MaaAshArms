@@ -443,8 +443,8 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     ap.add_argument(
         "--list-tasks",
         action="store_true",
-        help="只列出日志里的所有任务（进程 / task_id / 入口 / 起止 / 步数），不画图。"
-        "多进程日志里同一编号会出现在不同进程下，配 --pid + --task-id 才能唯一定位；"
+        help="只列出日志里的所有任务实例（进程 / task_id / 实例 / 入口 / 起止 / 步数），不画图。"
+        "同一编号会跨进程或重启复用，用 --pid、--task-id 和 --from/--to 缩小范围；"
         "这两个过滤在列表模式同样生效",
     )
     ap.add_argument(
@@ -541,26 +541,28 @@ def main(argv: list[str] | None = None) -> int:
             if options.px or options.task_id is not None:
                 log.error(
                     "没有匹配 --pid / --task-id 的任务（日志里至少要有该任务的 "
-                    "PipelineTask node done）。"
+                    "PipelineTask node done 或 Node.PipelineNode 终态）。"
                 )
             else:
                 log.error(
-                    "日志里没有任何任务（没有 PipelineTask node done，也没有 task start）。"
+                    "日志里没有任何任务（没有 PipelineTask node done、Node.PipelineNode 终态"
+                    "或对应的任务开始记录）。"
                 )
             return 1
         head = (
-            f"{'进程':<9} {'task_id':>9}  {'步数':>4}  {'开始':<23} {'结束':<23} 入口"
+            f"{'进程':<9} {'task_id':>9} {'实例':>4}  {'步数':>4}  "
+            f"{'开始':<23} {'结束':<23} 入口"
         )
         print(head)
         print("-" * len(head))
         for t in tasks:
             print(
-                f"{t.px:<9} {t.task_id:>9}  {t.steps:>4}  "
+                f"{t.px:<9} {t.task_id:>9} {t.instance:>4}  {t.steps:>4}  "
                 f"{_fmt_ts(t.first_ts):<23} {_fmt_ts(t.last_ts):<23} {t.entry}"
             )
         print(
-            f"\n共 {len(tasks)} 个任务。多进程日志里同一 task_id 会出现在不同进程下，"
-            f"用 `--pid <进程> --task-id <编号>` 唯一定位一个。"
+            f"\n共 {len(tasks)} 个任务。多进程日志里同一 task_id 会出现在不同进程下；"
+            f"同一进程重启后也会复用，按 `实例` 列区分，画图时用 `--from`/`--to` 圈定。"
         )
         return 0
 

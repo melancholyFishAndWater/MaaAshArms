@@ -427,9 +427,10 @@ PYTHON-1Z_task200000001_已修复待发版.png
 | 读不出 git（不是仓库 / 没 tag 且没新提交 / git 不可用） | 当没有标记，出图行为与不带这个功能时一致 |
 | 启动日志 | 打一行 `已修复待发版（v1.0.0-beta.71..HEAD）：PYTHON-3A、…`，或在没命中/关掉时说明原因 |
 
-**`--all-tasks`：按任务逐个输出，一个 `(进程, task_id)` 一张图。** 不加这个参数时整份日志混画一张
-（跨多次运行的任务会叠在一起）；加了之后先 `scan_tasks()` 扫出所有任务，再逐任务渲染，
-文件名带 `_task<id>_px<进程>`：
+**`--all-tasks`：按任务实例逐个输出，一个实例一张图。** 不加这个参数时整份日志混画一张
+（跨多次运行的任务会叠在一起）；加了之后先 `scan_tasks()` 扫出所有任务实例（旧式
+`task start` / `PipelineTask node done` 与事件总线 `Tasker.Task.*` / `Node.PipelineNode.*`
+都认），再逐实例渲染，文件名带 `_task<id>_px<进程>`：
 
 ```powershell
 python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
@@ -438,7 +439,9 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 # temp/flow/PYTHON-2H_task200000001_px6448.png            ← 同号不同进程，各画各的
 ```
 
-`task_id` 在每个进程里从同一个基数重新分配，所以文件名的进程号是**唯一性的一部分**，不是装饰。
+`task_id` 在每个进程里从同一个基数重新分配，同一进程重启后也会复用；所以同名不同实例
+（进程号也相同）还会靠各自的时间窗（到下一个同号实例开始前）分开，冲突时文件名再追加日志时间
+标签/指纹。单实例任务沿用原参数与文件名，不因这一规则改名。
 
 **多次启动确认（`--all-tasks` 专属，`--telemetry-bulk` 不加）**：先 `scan_tasks()` 按不同的
 `px` 数"启动"。`1 <= 启动数 <= 3` 直接画，打一行 `整批：N 次启动、M 个任务 → M 张图`；

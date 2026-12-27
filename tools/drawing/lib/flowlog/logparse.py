@@ -12,7 +12,7 @@ import json
 import os
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -28,6 +28,7 @@ from .constants import (
     INVALID_RE,
     JUMPBACK_RE,
     LINE_RE,
+    NODE_EVENT_RE,
     NODE_DONE_RE,
     NOT_COMPLETED_RE,
     PIPE_FAILED_DETAILS_RE,
@@ -1171,10 +1172,11 @@ def parse_log(
 
 @dataclass
 class TaskRef:
-    """日志里的一个任务：`(进程, task_id)` 唯一定位。
+    """日志里的一个任务实例。
 
     `task_id` 在每个进程里从同一个基数重新分配（本机实测 200000001 在 Px15316 与 Px6448
-    各出现一次），所以单靠编号指不明确切是哪一个——`--pid` + `--task-id` 成对才是键。
+    各出现一次）；同一进程重启后也会复用编号，所以 `(px, task_id)` 还可能是多个实例。
+    `instance` 是同一键内按出现顺序的 1 起始序号，画图时再用 `first_ts`/`to` 时间窗隔离。
 
     `ret` / `failure_ts` / `failure` 只供“挑最近一次失败”这类选择用，不参与画图：
     `ret=false` 来自 `task end:`，`Tasker.Task.Failed` 是部分任务没有 task end 时的补充；
@@ -1191,6 +1193,12 @@ class TaskRef:
     ret: bool | None = None
     failure_ts: datetime | None = None
     failure: str = ""
+    instance: int = 0
+    # `first_ts` 是窗口内最早可见的事件（可能被 --from 切到 node done），`_started` 只记
+    # 真正的开始事件，用来识别旧式与事件总线在同一时刻写的两条开始记录。
+    _started: datetime | None = field(default=None, repr=False, compare=False)
+    _legacy_steps: int = field(default=0, repr=False, compare=False)
+    _event_steps: int = field(default=0, repr=False, compare=False)
 
     def label(self) -> str:
         return f"{self.px}/{self.task_id}"
@@ -1204,17 +1212,141 @@ class TaskRef:
 def scan_tasks(
     log, t_from: datetime | None = None, t_to: datetime | None = None
 ) -> list[TaskRef]:
-    """列出日志里所有 `(进程, task_id)`，按开始时间排序。
+    """列出日志里所有任务实例，按开始时间排序。
 
-    只扫 `PipelineTask node done`（任务靠它带 `task_id_`）与 `task start`（拿入口名），
-    不复用 `parse_log()`：那个要建步骤、认父节点，为了列一张表不值得。
-    多进程日志里同一编号会出现在不同进程下，`--pid` + `--task-id` 才能唯一定位一个。
+    同时识别旧式 `task start:` / `PipelineTask node done` / `task end:` 与事件总线
+    `Tasker.Task.Starting|Succeeded|Failed` / `Node.PipelineNode.Succeeded|Failed`。
+    节点终态两种通道都有时只取旧式计数，不能相加。每次开始建一个新实例；旧式与事件总线
+    在同一时刻写的重复开始/结束按 1 秒内合并。只保留真有节点执行记录的实例。
+    时间窗只裁剪记录，窗口外的 task start 仍用于回填入口名。
     """
-    refs: dict[tuple[str, int], TaskRef] = {}
+    instances: dict[tuple[str, int], list[TaskRef]] = {}
     # 任务入口与窗口无关：`--from` 会切掉任务开始行，但入口名仍是这个任务的静态属性。
-    # 先全量记住，最后补到窗口内的任务上——否则 `--list-tasks --from` 的入口列会空着。
-    entries: dict[tuple[str, int], str] = {}
+    # 先全量记住（带时间），最后按实例开始前最近的一条补回——同号跨实例时不会串用入口名。
+    entry_marks: dict[tuple[str, int], list[tuple[datetime, str]]] = {}
     stats = ParseStats()
+
+    def remember_entry(px: str, tid: int, ts: datetime, entry: str) -> None:
+        if entry:
+            entry_marks.setdefault((px, tid), []).append((ts, entry))
+
+    def new_ref(px: str, tid: int, ts: datetime, entry: str = "") -> TaskRef:
+        items = instances.setdefault((px, tid), [])
+        ref = TaskRef(
+            px=px,
+            task_id=tid,
+            entry=entry,
+            first_ts=ts,
+            last_ts=ts,
+            instance=len(items) + 1,
+        )
+        items.append(ref)
+        return ref
+
+    def touch(ref: TaskRef, ts: datetime) -> None:
+        if ref.first_ts is None or ts < ref.first_ts:
+            ref.first_ts = ts
+        if ref.last_ts is None or ts > ref.last_ts:
+            ref.last_ts = ts
+
+    def open_ref(px: str, tid: int, ts: datetime) -> TaskRef:
+        items = instances.get((px, tid), [])
+        ref = next(
+            (
+                item
+                for item in reversed(items)
+                if item.end_ts is None and item.failure_ts is None
+            ),
+            None,
+        )
+        if ref is None and items:
+            ref = items[-1]
+        if ref is None:
+            ref = new_ref(px, tid, ts)
+        return ref
+
+    def add_start(px: str, tid: int, ts: datetime, entry: str) -> None:
+        items = instances.setdefault((px, tid), [])
+        previous = items[-1] if items else None
+        if (
+            previous is not None
+            and previous.end_ts is None
+            and previous.failure_ts is None
+            and previous._started is not None
+            and abs((ts - previous._started).total_seconds()) <= 1.0
+        ):
+            # 同一次开始的旧式行与事件总线行只算一个实例。
+            if not previous.entry and entry:
+                previous.entry = entry
+            touch(previous, ts)
+            return
+        ref = new_ref(px, tid, ts, entry)
+        ref._started = ts
+
+    def add_end(
+        px: str,
+        tid: int,
+        ts: datetime,
+        entry: str,
+        ret: bool | None,
+        *,
+        tasker_failed: bool = False,
+        legacy: bool = False,
+    ) -> None:
+        items = instances.setdefault((px, tid), [])
+        latest = items[-1] if items else None
+        duplicate = (
+            latest
+            if latest is not None
+            and latest.end_ts is not None
+            and abs((latest.end_ts - ts).total_seconds()) <= 1.0
+            else None
+        )
+        if duplicate is not None:
+            # 同一次结束的两个通道；旧式带 ret，优先用它，事件总线只补失败信息。
+            if ret is not None:
+                duplicate.ret = ret
+            if legacy and ret is False and not duplicate.failure:
+                duplicate.failure_ts = ts
+                duplicate.failure = "任务结束失败"
+            if tasker_failed and not duplicate.failure:
+                duplicate.failure_ts = ts
+                duplicate.failure = "Tasker 报告失败"
+            if not duplicate.entry and entry:
+                duplicate.entry = entry
+            touch(duplicate, ts)
+            return
+        ref = next(
+            (
+                item
+                for item in reversed(items)
+                if item.end_ts is None and item.failure_ts is None
+            ),
+            None,
+        )
+        if ref is None:
+            ref = new_ref(px, tid, ts, entry)
+        if not ref.entry and entry:
+            ref.entry = entry
+        ref.end_ts = ts
+        if ret is not None:
+            ref.ret = ret
+        if legacy and ret is False:
+            ref.failure_ts = ts
+            ref.failure = "任务结束失败"
+        if tasker_failed and not ref.failure:
+            ref.failure_ts = ts
+            ref.failure = "Tasker 报告失败"
+        touch(ref, ts)
+
+    def add_step(px: str, tid: int, ts: datetime, *, legacy: bool) -> None:
+        ref = open_ref(px, tid, ts)
+        if legacy:
+            ref._legacy_steps += 1
+        else:
+            ref._event_steps += 1
+        touch(ref, ts)
+
     for raw in _read_lines(log, stats):
         m = LINE_RE.match(raw.rstrip("\n"))
         if not m:
@@ -1225,15 +1357,21 @@ def scan_tasks(
         in_window = not ((t_from and ts < t_from) or (t_to and ts > t_to))
         md = NODE_DONE_RE.search(msg)
         if md:
-            if not in_window:
-                continue
             tid = int(md.group(2))
-            ref = refs.get((px, tid))
-            if ref is None:
-                ref = refs[(px, tid)] = TaskRef(px=px, task_id=tid)
-            ref.steps += 1
-            ref.first_ts = ts if ref.first_ts is None else min(ref.first_ts, ts)
-            ref.last_ts = ts if ref.last_ts is None else max(ref.last_ts, ts)
+            if in_window:
+                add_step(px, tid, ts, legacy=True)
+            continue
+        mne = NODE_EVENT_RE.search(msg)
+        if mne:
+            try:
+                d = json.loads(mne.group("details"))
+            except json.JSONDecodeError:
+                continue
+            tid = d.get("task_id")
+            if not isinstance(tid, int):
+                continue
+            if in_window:
+                add_step(px, tid, ts, legacy=False)
             continue
         ms = TASK_START_RE.search(msg)
         if ms:
@@ -1242,14 +1380,10 @@ def scan_tasks(
             except json.JSONDecodeError:
                 continue
             tid = int(d.get("task_id", 0))
-            entries[(px, tid)] = d.get("entry", "") or entries.get((px, tid), "")
-            if not in_window:
-                continue
-            ref = refs.get((px, tid))
-            if ref is None:
-                ref = refs[(px, tid)] = TaskRef(px=px, task_id=tid)
-            ref.entry = d.get("entry", "") or ref.entry
-            ref.first_ts = ts if ref.first_ts is None else min(ref.first_ts, ts)
+            entry = d.get("entry", "")
+            remember_entry(px, tid, ts, entry)
+            if in_window:
+                add_start(px, tid, ts, entry)
             continue
         me = TASK_END_RE.search(msg)
         if me:
@@ -1258,48 +1392,51 @@ def scan_tasks(
             except json.JSONDecodeError:
                 continue
             tid = int(d.get("task_id", 0))
-            entries[(px, tid)] = d.get("entry", "") or entries.get((px, tid), "")
-            if not in_window:
-                continue
-            ref = refs.get((px, tid))
-            if ref is None:
-                ref = refs[(px, tid)] = TaskRef(px=px, task_id=tid)
-            ref.entry = d.get("entry", "") or ref.entry
-            ref.end_ts = ts
-            ref.ret = me.group(2) == "true"
-            if not ref.ret:
-                ref.failure_ts = ts
-                ref.failure = "任务结束失败"
+            entry = d.get("entry", "")
+            remember_entry(px, tid, ts, entry)
+            if in_window:
+                add_end(
+                    px,
+                    tid,
+                    ts,
+                    entry,
+                    me.group(2) == "true",
+                    legacy=True,
+                )
             continue
         mtf = TASKER_TASK_RE.search(msg)
         if mtf:
             try:
-                d = json.loads(mtf.group(2))
+                d = json.loads(mtf.group("details"))
             except json.JSONDecodeError:
                 continue
             tid = d.get("task_id")
             if not isinstance(tid, int):
                 continue
-            entries[(px, tid)] = d.get("entry", "") or entries.get((px, tid), "")
+            entry = d.get("entry", "")
+            remember_entry(px, tid, ts, entry)
             if not in_window:
                 continue
-            ref = refs.get((px, tid))
-            if ref is None:
-                ref = refs[(px, tid)] = TaskRef(px=px, task_id=tid)
-            ref.entry = d.get("entry", "") or ref.entry
-            if mtf.group(1) == "Failed":
-                ref.failure_ts = ts if ref.failure_ts is None else max(ref.failure_ts, ts)
-                ref.failure = ref.failure or "Tasker 报告失败"
+            kind = mtf.group("kind")
+            if kind == "Starting":
+                add_start(px, tid, ts, entry)
+            elif kind == "Succeeded":
+                add_end(px, tid, ts, entry, True)
             else:
-                ref.end_ts = ts
-                ref.ret = True
+                add_end(px, tid, ts, entry, None, tasker_failed=True)
             continue
-    for ref in refs.values():
+    refs = [ref for items in instances.values() for ref in items]
+    for ref in refs:
         if not ref.entry:
-            ref.entry = entries.get((ref.px, ref.task_id), "")
+            marks = sorted(entry_marks.get((ref.px, ref.task_id), []))
+            cutoff = ref.first_ts or datetime.max
+            earlier = [entry for ts, entry in marks if ts <= cutoff]
+            ref.entry = earlier[-1] if earlier else (marks[-1][1] if marks else "")
+        # 同一实例的双通道节点终态只取一个来源：有旧式 node done 就只用旧式。
+        ref.steps = ref._legacy_steps or ref._event_steps
     # 只留真有节点执行的：`MaaTaskerPostStop` 那种停止指令只有 task start、0 步，
     # 画不出图，列在表里只是噪音（本机实测 6 条）。
     return sorted(
-        (r for r in refs.values() if r.steps),
-        key=lambda r: (r.first_ts or datetime.min, r.px, r.task_id),
+        (r for r in refs if r.steps),
+        key=lambda r: (r.first_ts or datetime.min, r.px, r.task_id, r.instance),
     )

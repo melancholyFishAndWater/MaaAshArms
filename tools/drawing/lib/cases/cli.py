@@ -320,6 +320,31 @@ def task_window(task: Any, tasks: list[Any]) -> tuple[datetime | None, datetime 
     return task.first_ts, min(ends) if ends else None
 
 
+def instance_window(task: Any, tasks: list[Any]) -> datetime | None:
+    """同一 `(px, task_id)` 的下一实例开始前一刻；没有下一实例时返回 None。
+
+    `--all-tasks` 用这个右界把重启后复用的同号任务分开。不能拿「同进程下一个任务开始」
+    当右界：别的 task_id 可能只是本任务同步 `run_task` 的子链，外层回来后的步骤仍属于本实例。
+    """
+    same = sorted(
+        (
+            item
+            for item in tasks
+            if item.px == task.px
+            and item.task_id == task.task_id
+            and item.first_ts is not None
+        ),
+        key=lambda item: (item.first_ts, item.instance),
+    )
+    for index, item in enumerate(same):
+        if item is task or (task.instance and item.instance == task.instance):
+            nxt = same[index + 1] if index + 1 < len(same) else None
+            if nxt is not None and nxt.first_ts is not None:
+                return nxt.first_ts - timedelta(microseconds=1)
+            return None
+    return None
+
+
 def _fmt_dt(ts: datetime | None) -> str:
     return ts.strftime("%Y-%m-%d %H:%M:%S") if ts else "?"
 
@@ -1287,10 +1312,30 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                     log.info("提示：%s 里没有可画的任务，跳过", case.label)
                 continue
             for task in tasks:
+                job_options = replace(options, task_id=task.task_id, px=task.px)
+                same_key = [
+                    item
+                    for item in tasks
+                    if item.px == task.px and item.task_id == task.task_id
+                ]
+                if len(same_key) > 1:
+                    # 只有同一个 (px, task_id) 真出现了多次才加实例窗口；单实例保持旧参数与
+                    # 因此稳定的 manifest 指纹/文件名。
+                    next_instance = instance_window(task, tasks)
+                    job_to = options.t_to
+                    if next_instance is not None and (
+                        job_to is None or next_instance < job_to
+                    ):
+                        job_to = next_instance
+                    job_options = replace(
+                        job_options,
+                        t_from=task.first_ts or options.t_from,
+                        t_to=job_to,
+                    )
                 jobs.append(
                     (
                         case,
-                        replace(options, task_id=task.task_id, px=task.px),
+                        job_options,
                         task.entry,
                         task_window(task, tasks),
                     )

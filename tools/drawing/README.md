@@ -63,7 +63,7 @@ python tools/drawing/cli.py flow <安装根>/debug/maafw.log --no-overlay
 | `--vision` | 识别帧目录，或导出包（zip / 多卷）、或它们的父目录（如 `debug/`，目录里的 `*-partNN.zip` 会自动一起收）；可重复给本选项，每次一个路径（如 `--vision A --vision B`）；**默认取日志同目录的 `vision/`**，不想要画面加 `--no-thumbs` |
 | `--on-error` | 失败现场图目录或导出包；可重复给本选项，每次一个路径（如 `--on-error A --on-error B`）；**默认取日志同目录的 `on_error/`**（本地 `debug/maafw.log` 旁边就有），没有才退到 `--vision` 同级的那个 |
 | `--from` / `--to` | 时间窗；支持 `HH:MM:SS` 或完整时间戳 |
-| `--task-id` / `--pid` | 只看某个任务 / 某个进程（`Px<pid>`）；任务号在各进程内复用，定位唯一一段要两个一起给。`--list-tasks` 同样按这两个参数过滤 |
+| `--task-id` / `--pid` | 只看某个任务 / 某个进程（`Px<pid>`）；任务号在各进程内复用，同一进程重启后也会复用。`--list-tasks` 会列出 `实例` 序号；同一 `(Px, task_id)` 有多个实例时用 `--from`/`--to` 圈定一段。两个过滤在列表模式同样生效 |
 
 切分与折叠：
 
@@ -165,7 +165,7 @@ python tools/drawing/cli.py cases --case D:/MaaAshArms/debug --all-tasks
 | `--telemetry-bulk` | 批量出图：遍历本地遥测库所有未解决 issue，每个尽量出一张。默认目录也按分步摘要（输入/参数/解析/注记/疑似过时 + 两段代码摘要）增量跳过，画完后按本轮对账清理无关文件（保留本轮产物、输入、失败 issue 旧图与相关现场图）；自定义 `--outdir` 只做增量与归属清理，见 [docs/packs.md](./docs/packs.md#增量绘制与旧产物清理) |
 | `--fetch-evidence` / `--no-fetch-evidence` | 本地缺证据包时是否自动 `evidence` 拉取（默认开，需联网） |
 | `--list-cases` | 只列出发现的证据包 |
-| `--all-tasks` | 按 `(进程, task_id)` 各出一张，文件名带 `_task<id>_px<进程>`；启动数超过 3 次时先警告并要求输入 `y` 确认（`echo y \|` 给交互式脚本用；`--telemetry-bulk` 不弹确认），见 [docs/packs.md](./docs/packs.md) |
+| `--all-tasks` | 按任务实例各出一张（同一 `(进程, task_id)` 跨重启复用时，各实例用独立时间窗隔离），文件名带 `_task<id>_px<进程>`；启动数超过 3 次时先警告并要求输入 `y` 确认（`echo y \|` 给交互式脚本用；`--telemetry-bulk` 不弹确认），见 [docs/packs.md](./docs/packs.md) |
 | `--log-level` / `--log-file` | 同 `flow`（默认 `temp/logs/flow_cases_…`） |
 
 产物：`temp/flow/<NAME>.png`（`--mermaid` 另出 `.mmd`），追加进 `temp/flow/manifest.json`；
