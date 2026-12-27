@@ -20,8 +20,8 @@ def test_shop_branch_requires_reward_option() -> None:
     assert "ShopBranchReward" not in option.get("pipeline_override", {})
     overrides = cases["shop"]["pipeline_override"]
     assert overrides["ShopBranchReward"]["enabled"] is True
-    assert overrides["ShopEnterHome"]["enabled"] is True
-    assert pipeline["ShopEnterHome"]["enabled"] is False
+    assert "ShopEnterHome" not in overrides
+    assert pipeline["ShopEnterHome"].get("enabled", True) is True
 
 
 def test_shop_free_gift_retry_nodes_are_bounded() -> None:
