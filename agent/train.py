@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from re import search
+from re import fullmatch, search
 from numpy import ndarray
 from typing import Literal
 
@@ -680,11 +680,10 @@ class TrainProbeAcceptInfoButtonReco(CustomRecognition):
         for i in r.filtered_results:
             # 提取变量
             assert type(i) == OCRResult
-            text = i.text.replace("路线", "")
-
-            # 去杂项
-            if "武装押运" in text:
+            m = fullmatch(r"(.+?)路线", i.text.strip())
+            if m is None or m.group(1) not in _ROUTE:
                 continue
+            text = m.group(1)
             r_text[text] = i.box
 
             # 若没识别过此路线
