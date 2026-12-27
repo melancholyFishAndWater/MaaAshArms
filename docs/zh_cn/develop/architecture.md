@@ -1,8 +1,8 @@
 # 项目架构
 
 > 本文描述**入库的项目结构**与各层之间的调用关系，不含本机运行产物、构建产物、
-> 缓存与临时目录（见末尾「不计入架构的本机目录」）。数值按 2026-11-09 工作区核对，
-> MXU 构建与发布信息按 2026-12-21 核对。
+> 缓存与临时目录（见末尾「不计入架构的本机目录」）。2026-12-27 更新。
+> MXU 构建与发布信息按 2026-12-27 核对。
 >
 > 面向开发者；用户侧的使用说明在 [README.md](../../../README.md)，开发上手步骤在
 > [如何开发](how_to_develop.md)。
@@ -36,12 +36,13 @@ assets/resource/pipeline/*.json + image/ + model/
 
 ## 2. 入库的顶层目录
 
-`git ls-tree -d HEAD` 得到 8 个目录：
+`git ls-tree -d HEAD` 得到 9 个目录：
 
 | 目录 | 职责 |
 | --- | --- |
 | `assets/` | 资源与项目接口：`interface.json` + `resource/`（pipeline / 任务选项 / 图片 / 模型） |
 | `agent/` | MaaFramework 的 Python agent 子进程，任务逻辑与共用件 |
+| `Android/` | Android APK 打包入口与配置（`Android/package.py`、`profile.yaml`） |
 | `tools/` | 发布打包、校验、遥测分析、绘图、性能、清理、编辑器 schema |
 | `tests/` | agent 纯逻辑打桩测试（不连设备、不起 GUI） |
 | `docs/` | 中文开发文档与白板 |
@@ -70,11 +71,11 @@ assets/resource/pipeline/*.json + image/ + model/
 
 | 内容 | 位置 | 数量 / 说明 |
 | --- | --- | --- |
-| 任务入口 | `interface.json` 的 `task[].entry` | 12 个，如 `TaskStartUp` / `TaskEntrust` / `TaskFactory` |
-| 任务选项片段 | `resource/tasks/option/` | 7 个 json，`import` 里逐项引用 |
+| 任务入口 | `interface.json` 的 `task[].entry` | 14 个，如 `TaskStartUp` / `TaskEntrust` / `TaskFactory` |
+| 任务选项片段 | `resource/tasks/option/` | 9 个 json，`import` 里逐项引用 |
 | 预设片段 | `resource/tasks/preset/default.json` | 1 个 |
-| 节点定义 | `resource/pipeline/*.json` | 18 个 json（`base.json` 为通用节点） |
-| 识别模板图片 | `resource/image/` | 77 个文件 |
+| 节点定义 | `resource/pipeline/*.json` | 22 个 json（`base.json` 为通用节点） |
+| 识别模板图片 | `resource/image/` | 107 个文件 |
 | OCR 模型 | `resource/model/ocr/` | 3 个文件（`det.onnx` / `rec.onnx` / `keys.txt`），不入库，CI 打包时下载 |
 | 公告文本 | `resource/announcement/` | 5 个文件，`welcome` 指向 `0-welcome.md` |
 
@@ -82,10 +83,10 @@ assets/resource/pipeline/*.json + image/ + model/
 
 - 入口 `agent/main.py`：`Tasker.set_log_dir()` → 版本核对 →
   `AgentServer.start_up(socket_id)` → `join()` → `shut_down()`。
-- 顶层 13 个模块：`main.py`、`maafw_paths.py`、`parent_tracker.py`、`store.py`
+- 顶层 17 个模块：`main.py`、`maafw_paths.py`、`parent_tracker.py`、`runtime_check.py`、`store.py`
   与各任务模块（`battle_*.py` / `entrust.py` / `escort.py` 等）。
 - 共用件在 `agent/shared/`：`agentlog.py`、`generic.py`、`params.py`、
-  `pienv.py`、`rect.py`。
+  `pienv.py`、`rect.py`、`direct.py`。
 - 三条固定约定：新模块必须在 `agent/main.py` 导入（装饰器只在导入时注册）；
   两个目录都注入 `sys.path`，模块一律按顶层名互导；`agent/shared/` 不放
   `__init__.py`，避免同名模块被加载两份。
@@ -117,17 +118,22 @@ assets/resource/pipeline/*.json + image/ + model/
 
 | 工作流 | 触发 | 主要 job / 作用 |
 | --- | --- | --- |
-| `check.yml` | push / PR / 手动 | `resource`：`check-python`、maa-tools check、`validate-schema`、`validate-refs`、`pytest` |
-| `install.yml` | push tag `v*`、PR、手动 | `meta` → `install` → `changelog` → `release` |
-| `android.yml` / `android-build.yml` | push / PR / 手动 / 发布后触发 | Android 打包测试与 APK 发布 |
-| `mirrorchyan_release.yml` / `_note.yml` | 手动 / 发布后触发 / release edited | 上传发布包与版本说明到 MirrorChyan（仅仓库 owner 为 `melancholyFishAndWater` 时执行） |
-| `sync_schema_files.yml` | cron / 手动 | 只对上游 boilerplate 生效，本仓库空转 |
+| `check.yml` | push `main`（paths）/ PR（paths）/ 手动 | `resource`：requirements 导出核对、`check-python`、maa-tools check、`validate-schema`、`validate-refs`、Android 版本配对测试、`pytest` |
+| `install.yml` | push tag `v*` / PR（paths）/ 手动 | `meta` → `install` / `android` / `changelog` → `release` |
+| `android.yml` | PR（paths）/ 手动 | 调 `android-build.yml` 出临时 APK；手动可选 release，但不创建 GitHub Release |
+| `android-build.yml` | `workflow_call`（由 `android.yml`、`install.yml` 调用） | 复用 APK 构建流程（debug 两个工件、正式 release 三个） |
+| `mirrorchyan_release.yml` | 手动；`install.yml` 的 `release` job 也会 `gh workflow run` 调用 | 上传发布包到 MirrorChyan |
+| `mirrorchyan_release_note.yml` | 手动 / `release: edited`；`install.yml` 的 `release` job 也会 `gh workflow run` 调用 | 上传版本说明到 MirrorChyan |
+| `sync_schema_files.yml` | push `main`（paths）/ 手动 | 按 `install.yml` 的 `MAAFW_VERSION` 同步六份 schema 到 `deps/tools`，校验后提交默认分支；sha256 未变则跳过 |
+
+两个 MirrorChyan 工作流仅在仓库 owner 为 `melancholyFishAndWater` 时执行。
 
 - `install.yml` 的 `meta` 用 `git describe --tags --match "v*"` 算 tag，
   产出 `is_release` / `is_prerelease`；`release` job 的 `if` 是
   `needs.meta.outputs.is_release == 'true'`。
-- `install` job 的 GUI 只下载 MXU 的 release，与同一版本 MaaFramework、随身 Python 组装发布包；
-  六个平台/架构均只构建 MXU，发布包名为 `MaaAshArms-<平台>-<架构>-<tag>.zip`。
+- `install` job 的桌面构建下载 MXU 的 release，与同一版本 MaaFramework、随身 Python 组装发布包；
+  六个平台/架构均只构建 MXU，发布包名为 `MaaAshArms-<平台>-<架构>-<tag>.zip`。正式 tag 另由
+  `android` job 构建三个 APK（`universal` / `arm64-v8a` / `x86_64`），由 `release` job 一并发布。
   `changelog` 用 `.github/cliff.toml` 生成 CHANGES.md；
   `release` 先建 draft 再用 `gh release edit --draft=false` 发布。
 - 正式版（`is_prerelease == 'false'`）在打包前把 `agent/shared/agentlog.py` 的
@@ -137,7 +143,7 @@ assets/resource/pipeline/*.json + image/ + model/
 - 同一批步骤还在正式版打包前把 `assets/interface.json` 的
   `telemetry.sentry.failure_attachments_sample_rate` 从 `1` 改成 `0.25`，`Install` 后按 JSON 值断言；
   预发布 tag 与分支/PR 工件保持 `1`。仓库源码里该值固定为 `1`，只在发布包内被改写。
-  Android APK 走独立打包入口（`Android/package.py stage`），不在这个流程内。
+  Android APK 走独立打包入口（`Android/package.py stage`），由 `android-build.yml` 调用，不在桌面 install 流程内。
 - MXU 固定 `v2.12.3`，包内保留 `MXU-LICENSE`（AGPL-3.0）和 `MXU-NOTICE`（上游 tag 与对应源码链接），
   项目资源与 agent 的 MIT `LICENSE` 不变，根 `LICENSE` 末尾另有组合分发说明。原生库及插件位于包内
   `maafw/`，`MaaAgentBinary` 位于 `maafw/MaaAgentBinary/`；agent 同样复用这份库，不携带第二套。
