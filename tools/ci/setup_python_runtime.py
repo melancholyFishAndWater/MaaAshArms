@@ -618,7 +618,7 @@ def self_check(exe: Path, dest: Path, platform: str) -> None:
 def guard_dest(dest: Path) -> None:
     """第一步就是清空 --dest，这里挡住"把仓库或它的上层当 --dest"的误传。
 
-    仓库内只允许 `--dest` 落在 `.python-runtime*`（发布包用运行时目录）或 `temp/` 下，
+    仓库内只允许 `--dest` 落在 `.python-runtime*`（发布包用运行时目录）或 `temp/` 的子目录下，
     其余目录（源码、`.git`、`scripts`、`.agents` 等）一律拒绝。
     """
     resolved = dest.resolve()
@@ -632,11 +632,11 @@ def guard_dest(dest: Path) -> None:
         parts = resolved.relative_to(repo_root).parts
         allowed = bool(parts) and (
             parts[0].casefold().startswith(".python-runtime")
-            or parts[0].casefold() == "temp"
+            or (len(parts) >= 2 and parts[0].casefold() == "temp")
         )
         if not allowed:
             raise SetupError(
-                f"--dest 只允许仓库的 .python-runtime* 或 temp/ 下（或仓库外）：{resolved}"
+                f"--dest 只允许仓库的 .python-runtime* 或 temp/ 的子目录（或仓库外）：{resolved}"
             )
 
 
