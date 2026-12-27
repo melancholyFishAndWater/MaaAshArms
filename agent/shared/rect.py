@@ -8,13 +8,18 @@
 共享件被顶层模块与 shared/ 内的模块同时消费，写 `shared.rect` 会另起一份模块对象。
 """
 
-from maa.context import RecognitionDetail
 from maa.define import Rect
+from maa.agent.agent_server import AgentServer
+from maa.context import NotificationType, RecognitionDetail
+from maa.tasker import TaskerEventSink
+
+from agentlog import log
 
 # 默认hit box 仅用于不需要坐标的节点
 DEFAULT_HIT_BOX = [0] * 4
 
 
+# 快速计算偏移量
 def offset(
     arr1: tuple[int, int, int, int] | Rect, arr2: tuple[int, int, int, int] | Rect
 ) -> tuple[int, int, int, int]:
@@ -37,6 +42,7 @@ def offset(
     )
 
 
+# 将 Rect 或列表转换为长度为 4 的元组
 def to_tuple(arr: Rect | list[int]) -> tuple[int, int, int, int]:
     """
     将 Rect 或一段长度至少为 4 的列表转换为长度为 4 的元组。
@@ -50,5 +56,54 @@ def to_tuple(arr: Rect | list[int]) -> tuple[int, int, int, int]:
     return (arr[0], arr[1], arr[2], arr[3])
 
 
+# 快速判断识别结果是否命中
 def is_hit(detail: RecognitionDetail | None) -> bool:
     return detail is not None and detail.hit
+
+
+class BaseValues:
+    __instances = {}
+
+    def __new__(cls, entry_: str | None = None):
+        """
+        注册一个 TaskerEventSink, 监听指定 entry 的识别失败事件
+        若 entry_ 为 None, 则监听所有 entry 的识别失败事件
+
+        Args:
+            entry_ (str | None, optional): 绑定的任务名，只有第一次绑定生效. Defaults to None.
+        """
+
+        if cls not in cls.__instances:
+            instance = super().__new__(cls)
+            cls.__instances[cls] = instance
+
+            class t(TaskerEventSink):
+                def on_tasker_task(self, tasker, noti_type, detail) -> None:
+                    if noti_type == NotificationType.Failed and (
+                        detail.entry == entry_ or entry_ is None
+                    ):
+                        cls.log()
+
+            AgentServer.add_tasker_sink(t())
+        elif entry_ is not None:
+            log.ferror(f"{cls.__name__} 尝试绑定任务 {entry_} 失败")
+        return cls.__instances[cls]
+
+    @classmethod
+    def __static_vars(cls):
+        """快速获取类的所有静态变量，排除内部变量和实例变量"""
+        d = {}
+        for k in reversed(cls.__mro__):  # cls 是子类时，MRO 含子类
+            d.update(vars(k))
+        return {
+            k: v
+            for k, v in d.items()
+            if not k.startswith("_")
+            and not callable(v)
+            and not isinstance(v, (classmethod, staticmethod, property))
+        }
+
+    @classmethod
+    def log(cls):
+        """快速 debug 类的所有静态变量"""
+        log.debug(f"{cls.__static_vars()}")
