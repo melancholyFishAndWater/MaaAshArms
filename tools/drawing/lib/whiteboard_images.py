@@ -167,6 +167,9 @@ def main() -> int:
     )
     scan_dir = (vault_root / args.dir).resolve()
 
+    if not scan_dir.is_relative_to(vault_root):
+        print(f"扫描目录必须位于 vault root 内：{scan_dir}", file=sys.stderr)
+        return 2
     if not scan_dir.is_dir():
         print(f"scan dir not found: {scan_dir}")
         return 1
