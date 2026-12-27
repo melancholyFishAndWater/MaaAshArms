@@ -4,7 +4,7 @@
 含每日一次模块
 """
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from copy import deepcopy
 import json
 import os
@@ -210,7 +210,7 @@ class Store(Generic[JSON_VAR]):
             log.warn(f"持久化数据失败 err={e!r}")
 
 
-class Date(Generic[JSON_VAR]):
+class Date(ABC, Generic[JSON_VAR]):
     def __init__(
         self,
         state: str,

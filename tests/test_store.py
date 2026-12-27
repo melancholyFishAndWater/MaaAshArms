@@ -1,4 +1,5 @@
 """第一层：持久化与日期门控的业务契约，不断言框架调用时机。"""
+import inspect
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -68,6 +69,12 @@ def test_store_failed_replace_restores_value_and_cleans_temp(data_dir, monkeypat
     assert value.value is True
     assert store.Store[bool]("state.json", lambda: False).value is True
     assert list(data_dir.glob("*.tmp")) == []
+
+
+def test_date_is_abstract_base(data_dir):
+    assert inspect.isabstract(store.Date)
+    with pytest.raises(TypeError):
+        store.Date[bool]("date.json", False, "测试")
 
 
 def test_date_roundtrip_and_daily_cross_day_reset(data_dir, clock):
