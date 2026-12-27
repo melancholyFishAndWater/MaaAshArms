@@ -255,11 +255,15 @@ class TrainGetRewardSuccessAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        # 1) 获取同名路线
-        first = next(
-            (i for i in train.train_list if i.route == train.current_info_name),
-            None,
-        )
+        # # 1) 获取同名路线
+        # first = next(
+        #     (i for i in train.train_list if i.route == train.current_info_name),
+        #     None,
+        # )
+
+        # 1) 获取第一个可领取路线
+        # XXX 因为此时 current_info_name 被清空了，进入领取状态是模板直接匹配的
+        first = next((i for i in train.train_list if i.status == "rewardable"), None)
 
         # 2) 校验和更新
         if first is None:
@@ -453,6 +457,7 @@ class TrainProbeStatusReco(CustomRecognition):
 
 # ----- 接取页面 -----
 
+
 # 返回目标STATION
 @AgentServer.custom_recognition("TrainEnterFormationReco")
 class TrainEnterFormationReco(CustomRecognition):
@@ -473,10 +478,14 @@ class TrainEnterFormationReco(CustomRecognition):
             and train.targets[train.current_info_name]
         ):
             target_numbers: list[int] = train.targets[train.current_info_name]
-            log.debug(f"{node_name} 使用候选 {train.current_info_name}: {target_numbers}")
+            log.debug(
+                f"{node_name} 使用候选 {train.current_info_name}: {target_numbers}"
+            )
         else:
             target_numbers: list[int] = [_ROUTE[train.current_info_name]]
-            log.debug(f"{node_name} 使用备用 {train.current_info_name}: {target_numbers}")
+            log.debug(
+                f"{node_name} 使用备用 {train.current_info_name}: {target_numbers}"
+            )
 
         # 1) 切分：拿到每张卡片的 (屏幕坐标 box, 黑字抹除后的灰度切图)
         crops = extract_station_digits(argv.image)
@@ -776,6 +785,7 @@ class TrainProbeAcceptInfoButtonReco(CustomRecognition):
 
 
 # ----- 移动路线列表 -----
+
 
 # 识别并修改移动方向
 @AgentServer.custom_recognition("TrainInfoMoverReco")
