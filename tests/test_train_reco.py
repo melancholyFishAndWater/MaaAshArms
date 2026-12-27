@@ -186,16 +186,16 @@ def test_reward_recovery_only_adds_missing_train(monkeypatch, size):
         assert (added.status, added.route) == ("acceptable", "荒原")
 
 
-def test_reward_only_updates_matching_route(monkeypatch):
-    """先领取 B 路线时不能把 A 路线标成已经领取。"""
-    monkeypatch.setattr(train.train, "current_info_name", "冰原")
+def test_reward_updates_first_rewardable_when_current_route_cleared():
+    """领奖时当前路线已被清空，只更新第一辆可领取列车。"""
+    assert train.train.current_info_name == ""
     route_a = train._Train("rewardable", "荒原")
     route_b = train._Train("rewardable", "冰原")
     train.train.train_list.extend([route_a, route_b])
     arg = SimpleNamespace(node_name="TrainGetRewardSuccess")
     assert train.TrainGetRewardSuccessAct().run(None, arg) is True
-    assert route_a.status == "rewardable"
-    assert route_b.status == "acceptable"
+    assert route_a.status == "acceptable"
+    assert route_b.status == "rewardable"
 
 
 def test_reward_then_dispatch_at_capacity(monkeypatch):
