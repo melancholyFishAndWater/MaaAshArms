@@ -22,9 +22,6 @@
                     "pipeline_override": {
                         "ShopBranchReward": {
                             "enabled": true
-                        },
-                        "ShopEnterHome": {
-                            "enabled": true
                         }
                     },
                     "option": [

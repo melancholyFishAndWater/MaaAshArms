@@ -44,7 +44,6 @@
     "ShopEnterHome": {
         "desc": "领取采购中心奖励",
         "max_hit": 10,
-        "enabled": false, // INFO 测试时要注释掉
         "recognition": "And",
         "all_of": [
             "ShopProbeHomeButton"
