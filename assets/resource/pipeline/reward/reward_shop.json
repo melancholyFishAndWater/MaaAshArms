@@ -33,7 +33,7 @@
             "ShopEnterHome"
         ]
     },
-    /* -------------------- 动作-每日一次 -------------------- */
+    // 每日一次（供 ShopBranchReward 引用）
     "ShopProbeDaily": {
         "desc": "[end] 每日一次",
         "recognition": "Custom",
