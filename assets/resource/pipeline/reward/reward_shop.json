@@ -23,6 +23,7 @@
     "ShopBranchReward": {
         "desc": "[once][jp] 领取作战企划室奖励",
         "max_hit": 1,
+        "enabled": false, // INFO 需在任务选项里勾选「采购中心」后启用
         "recognition": "And",
         "all_of": [
             "ShopProbeHomeButton"
@@ -162,7 +163,8 @@
     },
     /* -------------------- 动作-进入购买页面 -------------------- */
     "ShopEnterBattleFree": {
-        "desc": "[jp] 进入免费礼包购买确认页面",
+        "desc": "[jp][max] 进入免费礼包购买确认页面",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "ShopProbeBattleFreeText"
@@ -176,7 +178,8 @@
         ]
     },
     "ShopClickBattleFree": {
-        "desc": "[jp] 点击免费礼包",
+        "desc": "[jp][max] 点击免费礼包",
+        "max_hit": 10,
         "recognition": "And",
         "all_of": [
             "ShopProbeBattleFreeText"

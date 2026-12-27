@@ -20,6 +20,9 @@
                     "name": "shop",
                     "label": "采购中心",
                     "pipeline_override": {
+                        "ShopBranchReward": {
+                            "enabled": true
+                        },
                         "ShopEnterHome": {
                             "enabled": true
                         }
