@@ -125,7 +125,7 @@ class TrainingProbeStatusReco(CustomRecognition):
             }
             ov_r2 = context.override_pipeline(dic)
             if not ov_r2:
-                log.warn(f"更新训练所每日状态失败")
+                log.warn("更新训练所每日状态失败")
 
         return DEFAULT_HIT_BOX
 

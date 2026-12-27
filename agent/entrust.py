@@ -441,7 +441,7 @@ class EntrustClickSwitchChapterReco(CustomRecognition):
                 log.debug(f"{node_name} 识别当前章节是否完成失败")
             elif not ocr_r2.hit:
                 log.warn(
-                    f"当前章节未完成 无法前往下一章 请确保大关名字输入正确 任务结束"
+                    "当前章节未完成 无法前往下一章 请确保大关名字输入正确 任务结束"
                 )
                 context.run_action_direct(JActionType.StopTask, JStopTask())
                 return

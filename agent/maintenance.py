@@ -5,9 +5,9 @@
 """
 
 from maa.agent.agent_server import AgentServer
-from maa.context import Context, Rect
+from maa.context import Context
 from maa.custom_recognition import CustomRecognition
-from maa.pipeline import JRecognitionType, JTemplateMatch
+from maa.pipeline import JTemplateMatch
 
 from agentlog import log
 from direct import template

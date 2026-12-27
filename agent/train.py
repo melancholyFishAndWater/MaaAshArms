@@ -410,7 +410,7 @@ class TrainProbeStatusReco(CustomRecognition):
             log.debug(f"{node_name} 识别已抵达列车失败")
 
         # 补充未出发列车
-        for i in range(max_ - len(_train_list)):
+        for _ in range(max_ - len(_train_list)):
             _train_list.append(_Train("acceptable", "unknown"))
 
         # 获取识别结果

@@ -522,7 +522,7 @@ class FactoryCheckTaskEndReco(CustomRecognition):
         # 全部忙碌 结束
         if len(_global_build_items) >= 3:
             if all((i.get_state(context) == "building" for i in _global_build_items)):
-                log.info(f"全部建造槽位处于忙碌，任务结束")
+                log.info("全部建造槽位处于忙碌，任务结束")
                 return DEFAULT_HIT_BOX
 
 

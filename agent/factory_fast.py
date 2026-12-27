@@ -1,12 +1,11 @@
-import factory
-from typing import Any
-from numpy import ndarray, dtype
+# 导入 factory 触发其自定义识别/动作的装饰器注册；本模块不直接引用该名字。
+import factory  # noqa: F401
 
 from maa.agent.agent_server import AgentServer
-from maa.pipeline import JTemplateMatch, JOCR
+from maa.pipeline import JOCR
 from maa.custom_recognition import CustomRecognition
 from maa.custom_action import CustomAction
-from maa.context import Context, JRecognitionType, Rect
+from maa.context import Context, JRecognitionType
 from rect import DEFAULT_HIT_BOX
 
 

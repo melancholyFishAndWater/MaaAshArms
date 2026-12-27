@@ -26,7 +26,7 @@ def ocr(context: Context, jocr: JOCR, image: ndarray) -> Optional[OCRResult]:
     """
     detail = context.run_recognition_direct(JRecognitionType.OCR, jocr, image)
     if detail is None or not detail.hit:
-        log.debug(f"OCR失败")
+        log.debug("OCR失败")
         return None
     best = detail.best_result
     assert type(best) == OCRResult
@@ -49,7 +49,7 @@ def template(
     """
     detail = context.run_recognition_direct(JRecognitionType.TemplateMatch, jtm, image)
     if detail is None or not detail.hit:
-        log.debug(f"模板匹配失败")
+        log.debug("模板匹配失败")
         return None
     best = detail.best_result
     assert type(best) == TemplateMatchResult
