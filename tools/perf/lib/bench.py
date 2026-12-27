@@ -595,13 +595,16 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         if args.work_dir
         else REPO_ROOT / "temp" / "perf" / f"{datetime.now():%Y%m%d-%H%M%S}-{os.getpid()}"
     )
-    for target in (args.log_file, str(work)):
-        if not target or target == "none":
-            continue
-        problem = output_error(target, [])
+    # `none` 只关闭工具日志；工作目录即使叫 none 也照常受产物路径保护。
+    if args.log_file and args.log_file.casefold() != "none":
+        problem = output_error(args.log_file, [])
         if problem:
             log.error(problem)
             return 2
+    problem = output_error(str(work), [])
+    if problem:
+        log.error(problem)
+        return 2
 
     _, log_path = configure_tool_logging(
         "perf", log_file=args.log_file, level=args.log_level

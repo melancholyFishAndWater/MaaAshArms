@@ -285,9 +285,10 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         log.error("没有找到日志：%s", "、".join(args.logs) or str(DEFAULT_LOG_DIR))
         return 2
     # 产物与工具日志都先过路径保护，再配置日志：`--log-file` 也受保护，不能
-    # 追加写进输入日志 / debug 目录 / pipeline 定义。
-    for target in (args.json, args.log_file):
-        if not target or target.casefold() in ("", "none"):
+    # 追加写进输入日志 / debug 目录 / pipeline 定义。`none` 只关闭工具日志，
+    # 对 `--json` 来说只是普通文件名。
+    for target, is_log in ((args.json, False), (args.log_file, True)):
+        if not target or (is_log and target.casefold() in ("", "none")):
             continue
         problem = output_error(target, found)
         if problem:
