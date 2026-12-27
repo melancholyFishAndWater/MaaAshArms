@@ -231,20 +231,18 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
     )
     ap.add_argument(
         "--vision",
-        nargs="+",
-        action="extend",
+        action="append",
         default=None,
-        help="vision 目录，或 MFA 导出包（zip / 多个 archive-partNN.zip），或它们的父目录（如 debug/）；"
+        help="vision 目录，或 MFA 导出包（zip / 目录里的多个 archive-partNN.zip），或它们的父目录（如 debug/）；"
         "**默认取日志同目录的 `vision/`**（本地 debug/ 旁边就有），不想要画面用 --no-thumbs；"
-        "可一次给多个目录或归档",
+        "可重复给本选项，每次一个路径",
     )
     ap.add_argument(
         "--on-error",
         dest="on_error",
-        nargs="+",
-        action="extend",
+        action="append",
         default=None,
-        help="on_error 目录或导出包（可选，可给多个；默认取**日志同目录**的 `on_error/`，没有才退到 "
+        help="on_error 目录或导出包（可选；可重复给本选项，每次一个路径；默认取**日志同目录**的 `on_error/`，没有才退到 "
         "--vision 同级的那个）：给超时/失败框贴现场图。给了 `--vision` 却没给本参数时，"
         "不会因为默认值把 --vision 指到别处的那份盖掉",
     )
