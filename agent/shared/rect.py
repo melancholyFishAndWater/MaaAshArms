@@ -8,6 +8,8 @@
 共享件被顶层模块与 shared/ 内的模块同时消费，写 `shared.rect` 会另起一份模块对象。
 """
 
+from copy import deepcopy
+
 from maa.define import Rect
 from maa.agent.agent_server import AgentServer
 from maa.context import NotificationType, RecognitionDetail
@@ -62,6 +64,12 @@ def is_hit(detail: RecognitionDetail | None) -> bool:
 
 
 class BaseValues:
+    """任务值对象的基类。
+
+    子类用公共字段标注和类默认值描述可重置状态；首次创建单例时，这些默认值会
+    复制为实例字段，后续读写都落在实例上。`log()` 输出当前实例的字段。
+    """
+
     __instances = {}
 
     def __new__(cls, entry_: str | None = None):
@@ -76,6 +84,11 @@ class BaseValues:
         if cls not in cls.__instances:
             instance = super().__new__(cls)
             cls.__instances[cls] = instance
+            for base in reversed(cls.__mro__):
+                for name in getattr(base, "__annotations__", {}):
+                    if name.startswith("_") or name not in vars(base):
+                        continue
+                    setattr(instance, name, deepcopy(vars(base)[name]))
 
             class t(TaskerEventSink):
                 def on_tasker_task(self, tasker, noti_type, detail) -> None:
@@ -90,20 +103,6 @@ class BaseValues:
         return cls.__instances[cls]
 
     @classmethod
-    def __static_vars(cls):
-        """快速获取类的所有静态变量，排除内部变量和实例变量"""
-        d = {}
-        for k in reversed(cls.__mro__):  # cls 是子类时，MRO 含子类
-            d.update(vars(k))
-        return {
-            k: v
-            for k, v in d.items()
-            if not k.startswith("_")
-            and not callable(v)
-            and not isinstance(v, (classmethod, staticmethod, property))
-        }
-
-    @classmethod
     def log(cls):
-        """快速 debug 类的所有静态变量"""
-        log.debug(f"{cls.__static_vars()}")
+        """debug 输出当前实例的字段"""
+        log.debug(f"{vars(cls.__instances[cls])}")
