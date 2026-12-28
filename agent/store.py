@@ -424,9 +424,9 @@ class FactoryStopDailyReco(CustomRecognition):
 
         # 若启用每日一次，则将今日建造次数写入
         if _factory.is_enable(argv):
-            factory.built_times = _factory.get_value()
+            factory.values.built_times = _factory.get_value()
         else:
-            factory.built_times = 0
+            factory.values.built_times = 0
         return r
 
 
@@ -435,7 +435,7 @@ class FactoryDailyUpdateAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        return _factory.act(argv, factory.built_times)
+        return _factory.act(argv, factory.values.built_times)
 
 
 # ----- 训练所 -----

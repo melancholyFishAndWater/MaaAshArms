@@ -17,21 +17,26 @@ from maa.pipeline import JTemplateMatch, JOCR, JColorMatch
 from agentlog import log
 from direct import ocr, template
 from params import parse_params
-from rect import DEFAULT_HIT_BOX, offset, to_tuple
+from rect import DEFAULT_HIT_BOX, offset, to_tuple, BaseValues
 
 # 建造数量间隔
 BUILD_NUMBER_INTERVAL = 75
 
-# 建造数
-_build_number: int = 1
-# 本次任务建造过的次数/今日次数(启用每日一次时) 在 store 中初始化
-built_times: int = 0
-# 总建造对象列表
-_global_build_items: list["_BuildItem"] = []
-# 将被领取的对象
-_will_be_rewarded_item: Optional["_BuildItem"] = None
-# 最新选择建造数量 的命中框
-_choose_number_hit_box: Optional[tuple[int, int, int, int]] = None
+
+class _Values(BaseValues):
+    # 建造数
+    build_number: int = 1
+    # 本次任务建造过的次数/今日次数(启用每日一次时) 在 store 中初始化
+    built_times: int = 0
+    # 总建造对象列表
+    global_build_items: list["_BuildItem"] = []
+    # 将被领取的对象
+    will_be_rewarded_item: Optional["_BuildItem"] = None
+    # 最新选择建造数量 的命中框
+    choose_number_hit_box: Optional[tuple[int, int, int, int]] = None
+
+
+values = _Values("TaskFactory")
 
 
 class _BuildItem:
@@ -346,16 +351,16 @@ def _get_build_items_now(context: Context, image: np.ndarray) -> list[_BuildItem
 
     # 3.1) 初始化临时表 行为当前建造对象列表，列为全局建造对象列表
     temp_table = np.zeros(
-        (len(build_items), len(_global_build_items)),
+        (len(build_items), len(values.global_build_items)),
         dtype=np.bool_,
     )
     # 3.2) 标记全局建造对象列是否已被使用
-    temp_col_used = np.zeros(len(_global_build_items), dtype=np.bool_)
+    temp_col_used = np.zeros(len(values.global_build_items), dtype=np.bool_)
 
     # 4.1) 反转行遍历 减少重复匹配的可能性
     for i, item in enumerate(reversed(build_items)):
         # 反转列遍历
-        for j, global_item in enumerate(reversed(_global_build_items)):
+        for j, global_item in enumerate(reversed(values.global_build_items)):
             # 若当前列已有匹配，跳过
             if temp_col_used[j]:
                 continue
@@ -375,17 +380,19 @@ def _get_build_items_now(context: Context, image: np.ndarray) -> list[_BuildItem
         if not temp_table[i].any():
             new_item = _BuildItem(item.box, item.image)
             new_item.update(item)
-            _global_build_items.append(new_item)
+            values.global_build_items.append(new_item)
         # 存在 更新新对象 保留特殊变量
         else:
             j = np.argmax(temp_table[i])
-            global_item = _global_build_items[j]
+            global_item = values.global_build_items[j]
             global_item.update(item)
 
     # 6) log
     log.debug("获取建造对象列表: " + ", ".join([f"{i}" for i in build_items]))
     log.debug(
-        "当前全局建造对象列表: " + ", ".join([f"{i}" for i in _global_build_items])
+        "当前全局建造对象列表: " + ", ".join(
+            [f"{i}" for i in values.global_build_items]
+        )
     )
     return build_items
 
@@ -399,11 +406,10 @@ class FactoryInitAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        global _build_number, _global_build_items, _choose_number_hit_box, _will_be_rewarded_item
-        _build_number = 1
-        _global_build_items.clear()
-        _choose_number_hit_box = None
-        _will_be_rewarded_item = None
+        values.build_number = 1
+        values.global_build_items.clear()
+        values.choose_number_hit_box = None
+        values.will_be_rewarded_item = None
         return True
 
 
@@ -430,7 +436,12 @@ class FactoryClickRewardReco(CustomRecognition):
         log.debug(f"{argv.node_name} 找到可领取的建造对象: {item}")
 
         global_item = next(
-            (i for i in _global_build_items if i.is_same_to(context, item)), None
+            (
+                i
+                for i in values.global_build_items
+                if i.is_same_to(context, item)
+            ),
+            None,
         )
         if global_item is None:
             log.debug(
@@ -440,8 +451,7 @@ class FactoryClickRewardReco(CustomRecognition):
         log.debug(f"{argv.node_name} 找到全局建造对象: {global_item}")
 
         # 给 FactoryGetRewardNextAct 用
-        global _will_be_rewarded_item
-        _will_be_rewarded_item = global_item
+        values.will_be_rewarded_item = global_item
 
         return item.box
 
@@ -515,13 +525,15 @@ class FactoryCheckTaskEndReco(CustomRecognition):
         max_build_times = self.get_max_build_times(argv)
 
         # 满足建造次数 结束
-        if built_times >= max_build_times:
+        if values.built_times >= max_build_times:
             log.info("达到建造次数，任务结束")
             return DEFAULT_HIT_BOX
 
         # 全部忙碌 结束
-        if len(_global_build_items) >= 3:
-            if all((i.get_state(context) == "building" for i in _global_build_items)):
+        if len(values.global_build_items) >= 3:
+            if all(
+                (i.get_state(context) == "building" for i in values.global_build_items)
+            ):
                 log.info("全部建造槽位处于忙碌，任务结束")
                 return DEFAULT_HIT_BOX
 
@@ -570,9 +582,8 @@ class FactoryChooseNumberReco(CustomRecognition):
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> tuple[int, int, int, int] | None:
         # 获取变量
-        global _build_number, _choose_number_hit_box
-        _build_number = self.get_build_number(argv)
-        _choose_number_hit_box = None
+        values.build_number = self.get_build_number(argv)
+        values.choose_number_hit_box = None
 
         # 2) 建造列表
         build_items = _get_build_items_now(context, argv.image)
@@ -592,10 +603,15 @@ class FactoryChooseNumberReco(CustomRecognition):
             return None
 
         # 4) 计算点击位置并返回
-        OFFSET = ((_build_number - 1) * BUILD_NUMBER_INTERVAL + -900, 150, -13, -15)
+        OFFSET = (
+            (values.build_number - 1) * BUILD_NUMBER_INTERVAL + -900,
+            150,
+            -13,
+            -15,
+        )
         BOX = choose_build.box
-        _choose_number_hit_box = offset(BOX, OFFSET)
-        return _choose_number_hit_box
+        values.choose_number_hit_box = offset(BOX, OFFSET)
+        return values.choose_number_hit_box
 
 
 # 若满足条件 返回建造按钮区域
@@ -635,7 +651,7 @@ class FactoryClickStartReco(CustomRecognition):
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> tuple[int, int, int, int] | None:
         # 1) 获取建造数
-        number_box = _choose_number_hit_box
+        number_box = values.choose_number_hit_box
         if number_box is None:
             return None
 
@@ -650,7 +666,7 @@ class FactoryClickStartReco(CustomRecognition):
             return None
 
         # 3) 条件识别下一个位点
-        if _build_number < 10:
+        if values.build_number < 10:
             NEXT_OFFSET = (BUILD_NUMBER_INTERVAL, 0, 0, 0)
             NEXT_BOX = offset(FIRST_BOX, NEXT_OFFSET)
             next_result = self.build_template(context, argv, NEXT_BOX)
@@ -687,9 +703,8 @@ class FactoryChooseStartSuccessAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        global built_times
-        built_times += 1
-        log.debug(f"{argv.node_name} 建造成功。任务: {built_times}")
+        values.built_times += 1
+        log.debug(f"{argv.node_name} 建造成功。任务: {values.built_times}")
         return True
 
 
@@ -699,10 +714,9 @@ class FactoryClickRewardEndAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        global _will_be_rewarded_item
-        if _will_be_rewarded_item is not None:
-            _global_build_items.remove(_will_be_rewarded_item)
-            _will_be_rewarded_item = None
+        if values.will_be_rewarded_item is not None:
+            values.global_build_items.remove(values.will_be_rewarded_item)
+            values.will_be_rewarded_item = None
         else:
             log.debug(f"{argv.node_name} 没有要领取的建造对象")
         return True

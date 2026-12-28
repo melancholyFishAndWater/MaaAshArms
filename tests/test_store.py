@@ -131,9 +131,9 @@ def test_daily_gate_uses_custom_completion_policy(data_dir):
 def test_factory_gate_uses_current_count(data_dir, monkeypatch):
     daily = store.Daily[int]("factory.json", 0, "订单工厂")
     monkeypatch.setattr(store, "_factory", daily)
-    monkeypatch.setattr(store.factory, "built_times", 0)
+    monkeypatch.setattr(store.factory.values, "built_times", 0)
     argv = SimpleNamespace(node_name="FactoryStopDailyReco", custom_recognition_param=None)
     daily.act(argv, 2)
     ctx = SimpleNamespace(override_pipeline=lambda patch: True)
     assert store.FactoryStopDailyReco().analyze(ctx, argv) is None
-    assert store.factory.built_times == 2
+    assert store.factory.values.built_times == 2
