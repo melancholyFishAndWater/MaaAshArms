@@ -114,10 +114,10 @@
         "method": 10001,
         "threshold": 0.9,
         "roi": [
-            859,
-            553,
-            230,
-            63
+            843,
+            575,
+            108,
+            24
         ],
         "action": "Click",
         "post_wait_freezes": 1000,
