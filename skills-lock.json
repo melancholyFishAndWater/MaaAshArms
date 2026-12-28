@@ -21,6 +21,13 @@
       "source": "Windsland52/MaaTutorial",
       "sourceType": "github"
     },
+    "maafw-live": {
+      "commit": "7eaf2e6d2319d25c5ea31fd75d68c36c30311fb3",
+      "computedHash": "0b93ef62275d6f2e011a4e65476f137157feefea2699972c3931d01ddd2fb6d1",
+      "skillPath": "skills/maafw-live/SKILL.md",
+      "source": "Windsland52/maafw-live",
+      "sourceType": "github"
+    },
     "maafw-pipeline": {
       "commit": "7097f48b110b2624add4a41e9216e031a342369a",
       "computedHash": "52c8ea30395295440215a2a428ad25b7d29fe91e04c53f4ab375a495cf331e42",
