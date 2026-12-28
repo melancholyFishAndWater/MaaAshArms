@@ -475,3 +475,7 @@ AGENTS.md
 pytest-cache-files-*
 tests/.store-tmp
 .firecrawl/*
+
+# AshPilot local research prototype (not tracked until explicitly approved)
+/research/
+/tests/test_ashpilot_*.py
