@@ -442,7 +442,9 @@ class FactoryDailyUpdateAct(CustomAction):
 
 
 def _training_func(x: list[str]) -> bool:
-    return len(x) > 0 and all(i in x for i in battle_training.battle_targets.keys())
+    return len(x) > 0 and all(
+        i in x for i in battle_training.values.battle_targets.keys()
+    )
 
 
 def _training_targets_from_init(context: Context) -> dict[str, str]:
@@ -464,8 +466,8 @@ class TrainingStopDailyReco(CustomRecognition):
         if not targets:
             # 未配置目标时不按空集合做全称判断，避免误停
             return None
-        battle_training.battle_targets.clear()
-        battle_training.battle_targets.update(targets)
+        battle_training.values.battle_targets.clear()
+        battle_training.values.battle_targets.update(targets)
         return _training.reco(context, argv, func=_training_func)
 
 
