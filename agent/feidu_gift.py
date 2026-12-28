@@ -6,8 +6,21 @@ from maa.context import Context, OCRResult
 from maa.pipeline import JOCR
 
 from agentlog import log
-from rect import DEFAULT_HIT_BOX, to_tuple
+from rect import DEFAULT_HIT_BOX, to_tuple, BaseValues
 from direct import ocr
+
+
+class _Values(BaseValues):
+    # reco_id: 礼物变化数量
+    diff_gift_count: dict[int, int] = {}
+    # reco_id: 初始礼物数量
+    org_gift_count: dict[int, int] = {}
+    # 当前任务 id
+    current_task_id: int | None = None
+
+
+values = _Values("TaskGift")
+
 
 # ---------- reco ----------
 
@@ -15,15 +28,6 @@ from direct import ocr
 # 识别礼物数量。若识别到的礼物数量差值大于等于3，则认为送完了，然后返回 box
 @AgentServer.custom_recognition("GiftBranchFinishReco")
 class GiftBranchFinishReco(CustomRecognition):
-    # reco_id: 礼物变化数量
-    __diff_gift_count: dict[int, int] = {}
-
-    # reco_id: 初始礼物数量
-    __org_gift_count: dict[int, int] = {}
-
-    # 当前任务id
-    __current_task_id: int | None = None
-
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> list[int] | None:
@@ -44,17 +48,17 @@ class GiftBranchFinishReco(CustomRecognition):
         # 2) 准备变量
         task_id = argv.task_detail.task_id
         reco_id = d.recognition.reco_id
-        diff_gift_count = self.__diff_gift_count
-        org_gift_count = self.__org_gift_count
+        diff_gift_count = values.diff_gift_count
+        org_gift_count = values.org_gift_count
 
         # 3) 如果当前任务id不等于上一次的任务id 则清空字典
-        if self.__current_task_id != task_id:
-            self.__current_task_id = task_id
+        if values.current_task_id != task_id:
+            values.current_task_id = task_id
             diff_gift_count.clear()
             org_gift_count.clear()
 
         # 4.1) 如果没有原始礼物数字则 ocr
-        if reco_id not in self.__org_gift_count:
+        if reco_id not in org_gift_count:
             # 4.2) 类型校验
             if not type(d.recognition.best_result) == OCRResult:
                 log.ferror(
@@ -77,7 +81,7 @@ class GiftBranchFinishReco(CustomRecognition):
                     f"{argv.node_name} OCR 识别的礼物数量为负数 org_number={org_number}"
                 )
                 return None
-            self.__org_gift_count[reco_id] = org_number
+            org_gift_count[reco_id] = org_number
 
         # 5) 基于当时 box 获取现在的礼物数量
         r = ocr(
@@ -120,12 +124,12 @@ class GiftBranchFinishReco(CustomRecognition):
                 )
 
         # 9) 判断值
-        diff_sum = sum(self.__diff_gift_count.values())
+        diff_sum = sum(values.diff_gift_count.values())
         if diff_sum >= 3:
             log.debug(
                 f"{argv.node_name} 节点 OCR 识别的礼物数量差值大于等于3 diff_sum={diff_sum}"
             )
-            self.__current_task_id = None
+            values.current_task_id = None
             return DEFAULT_HIT_BOX
 
         return None
