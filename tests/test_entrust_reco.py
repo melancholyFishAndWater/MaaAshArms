@@ -81,7 +81,7 @@ def test_new_dispatch_moves_window_forward():
 class _FakeCtx:
     """`EntrustProbeTouchMaxReco` 用到的两个入口：`run_action` 与 `override_pipeline`。
 
-    用真类而不是 `SimpleNamespace`：`_number == 0` 那条分支走 `override_pipeline`
+    用真类而不是 `SimpleNamespace`：`number == 0` 那条分支走 `override_pipeline`
     （把本节点的 `next` 覆写成 `BaseTaskStopError`），`SimpleNamespace` 没有这个方法，
     用例会假红（`AttributeError: 'types.SimpleNamespace' object has no attribute
     'override_pipeline'`）。
@@ -113,7 +113,7 @@ def test_touch_max_reco_stops_on_zero(monkeypatch):
     """实际委派数为 0 属不该出现的状态：覆写本节点 next 指向 BaseTaskStopError，命中一次收口。"""
     ctx = _touch_max_ctx()
     _patch_ocr(monkeypatch)
-    monkeypatch.setattr(entrust, "_number", 0)
+    monkeypatch.setattr(entrust.values, "number", 0)
 
     assert (
         entrust.EntrustProbeTouchMaxReco().analyze(
@@ -128,9 +128,9 @@ def test_touch_max_reco_stops_on_zero(monkeypatch):
 def test_touch_max_reco_hits_when_full(monkeypatch):
     ctx = _touch_max_ctx()
     _patch_ocr(monkeypatch)
-    monkeypatch.setattr(entrust, "_number", 5)
-    monkeypatch.setattr(entrust, "_max", 20)
-    monkeypatch.setattr(entrust, "_times", 20)
+    monkeypatch.setattr(entrust.values, "number", 5)
+    monkeypatch.setattr(entrust.values, "max", 20)
+    monkeypatch.setattr(entrust.values, "times", 20)
 
     assert (
         entrust.EntrustProbeTouchMaxReco().analyze(
@@ -145,9 +145,9 @@ def test_touch_max_reco_hits_when_full(monkeypatch):
 def test_touch_max_reco_waits_when_not_full(monkeypatch):
     ctx = _touch_max_ctx()
     _patch_ocr(monkeypatch)
-    monkeypatch.setattr(entrust, "_number", 5)
-    monkeypatch.setattr(entrust, "_max", 20)
-    monkeypatch.setattr(entrust, "_times", 10)
+    monkeypatch.setattr(entrust.values, "number", 5)
+    monkeypatch.setattr(entrust.values, "max", 20)
+    monkeypatch.setattr(entrust.values, "times", 10)
 
     assert (
         entrust.EntrustProbeTouchMaxReco().analyze(

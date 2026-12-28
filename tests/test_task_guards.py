@@ -21,12 +21,13 @@ def test_fast_factory_propagates_result(monkeypatch, state):
 
 
 def test_entrust_init_resets_previous_direction(monkeypatch):
-    for name in ("stage_name", "target_chapter", "level", "_move"):
-        monkeypatch.setattr(entrust, name, getattr(entrust, name))
+    state = entrust.values
+    for name in ("stage_name", "target_chapter", "level", "move"):
+        monkeypatch.setattr(state, name, getattr(state, name))
     monkeypatch.setattr(entrust, "parse_attach", lambda *_: dict(stage_name="结晶废墟", level=5, times=1))
-    entrust._move = "BaseMoveLeft"
+    monkeypatch.setattr(state, "move", "BaseMoveLeft")
     assert entrust.EntrustInitAct().run(None, SimpleNamespace(node_name="EntrustInit"))
-    assert entrust._move == "BaseMoveRight"
+    assert state.move == "BaseMoveRight"
 
 
 @pytest.mark.parametrize("empty_x", [None, 666, 782, 898, 1014])

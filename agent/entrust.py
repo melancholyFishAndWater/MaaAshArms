@@ -17,7 +17,7 @@ from maa.pipeline import JOCR, JActionType, JStopTask, JOr
 
 from agentlog import log
 from params import parse_attach
-from rect import DEFAULT_HIT_BOX
+from rect import DEFAULT_HIT_BOX, BaseValues
 from store import Store
 
 # 总章节及其大关
@@ -33,18 +33,33 @@ CHAPTER: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 # 总章节名
 CHAPTER_NAMES: tuple[str, ...] = tuple(i[0] for i in CHAPTER)
-# 目标章节名
-target_chapter: str = "边境巡回篇·上"
-# 大关名
-stage_name: str = "结晶废墟"
-# 目标小关的数字
-level: int = 10
-# 配置的委派次数
-_times = 0
-# 实际目标委派次数
-_number = 0
-# 最大委派次数
-_max = 0
+# 章节名: 索引
+_CHAPTER_INDEX = {name: index for index, name in enumerate(CHAPTER_NAMES)}
+
+
+class _Values(BaseValues):
+    # 目标章节名
+    target_chapter: str = "边境巡回篇·上"
+    # 大关名
+    stage_name: str = "结晶废墟"
+    # 目标小关的数字
+    level: int = 10
+    # 配置的委派次数
+    times: int = 0
+    # 实际目标委派次数
+    number: int = 0
+    # 最大委派次数
+    max: int = 0
+    # 移动方向，默认右滑
+    move: Literal["BaseMoveRight", "BaseMoveLeft"] = "BaseMoveRight"
+    # 当前章节名
+    current_chapter_name: str = CHAPTER_NAMES[0]
+    # 上一次是否点击的是下一章
+    last_click_next: bool = False
+
+
+values = _Values("TaskEntrust")
+
 # 可领取奖励的时间
 _rewardable_by_timestamp: Store[str] = Store[str](
     "entrust_rewardable_by_timestamp", lambda: "0"
@@ -91,11 +106,10 @@ def get_ocr_level_times(
         Exception: 识别失败时抛出异常
     """
 
-    global _number, _max
     node_name = argv.node_name
 
     # 条件识别 今日剩余次数
-    if _number == 0 or _max == 0:
+    if values.number == 0 or values.max == 0:
         # 识别数字
         r = context.run_recognition_direct(
             JRecognitionType.OCR,
@@ -113,15 +127,21 @@ def get_ocr_level_times(
             raise Exception("剩余次数正则匹配失败")
 
         # 设置最大次数
-        _max = int(m.group(1))
-        if _times > 0:
-            _number = min(_times, _max)
+        values.max = int(m.group(1))
+        if values.times > 0:
+            values.number = min(values.times, values.max)
         else:
-            _number = _max
+            values.number = values.max
 
         # 覆写日志
         result = context.override_pipeline(
-            {node_name: {"focus": {"Node.Action.Succeeded": f"委派 {_number} 次"}}}
+            {
+                node_name: {
+                    "focus": {
+                        "Node.Action.Succeeded": f"委派 {values.number} 次"
+                    }
+                }
+            }
         )
         if not result:
             log.debug(f"{node_name} 覆写委派次数日志失败")
@@ -167,7 +187,7 @@ def get_difference_number(
         log.debug(f"{argv.node_name} 识别委派剩余次数失败")
         return
 
-    result = _number - int(r.text)
+    result = values.number - int(r.text)
     log.debug(f"{argv.node_name} 识别实际委派次数与当前画面派遣次数的差值: {result}")
     return result
 
@@ -185,7 +205,7 @@ class EntrustEnterStageReco(CustomRecognition):
 
         r = context.run_recognition_direct(
             JRecognitionType.OCR,
-            JOCR([stage_name], roi=(380, 127, 826, 447)),
+            JOCR([values.stage_name], roi=(380, 127, 826, 447)),
             image=argv.image,
         )
         if r is None or not r.hit:
@@ -215,7 +235,7 @@ class EntrustChooseLevelReco(CustomRecognition):
             if not m:
                 continue
 
-            if int(m.group(1)) == level:
+            if int(m.group(1)) == values.level:
                 log.debug(f"识别到匹配关卡数字: {i.box}")
                 return i.box
 
@@ -309,14 +329,14 @@ class EntrustProbeTouchMaxReco(CustomRecognition):
         if r is None:
             return
 
-        if _number == 0:
+        if values.number == 0:
             log.ferror(f"{argv.node_name} 错误 不可能出现的实际委派数字0 任务结束")
             context.override_pipeline(
                 {"EntrustBranchTouchMax": {"next": ["BaseTaskStopError"]}}
             )
             return DEFAULT_HIT_BOX
 
-        if _max <= _times:
+        if values.max <= values.times:
             return DEFAULT_HIT_BOX
 
 
@@ -328,7 +348,7 @@ class EntrustProbeStageTextReco(CustomRecognition):
     ) -> list[int] | None:
         r = context.run_recognition_direct(
             JRecognitionType.OCR,
-            JOCR([stage_name], roi=(808, 103, 207, 31)),
+            JOCR([values.stage_name], roi=(808, 103, 207, 31)),
             argv.image,
         )
         if r is None or not r.hit:
@@ -337,8 +357,11 @@ class EntrustProbeStageTextReco(CustomRecognition):
 
         for i in r.filtered_results:
             assert type(i) == OCRResult
-            if stage_name not in i.text:
-                log.debug(f"{argv.node_name} 识别的大关名不匹配 {stage_name}/{i.text}")
+            if values.stage_name not in i.text:
+                log.debug(
+                    f"{argv.node_name} 识别的大关名不匹配 "
+                    f"{values.stage_name}/{i.text}"
+                )
                 continue
             else:
                 return DEFAULT_HIT_BOX
@@ -347,15 +370,8 @@ class EntrustProbeStageTextReco(CustomRecognition):
 # 返回上一章还是下一章的box
 @AgentServer.custom_recognition("EntrustClickSwitchChapterReco")
 class EntrustClickSwitchChapterReco(CustomRecognition):
-    # 当前章节名
-    _current_chapter_name: str = CHAPTER_NAMES[0]
-    # 上一次是否点击的是下一章
-    _last_click_next: bool = False
-    # 章节名: 索引
-    _dict: dict[str, int] = {name: index for index, name in enumerate(CHAPTER_NAMES)}
-
     def get_format(self, chapter_name: str) -> str:
-        _index: int = self._dict[chapter_name]
+        _index: int = _CHAPTER_INDEX[chapter_name]
         return f"{_index}_{chapter_name}"
 
     def analyze(
@@ -365,8 +381,8 @@ class EntrustClickSwitchChapterReco(CustomRecognition):
 
         # 1) 初始化 targets 列表
         # 命名规则为 index_章节名
-        current_index = self._dict[self._current_chapter_name]
-        current_formatted = self._current_chapter_name
+        current_index = _CHAPTER_INDEX[values.current_chapter_name]
+        current_formatted = values.current_chapter_name
 
         # 1.1) 左侧候选
         left_candidates = [
@@ -380,7 +396,7 @@ class EntrustClickSwitchChapterReco(CustomRecognition):
         ]
 
         # 1.3) 排列候选优先级 下一个章节优先
-        if self._last_click_next:
+        if values.last_click_next:
             preferred, other = right_candidates, left_candidates
         else:
             preferred, other = left_candidates, right_candidates
@@ -419,15 +435,15 @@ class EntrustClickSwitchChapterReco(CustomRecognition):
             assert type(best := or_r.best_result) is OrRecognitionResult
             subs = best.sub_results
             hit_detail = next(i for i in subs if i.hit)
-            self._current_chapter_name = hit_detail.name
+            values.current_chapter_name = hit_detail.name
             break
         else:
             log.warn(f"{node_name} 未识别到当前章节名")
             return
 
         # 2) 获取当前章节索引和目标章节索引
-        current_index = self._dict[self._current_chapter_name]
-        target_index = self._dict[target_chapter]
+        current_index = _CHAPTER_INDEX[values.current_chapter_name]
+        target_index = _CHAPTER_INDEX[values.target_chapter]
         log.debug(f"{node_name} current: {current_index}, target: {target_index}")
 
         # 3) 返回点击区域 不容易识别到下一章的文字 直接点击固定区域 识别是否完成此章节会容易点且方便
@@ -446,17 +462,17 @@ class EntrustClickSwitchChapterReco(CustomRecognition):
                 context.run_action_direct(JActionType.StopTask, JStopTask())
                 return
 
-            self._last_click_next = True
+            values.last_click_next = True
             return [1247, 280, 1, 1]  # 下一章
         elif current_index > target_index:
-            self._last_click_next = False
+            values.last_click_next = False
             return [37, 279, 1, 1]  # 上一章
 
 
 # ---------- Action ----------
 
 
-# 初始化全局变量
+# 初始化任务状态
 @AgentServer.custom_action("EntrustInitAct")
 class EntrustInitAct(CustomAction):
     def run(
@@ -464,23 +480,29 @@ class EntrustInitAct(CustomAction):
     ) -> CustomAction.RunResult | bool:
         node_name = argv.node_name
         try:
-            global stage_name, level, _number, _times, _max, target_chapter, _move
-            _move = "BaseMoveRight"
+            values.move = "BaseMoveRight"
             attach = parse_attach(context, argv, "stage_name", "level", "times")
-            stage_name = attach["stage_name"]
+            values.stage_name = attach["stage_name"]
             t_target_chapter = next(
-                (i[0] for i in CHAPTER if any(stage_name in j for j in i[1])), None
+                (
+                    i[0]
+                    for i in CHAPTER
+                    if any(values.stage_name in j for j in i[1])
+                ),
+                None,
             )  # 子串匹配 确保只填一部分大关名也能匹配中
             if t_target_chapter is None:
-                log.error(f"未找到 {stage_name} 所属章节名，请确认大关名是否正确")
+                log.error(
+                    f"未找到 {values.stage_name} 所属章节名，请确认大关名是否正确"
+                )
                 r = context.run_action_direct(JActionType.StopTask, JStopTask())
                 return r is not None and r.success
 
-            target_chapter = t_target_chapter
-            level = attach["level"]
-            _times = attach["times"]
-            _number = 0
-            _max = 0
+            values.target_chapter = t_target_chapter
+            values.level = attach["level"]
+            values.times = attach["times"]
+            values.number = 0
+            values.max = 0
             return True
         except Exception as e:
             log.debug(f"{node_name} 解析attach失败")
@@ -518,17 +540,12 @@ class EntrustStopRewardTimeoutAct(CustomAction):
 
 # ----- EntrustMoveToFind -----
 
-# 移动方向 默认右滑
-_move: Literal["BaseMoveRight", "BaseMoveLeft"] = "BaseMoveRight"
-
-
 # 识别画面 并修改移动方向
 @AgentServer.custom_recognition("EntrustMoveToFindReco")
 class EntrustMoveToFindReco(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> Rect | list[int] | None:
-        global _move
         node_name = argv.node_name
 
         # 识别
@@ -558,7 +575,7 @@ class EntrustMoveToFindReco(CustomRecognition):
             return
 
         # 右滑取最小 左滑取最大
-        number = min(numbers) if _move == "BaseMoveRight" else max(numbers)
+        number = min(numbers) if values.move == "BaseMoveRight" else max(numbers)
 
         # 校验数字
         if number <= 0:
@@ -566,12 +583,12 @@ class EntrustMoveToFindReco(CustomRecognition):
             return
 
         # 修改移动方向
-        if number >= level:
+        if number >= values.level:
             log.debug(f"{node_name} 设置移动方式为右滑")
-            _move = "BaseMoveRight"
+            values.move = "BaseMoveRight"
         else:
             log.debug(f"{node_name} 设置移动方式为左滑")
-            _move = "BaseMoveLeft"
+            values.move = "BaseMoveLeft"
 
         return DEFAULT_HIT_BOX
 
@@ -582,7 +599,7 @@ class EntrustMoveToFindAct(CustomAction):
     def run(
         self, context: Context, argv: CustomAction.RunArg
     ) -> CustomAction.RunResult | bool:
-        r = context.run_action(_move)
+        r = context.run_action(values.move)
         if r is not None and r.success:
             return True
         return False
