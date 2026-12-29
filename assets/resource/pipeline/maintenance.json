@@ -115,9 +115,9 @@
         "threshold": 0.9,
         "roi": [
             843,
-            575,
-            108,
-            24
+            571,
+            249,
+            34
         ],
         "action": "Click",
         "post_wait_freezes": 1000,
