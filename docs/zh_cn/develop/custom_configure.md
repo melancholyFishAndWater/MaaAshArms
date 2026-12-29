@@ -36,32 +36,44 @@
 
 ### 利用 Pre-commit Hooks 自动进行代码格式化
 
-1. 确保你的电脑上有 Python 与 Node 环境。
+1. 确保你的电脑上有 Python、Node 与 `oxipng` 环境（[参数说明](https://github.com/shssoichiro/oxipng)）。
 
 2. 在项目根目录下执行以下命令。
 
     ```bash
     pip install pre-commit
     pre-commit install
+    pwsh -NoProfile -File tools/install-hooks.ps1 -InstallPreCommit
     ```
 
 如果 pip 安装后依然无法运行 pre-commit，请确认 pip 安装地址已被添加到 PATH。
 
-接下来，每次提交时都将会自动运行格式化工具，来确保你的代码格式符合规范。
+接下来，每次提交时 `pre-commit` 会自动运行格式化工具；`tools/install-hooks.ps1` 还会安装本地 `.git/hooks/post-commit`，让含 PNG 的提交自动追加一条无损压缩提交（见下节）。不要执行 `pre-commit install --hook-type post-commit`，那会覆盖本仓库的 `post-commit` hook。
+
+### 提交含 PNG 时自动追加压缩提交
+
+`.git/hooks/post-commit` 不入库，由 `pwsh -NoProfile -File tools/install-hooks.ps1` 生成（重复执行幂等；已有同名 hook 且非本脚本生成时会报错退出，不覆盖）。提交完成后它检查 `HEAD` 中的 PNG，逐张调用 `node tools/optimize-images.mjs`，只有相对 `HEAD` 字节真正变小的 PNG 才会以 `git commit --no-verify --only -m 'chore: optimize images (lossless)' -- <文件>` 追加一条本地提交。
+
+跳过条件：提交信息以 `chore: optimize images (lossless)` 开头（防递归）、merge commit、rebase / cherry-pick 进行中、当前仍有暂存改动的 PNG、以及 `node` 或 `oxipng` 不可用。非 PNG 图片不处理。追加的提交留在本地，之后 push 会一并带上去。
 
 ### 格式化配置
 
 #### Oxipng
 
-对应文件 `.pre-commit-config.yaml` 中以下部分：
+`.pre-commit-config.yaml` 中直接调用仓库脚本，避免参数漂移：
 
 ```yaml
-- repo: https://github.com/shssoichiro/oxipng
-  rev: v9.1.2
+- repo: local
   hooks:
-    - id: oxipng
-      args: ["-q", "-o", "2", "-s", "--ng"]
+    - id: optimize-images
+      name: optimize PNG images (lossless)
+      entry: node tools/optimize-images.mjs
+      language: system
+      files: \.png$
+      types: [file]
 ```
+
+`tools/optimize-images.mjs`（`npm run optimize:images`）按两遍执行 oxipng（`-o max --fast -Z -s` 与 `-o 2 -s`），两遍都带 `--nc --np --ng`：禁止改变 colorType / 调色板 / 灰度，只重编码压缩流；缺这三个开关时 oxipng 会做有损的颜色空间精简。跑完可用 `node tools/check-png-lossless.mjs` 验无损。
 
 [参数说明](https://github.com/shssoichiro/oxipng)
 
