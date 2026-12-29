@@ -417,6 +417,8 @@
         "max_hit": 30,
         "recognition": "TemplateMatch",
         "template": "Feidu/GiveGiftButton.png",
+        "method": 10001,
+        "threshold": 0.95,
         "roi": [
             1052,
             408,
@@ -429,7 +431,7 @@
             "GiftBranchFinish",
             "GiftBranchNoGifts",
             "[JumpBack]BaseClickConfirm", // INFO 即使送满了也继续送
-            "[JumpBack]BaseBranchError", // PERF 因为可能不会遮住赠送按钮 直接 ocr 可能会先触发点击
+            "[JumpBack]BaseBranchError",
             "GiftClickGiveButton"
         ]
     },
