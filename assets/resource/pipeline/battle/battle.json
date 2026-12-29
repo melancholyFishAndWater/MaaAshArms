@@ -233,9 +233,9 @@
         "recognition": "OCR",
         "expected": "再次出击",
         "roi": [
-            583,
+            424,
             633,
-            123,
+            282,
             50
         ],
         "action": "Click",
