@@ -414,9 +414,9 @@
     /* -------------------- 动作-点击赠送 -------------------- */
     "GiftClickGiveButton": {
         "desc": "[max] 点击赠送",
-        "max_hit": 10,
-        "recognition": "OCR",
-        "expected": "赠送",
+        "max_hit": 30,
+        "recognition": "TemplateMatch",
+        "template": "Feidu/GiveGiftButton.png",
         "roi": [
             1052,
             408,
