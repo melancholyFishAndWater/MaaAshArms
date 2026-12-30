@@ -447,6 +447,7 @@ def _draw_one(
         t_to=candidate.window_end,
         task_id=getattr(task, "task_id", None),
         px=getattr(task, "px", None),
+        ui_task=str(getattr(task, "entry", "") or ""),
         thumbs=not args.no_thumbs,
     )
     case = load_case([candidate.log_path])

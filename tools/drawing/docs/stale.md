@@ -13,17 +13,17 @@
      `08:38:15 beta.58` 与 `08:38:54 beta.61`）；
    - 日志里没有（原生 `debug/maafw.log` 就是这种，那行是 MFAAvalonia 写的）→ 去**同装
      `logs/log-*.log`** 借，按"这段内容的末尾时刻"挑那一刻生效的那条，注记标明
-     「取自 MFA 日志 logs/log-*.log」；
+     「取自 MFA 日志」；
    - 都没有 → **遥测证据包**会从 `evidence.json` 的 `event.release`（Sentry 事件字段，
      形如 `MFA@v2.16.1+MaaAshArms@v1.0.0-beta.61`）取资源版本，注记标明
-     「取自遥测证据包 evidence.json 的 release」。这条是
+     「取自遥测 release」。这条是
      `python tools/drawing/cli.py flow --case temp/evidence/<问题号>/debug` 的主路径——
      原生 maafw.log 没有「资源版本」那行，同装 MFA 界面日志也不会被 `evidence` 下载，
      所以只能靠遥测自己报的 release 兜底。
 
    - **安装根 `interface.json`**：MXU 没有 MFA 面板日志，原生 `maafw.log` 也不写「资源版本」；
      如果日志位于 `<安装根>/debug/`，读同层 `interface.json` 的 `version` 字段，注记标明
-     「取自安装根 interface.json 的当前版本」。文件的 mtime 晚于这段日志末尾时不用——
+     「取自安装根 interface.json」。文件的 mtime 晚于这段日志末尾时不用——
      那说明安装是在日志之后更新的，当前版本不能代表那次运行。macOS 的 MXU 日志在
      `~/Library/Application Support/MXU/debug`，与安装根不在一起，取不到就按下一档处理。
 

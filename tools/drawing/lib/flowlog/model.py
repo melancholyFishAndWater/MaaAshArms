@@ -428,7 +428,7 @@ class Note:
     """
 
     text: str
-    kind: str = "info"  # info | version | stale | agent | derive | time | fail
+    kind: str = "info"  # info | issue | version | stale | agent | derive | time | fail
 
     def __str__(self) -> str:
         """插值时给正文，不给 dataclass 的 repr。

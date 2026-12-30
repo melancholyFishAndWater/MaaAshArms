@@ -199,9 +199,7 @@ def build_notes(parsed: ParsedLog, opts: FlowOptions) -> list[Note]:
         )
     elif parsed.derived_from:
         notes.append(Note("由识别记录还原（日志没有 PipelineTask node done）", "derive"))
-        if parsed.derived_clamped:
-            notes.append(Note("识别范围已按该 task 的活动区间夹住", "derive"))
-        elif opts.task_id:
+        if not parsed.derived_clamped and opts.task_id:
             notes.append(Note("识别记录里没有 task_id，同窗口其他任务可能混入", "derive"))
     # 卡在派发层：只在"图只涉及一个 task"时报（多任务混在一张图上点名某个 task 的候选表会误导）
     task_ids = {s.task_id for s in parsed.steps if s.task_id is not None}
@@ -211,12 +209,8 @@ def build_notes(parsed: ParsedLog, opts: FlowOptions) -> list[Note]:
         notes.extend(
             stall_notes(parsed, next(iter(task_ids)), {s.name for s in parsed.steps})
         )
-    # 父节点只在"日志里确实有派发记录、却有步骤没归上"时才提示；全归上了就不刷屏
-    if st.nextlist_seen and (st.parent_fallback_entry or st.parent_unknown):
-        missed = st.parent_fallback_entry + st.parent_unknown
-        notes.append(
-            Note(f"{missed} 步的父节点没落在本窗口的派发记录里，已退回任务入口或留空")
-        )
+    # 「N 步的父节点没落在本窗口的派发记录里」是内部归属细节，不进图；`--list` 的父节点评估
+    # 账与框里的「父 未记录」已经足够表达。
     if opts.parents and st.nextlist_seen == 0 and (parsed.steps or parsed.attempts):
         notes.append(Note("日志里没有 Node.NextList 事件，父节点只能留空"))
     if st.out_of_order:
@@ -227,7 +221,7 @@ def build_notes(parsed: ParsedLog, opts: FlowOptions) -> list[Note]:
         notes.append(Note(f"{st.truncated_kept} 条记录尾部被截断，数字可能不全", "stale"))
     if st.events_dropped:
         notes.append(
-            Note(f"已排除其他 task 的 {st.events_dropped} 条失败事件（本会画进图里）")
+            Note(f"已排除其他 task 的 {st.events_dropped} 条失败事件（只画本任务）")
         )
     notes.extend(stale_notes(opts.stale))
     notes.extend(agent_missing_note(parsed, opts))
@@ -250,11 +244,11 @@ def stale_notes(check: StaleCheck | None) -> list[Note]:
     if not check.ok:
         return [Note(f"疑似过时检查跳过：{check.reason}", "stale")]
     src = (
-        "（取自 MFA 日志 logs/log-*.log）"
+        "（取自 MFA 日志）"
         if check.source == VERSION_SOURCE_MFA_LOG
-        else "（取自安装根 interface.json 的当前版本）"
+        else "（取自安装根 interface.json）"
         if check.source == VERSION_SOURCE_INTERFACE
-        else "（取自遥测：evidence.json 或本地遥测库的 release）"
+        else "（取自遥测 release）"
         if check.source == VERSION_SOURCE_TELEMETRY
         else "（手动指定）"
         if check.source == VERSION_SOURCE_CLI

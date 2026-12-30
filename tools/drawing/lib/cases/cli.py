@@ -631,7 +631,7 @@ def _assist_pack(
     notes = list(options.extra_notes)
     event_note = _evidence_event_note(case)
     if event_note is not None:
-        notes.append(event_note)
+        log.info("提示：%s", event_note[0])
     notes.extend((line, "local") for line in run.note_lines())
     return (
         Case(label=case.label, log_path=run.log_path),
@@ -1312,7 +1312,12 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                     log.info("提示：%s 里没有可画的任务，跳过", case.label)
                 continue
             for task in tasks:
-                job_options = replace(options, task_id=task.task_id, px=task.px)
+                job_options = replace(
+                    options,
+                    task_id=task.task_id,
+                    px=task.px,
+                    ui_task=str(getattr(task, "entry", "") or ""),
+                )
                 same_key = [
                     item
                     for item in tasks
@@ -1447,6 +1452,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                     kept=kept,
                     issue_label=(
                         annotation.card.label
+                        if annotation is not None and annotation.card is not None
+                        else ""
+                    ),
+                    issue_title=(
+                        annotation.card.title
                         if annotation is not None and annotation.card is not None
                         else ""
                     ),
@@ -1648,6 +1658,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                             origin="bulk",
                             kept=kept,
                             issue_label=current_label,
+                            issue_title=str(getattr(card, "title", "") or ""),
                         )
                     except (FileNotFoundError, ValueError, OSError, ModuleNotFoundError) as exc:
                         log.warning(
@@ -1728,6 +1739,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                                 origin="bulk",
                                 kept=kept,
                                 issue_label=getattr(card, "label", ""),
+                                issue_title=str(getattr(card, "title", "") or ""),
                             )
                         except (FileNotFoundError, ValueError, OSError, ModuleNotFoundError) as exc:
                             last_error = exc

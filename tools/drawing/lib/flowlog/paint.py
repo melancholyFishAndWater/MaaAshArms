@@ -47,6 +47,28 @@ def text_width(font: Any, text: str) -> float:
         return len(text) * 10.0
 
 
+def wrap_lines(
+    text: str, font: Any, maxw: int, *, indent: str = "　　"
+) -> list[str]:
+    """把一行文字按宽度折成多行：首行原样，续行前加 `indent`。
+
+    标题下的「关联 Issue」行与诊断注记共用这一份折行逻辑；`msyh` 没有的符号不在这里处理。
+    """
+    if not text:
+        return []
+    out: list[str] = []
+    rest = text
+    while rest and text_width(font, rest) > maxw:
+        cut = len(rest) - 1
+        while cut > 1 and text_width(font, rest[:cut]) > maxw:
+            cut -= 1
+        out.append(rest[:cut])
+        rest = indent + rest[cut:]
+    if rest.strip():
+        out.append(rest)
+    return out
+
+
 def _note_lines(notes: list[Note], font, maxw: int) -> list[tuple[str, str]]:
     """把诊断注记排成若干行，返回 `[(行文本, kind)]`。
 
@@ -57,15 +79,9 @@ def _note_lines(notes: list[Note], font, maxw: int) -> list[tuple[str, str]]:
         return []
     out: list[tuple[str, str]] = []
     for idx, note in enumerate(notes):
-        text = ("注：" if idx == 0 else "　　") + note.text
-        while text and text_width(font, text) > maxw:
-            cut = len(text) - 1
-            while cut > 1 and text_width(font, text[:cut]) > maxw:
-                cut -= 1
-            out.append((text[:cut], note.kind))
-            text = "　　　　" + text[cut:]
-        if text.strip():
-            out.append((text, note.kind))
+        prefix = "注：" if idx == 0 else "　　"
+        for line in wrap_lines(prefix + note.text, font, maxw, indent="　　　　"):
+            out.append((line, note.kind))
     return out
 
 
@@ -96,6 +112,7 @@ PARENT_COLORS: tuple[
 # 注记按类型分色（只用作前景色，浅底上都够对比）。`info` 是默认灰。
 NOTE_COLORS: dict[str, tuple[int, int, int]] = {
     "info": (96, 104, 122),  # 灰：普通前提说明
+    "issue": (36, 86, 154),  # 深蓝：关联的遥测 issue（问题号 + 标题）
     "version": (30, 110, 70),  # 绿：这次用的资源版本
     "stale": (168, 112, 30),  # 琥珀：疑似过时 / 记录被裁断
     "agent": (176, 48, 48),  # 红：agent 缺位

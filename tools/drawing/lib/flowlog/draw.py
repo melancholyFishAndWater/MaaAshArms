@@ -14,7 +14,6 @@ from dataclasses import dataclass, field
 
 from .layout import (
     ColumnSpan,
-    anchor_of,
     build_rounds,
     choose_cut_set,
     classify,
@@ -41,9 +40,11 @@ from .paint import (
     _note_lines,
     load_font,
     text_width,
+    wrap_lines,
 )
 
 from .stale import stale_label
+from .ui_task import header_ui_text
 
 from typing import TYPE_CHECKING
 
@@ -84,6 +85,18 @@ class DrawResult:
         return len(self.columns)
 
 
+def _issue_header_text(options: FlowOptions) -> str:
+    """标题下「Issue 标题」行的文字；没有遥测身份返回空串。
+
+    问题号已经在标题里，这一行只放完整标题（`Maa task failed: …`）；单包只认出问题号时省略。
+    """
+    title = str(options.issue_title or "").strip()
+    if not title:
+        return ""
+    # 问题号已经在标题行（`<界面任务> · <问题号>`），这一行不再重复它
+    return f"关联 Issue：{title}"
+
+
 def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawResult:
     from PIL import Image, ImageDraw
 
@@ -110,7 +123,6 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
     rounds = build_rounds(raw, options.min_round_len, cut, hard_cut)
     if len(rounds) > options.max_rounds:
         rounds = rounds[: options.max_rounds]
-    anchor = options.anchor or anchor_of(raw, rounds)
 
     # 每轮末尾追加该轮内"连续未命中"的聚合框；窗口右端延伸到下一轮开始（末轮延伸到最后一个动作/事件）
     columns = compose_columns(
@@ -243,7 +255,41 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
     width = margin * 2 + max(len(b) for b in bands) * (box_w + gap_x)
     width = max(width, int(900 * options.scale))
     note_lines = _note_lines(options.notes, f_leg, width - margin * 2)
-    title_h = int(64 * options.scale) + len(note_lines) * int(20 * options.scale)
+    ui_text = header_ui_text(parsed, options)
+    issue_text = _issue_header_text(options)
+    issue_lines = (
+        wrap_lines(issue_text, f_leg, width - margin * 2) if issue_text else []
+    )
+    # 末轮时间取**折叠前**的最后一轮：合并列的步骤表来自首轮，用它会把结束时间读早
+    t0 = rounds[0][0].ts if rounds and rounds[0] else None
+    t1 = round_steps_all[-1][-1].ts if round_steps_all and round_steps_all[-1] else None
+    stats_text = (
+        f"{t0.strftime('%Y-%m-%d %H:%M:%S') if t0 else '?'} → "
+        f"{t1.strftime('%H:%M:%S') if t1 else '?'}"
+        f"   |   {total_steps} 步 / {round_count} 轮"
+    )
+    if overlay_groups:
+        stats_text += f"（{overlay_groups} 段重复已合并 → {len(rounds)} 列）"
+    if options.truncated_start:
+        # 日志只剩尾巴时必须印在图上，否则读图的人会以为任务从这里开始。
+        # 只用中文字符：⚠ 这类符号在 msyh 里没有字形，会画成方框。
+        stats_text += "   |   注意：日志仅含尾部"
+    if options.title:
+        title = options.title
+    elif ui_text and options.issue:
+        title = f"{ui_text}  ·  {options.issue}"
+    elif ui_text:
+        title = ui_text
+    elif options.issue:
+        title = f"执行流程  ·  {options.issue}"
+    else:
+        title = f"执行流程  ·  {os.path.basename(options.log)}"
+    header_extra = len(issue_lines)
+    title_h = (
+        int(64 * options.scale)
+        + (header_extra * int(20 * options.scale) if issue_lines else 0)
+        + len(note_lines) * int(20 * options.scale)
+    )
 
     def box_height_for(ci: int, ri: int) -> int:
         return box_h if (ci, ri) in thumb_of else event_h
@@ -302,30 +348,26 @@ def draw_flow(parsed: ParsedLog, options: FlowOptions, out_path: str) -> DrawRes
     img = Image.new("RGB", (width, height), (250, 251, 253))
     d = ImageDraw.Draw(img)
 
-    # ---- 标题 ----
-    t0 = rounds[0][0].ts if rounds and rounds[0] else None
-    # 末轮时间取**折叠前**的最后一轮：合并列的步骤表来自首轮，用它会把结束时间读早
-    t1 = round_steps_all[-1][-1].ts if round_steps_all and round_steps_all[-1] else None
-    title = options.title or f"执行流程  ·  {os.path.basename(options.log)}"
-    sub = f"{t0.strftime('%Y-%m-%d %H:%M:%S') if t0 else '?'} → {t1.strftime('%H:%M:%S') if t1 else '?'}"
-    sub += f"   |   {total_steps} 步 / {round_count} 轮"
-    if overlay_groups:
-        sub += f"（{overlay_groups} 段重复已合并 → {len(rounds)} 列）"
-    if anchor:
-        sub += f"   |   循环锚点 {anchor}"
-    if options.task_id:
-        sub += f"   |   task_id={options.task_id}"
-    if options.truncated_start:
-        # 日志只剩尾巴时必须印在图上，否则读图的人会以为任务从这里开始。
-        # 只用中文字符：⚠ 这类符号在 msyh 里没有字形，会画成方框。
-        sub += "   |   注意：日志仅含尾部"
+    # ---- 左上角：界面任务 · 问题号 / 关联 Issue 标题 / 时间统计 / 诊断注记 ----
     d.text((margin, int(14 * options.scale)), title, font=f_title, fill=(20, 26, 40))
-    d.text((margin, int(40 * options.scale)), sub, font=f_leg, fill=(96, 104, 122))
+    y_text = int(40 * options.scale)
+    for line in issue_lines:
+        d.text(
+            (margin, y_text),
+            line,
+            font=f_leg,
+            fill=NOTE_COLORS["issue"],
+        )
+        y_text += int(18 * options.scale)
+    if issue_lines:
+        y_text += int(2 * options.scale)
+    d.text((margin, y_text), stats_text, font=f_leg, fill=(96, 104, 122))
     # 诊断注记单独一行：由识别记录还原、时间戳已重排、多少条被裁断——这些是读图前提，
     # 挤在副标题里会被一起读过去（也可能超出画布右边被裁掉）
+    note_y = y_text + int(18 * options.scale)
     for i, (note, kind) in enumerate(note_lines):
         d.text(
-            (margin, int(58 * options.scale) + i * int(20 * options.scale)),
+            (margin, note_y + i * int(20 * options.scale)),
             note,
             font=f_leg,
             fill=NOTE_COLORS.get(kind, NOTE_COLORS["info"]),

@@ -784,6 +784,8 @@ def check_telemetry_index() -> list[str]:
     _contains(notes[0][0], "beta.55", "release 版本")
     _contains(notes[1][0], "BaseTaskStopError", "失败标题")
     _eq(notes[0][1], "version", "版本注记的颜色")
+    single = ti.card_notes(cards[0], matches[:1], chosen="PYTHON-H")
+    _eq(len(single), 2, "唯一匹配且已采用时不重复印一行候选")
 
     return ["候选抽取（两种写法）/ release 归一 / 分级匹配 / 注记 各自有断言"]
 

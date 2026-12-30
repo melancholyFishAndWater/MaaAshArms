@@ -78,7 +78,11 @@ from ....logs.lib.formats import (
 # 33：父节点分组角标在 jumpback_stack 压栈后带栈深：`1 jp-<父节点名>`，嵌套压栈 `2 ...`；
 #     数据取 push/pop jumpback_stack 行，普通节点不写数字。
 # 34：补画 StopTask 成功后没有 node done 的终止节点。
-RENDERER_VERSION = 34
+# 35：图左上角文字改版——标题写界面任务名（`interface.json` 的 label（entry））与问题号，
+#     标题下加「关联 Issue：<标题>」一行；副标题去掉循环锚点与 task_id；注记去掉
+#     「遥测证据事件：<hash>」「识别范围已按该 task 的活动区间夹住」「N 步的父节点没落在本窗口的
+#     派发记录里」三条低信息量内容，遥测证据时间改为「遥测事件：<时刻>」，版本来源缩短。
+RENDERER_VERSION = 35
 
 # 框里最多列几个候选，多的折成"另 N 项"（`--list` 不受这个限制）。
 # 默认只列 2 个：父节点名字 + 本次真跑的那个候选是这一行最要紧的两件事，

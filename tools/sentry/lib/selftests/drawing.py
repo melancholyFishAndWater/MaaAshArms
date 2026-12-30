@@ -854,6 +854,32 @@ def check_flow_diagnostics() -> list[str]:
     assert isinstance(own_trunc, str)
     _contains(own_trunc, "裁断未列出", "本进程的 reco 截断仍提示")
 
+    # 14) 界面任务名：issue 里的任务名 / 日志 task start 的入口 → interface.json 的 label（entry）
+    from tools.drawing.lib.flowlog.ui_task import (
+        describe_tokens,
+        display_token,
+        header_ui_text,
+    )
+
+    _eq(display_token("Entrust"), "委派（TaskEntrust）", "issue 任务名翻成界面任务")
+    _eq(display_token("TaskGift"), "每日赠礼（TaskGift）", "入口名翻成界面任务")
+    _eq(
+        describe_tokens(["TaskTrain", "TaskEntrust", "TaskTrain"]),
+        "武装押运（TaskTrain）、委派（TaskEntrust）",
+        "多任务按顺序去重",
+    )
+    start_line = raw(
+        "00:52:00.000",
+        'task start: [cb_detail={"entry":"TaskEntrust","hash":"h",'
+        '"task_id":100,"uuid":"u"}]',
+    )
+    parsed_ui = parse_log(start_line, None, None, 100, False)
+    _eq(
+        header_ui_text(parsed_ui, FlowOptions(task_id=100)),
+        "委派（TaskEntrust）",
+        "日志 task start 的入口也翻成界面任务",
+    )
+
     out.append(
         "  回跳重排 / 仅事件模式（4 条识别合成步骤）/ 派发链模式（只剩 Node.NextList）/ "
         "别的 task 的日志不硬画 / 截断行 / 三类空窗口 / 严格 task 过滤 / 任务区间 / "

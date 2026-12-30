@@ -207,6 +207,10 @@ def apply_telemetry(args, options: FlowOptions) -> bool:
         options.extra_notes = list(annotation.notes)
     if annotation.chosen:
         options.issue = annotation.chosen
+    if annotation.chosen and annotation.card is not None:
+        options.issue_title = annotation.card.title
+        if annotation.card.label:
+            options.ui_task = annotation.card.label
     if options.version is None and annotation.version:
         options.version = annotation.version
         options.version_source = VERSION_SOURCE_TELEMETRY
@@ -273,7 +277,7 @@ def create_argument_parser(prog: str | None = None) -> argparse.ArgumentParser:
         help="只看某个进程（`Px<pid>` 形态），与 --task-id 一起用于区分跨进程复用的任务编号",
     )
     ap.add_argument(
-        "--anchor", default=None, help="手动指定循环锚点（只影响标题显示，默认自动）"
+        "--anchor", default=None, help="手动指定循环锚点（只影响分轮，默认自动）"
     )
     ap.add_argument(
         "--cut-on",

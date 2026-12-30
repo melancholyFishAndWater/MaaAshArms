@@ -463,14 +463,15 @@ def _evidence_task_id(case: Case, card: Any) -> tuple[int | None, int]:
 
 
 def _evidence_event_note(case: Case) -> tuple[str, str] | None:
-    """遥测证据包 `evidence.json` 里的 `event.id` / 运行时间，画到图上注明用的是哪次运行。"""
+    """遥测证据包 `evidence.json` 里的运行时间（事件时间），注明用的是哪次运行。
+
+    事件 id 是 32 位十六进制串，读图的人对不上任何东西；图上只留时刻，id 仍在 `evidence.json` 里可查。
+    """
     event = _evidence_manifest(case).get("event") or {}
-    eid = str(event.get("id") or "")
     received = str(event.get("received") or "")
-    if not eid and not received:
+    if not received:
         return None
-    when = _fmt_local(received) if received else "?"
-    return (f"遥测证据事件：{eid or '?'}（{when}）", "version")
+    return (f"遥测事件：{_fmt_local(received)}", "version")
 
 
 def _in_default_evidence_root(case: Case) -> bool:

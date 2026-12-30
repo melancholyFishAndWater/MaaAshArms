@@ -23,6 +23,7 @@ from tools.drawing.lib.flow_from_log import (
     render_flow,
     stale_summary,
 )
+from tools._issue_title import parse_task_title
 
 from .evidence import _evidence_event_note
 from ..flowlog.cache import flow_key, lookup, restore
@@ -34,7 +35,13 @@ from .output import (
     rename_artifact,
     stale_name,
 )
-from .pack import Case, _version_from_evidence, issue_name_of, log_digest
+from .pack import (
+    Case,
+    _evidence_manifest,
+    _version_from_evidence,
+    issue_name_of,
+    log_digest,
+)
 from .signature import code_stages, repo_state
 from .release_mark import is_marked
 
@@ -44,6 +51,14 @@ log = logging.getLogger("tools.flow_cases")
 def _has_stale(name: str) -> bool:
     stem, _ext = os.path.splitext(name)
     return stem.endswith(f"_{STALE_SUFFIX}")
+
+
+def _evidence_issue_title(case: Case) -> str:
+    """遥测证据包 `evidence.json` 里的 issue 标题（没有就返回空串）。"""
+    issue = _evidence_manifest(case).get("issue") or {}
+    if not isinstance(issue, dict):
+        return ""
+    return str(issue.get("title") or "").strip()
 
 
 def _target_name(name: str, matched: str) -> str:
@@ -86,6 +101,7 @@ def run_case(
     origin: str = "case",
     kept: set[str] | None = None,
     issue_label: str = "",
+    issue_title: str = "",
 ) -> FlowResult | None:
     """渲染一个 case；按轨迹命中就跳过（幂等）。
 
@@ -96,7 +112,8 @@ def run_case(
 
     `origin` 记进 manifest（`bulk` / `case`），清理旧产物时用来区分"批量画的"与"单包画的"；
     `kept` 是本次运行保留的产物名集合，只有 `--telemetry-bulk` 会传。`issue_label` 是遥测卡
-    上的问题名（`Reward` / `Factory`…），只影响产物名（`PYTHON-3B_Reward.png`），不改图。
+    上的问题名（`Reward` / `Factory`…），用于产物名（`PYTHON-3B_Reward.png`），也当界面任务名
+    的提示；`issue_title` 是 Sentry 的完整 issue 标题，画在图上标题下。
     """
     # 资源版本基线：命令行 --version 优先；否则从遥测证据包 evidence.json 的 release 取
     # （原生 maafw.log 没有「资源版本」那行，同装 MFA 界面日志也不会被下载进来）。
@@ -110,7 +127,23 @@ def run_case(
         if (version != options.version or version_source != options.version_source)
         else options
     )
-    issue = options.issue or issue_name_of(case) or ""
+    # 图上的身份信息：界面任务名（issue 标题里的任务名 / 证据包 issue 标题）与完整 issue 标题。
+    title_text = str(
+        issue_title or case_options.issue_title or _evidence_issue_title(case)
+    ).strip()
+    ui_token = str(
+        case_options.ui_task
+        or issue_label
+        or (parse_task_title(title_text)[0] if title_text else "")
+    ).strip()
+    if title_text != case_options.issue_title or ui_token != case_options.ui_task:
+        case_options = replace(
+            case_options, issue_title=title_text, ui_task=ui_token
+        )
+    issue = case_options.issue or issue_name_of(case) or ""
+    if issue and not case_options.issue:
+        # 单包没有遥测反查时，证据包目录名/清单里的问题号也要进标题（`<界面任务> · <问题号>`）
+        case_options = replace(case_options, issue=issue)
     fixed = is_marked(issue)
     if fixed:
         # 明确修复的 issue 不再叠加疑似状态；选项变化进入轨迹，旧图必须重画而非只改名。
@@ -119,13 +152,10 @@ def run_case(
             notes.append((f"资源版本 {version}（取自{version_source or '遥测'}）", "version"))
         case_options = replace(case_options, stale_check=False, stale=None, extra_notes=notes)
 
-    # 遥测证据包：把用的是哪次运行（event.id / 运行时间）画到图上（ISSUES #1）
+    # 遥测证据包：把用的是哪次运行（运行时间）记进终端日志；图上不再印事件 hash。
     ev_note = _evidence_event_note(case)
     if ev_note is not None:
-        case_options = replace(
-            case_options,
-            extra_notes=list(case_options.extra_notes) + [ev_note],
-        )
+        log.info("提示：%s", ev_note[0])
 
     vision = vision_override if vision_override is not None else case.vision()
     on_error = on_error_override if on_error_override is not None else case.on_error()

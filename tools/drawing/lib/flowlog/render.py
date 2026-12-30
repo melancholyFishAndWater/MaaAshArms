@@ -104,6 +104,11 @@ class FlowOptions:
     # 遥测关联：命中的问题号（进产物文件名）与额外注记 `(文本, kind)`。
     # 只由调用方填——渲染器不认识 Sentry，也不联网。
     issue: str = ""
+    # 关联 issue 的完整标题（Sentry issue 标题），画在标题下的「Issue 标题：…」一行。
+    issue_title: str = ""
+    # 界面任务提示（遥测标题里的任务名 / 任务入口 / 界面 label）：渲染时由 `ui_task.py`
+    # 换算成 `label（entry）` 放进标题；空着就从日志的 `task start` / `task end` 取。
+    ui_task: str = ""
     extra_notes: list[tuple[str, str]] = field(default_factory=list)
     # 版面
     thumbs: bool = True
@@ -394,7 +399,16 @@ def render_flow(
     notes = build_notes(parsed, opts)
     if opts.extra_notes:
         # 遥测关联放在最前：读图的人第一眼就该知道"这张图对应哪个线上问题"
-        notes = [Note(text, kind) for text, kind in opts.extra_notes] + notes
+        # 「遥测失败：<标题>」与标题下的「关联 Issue」行重复；标题已在图头时不再重复印一遍。
+        extra = [
+            (text, kind)
+            for text, kind in opts.extra_notes
+            if not (
+                opts.issue_title
+                and text == f"遥测失败：{opts.issue_title}"
+            )
+        ]
+        notes = [Note(text, kind) for text, kind in extra] + notes
     # 本窗口内实际存在的失败现场图：把文件名点出来。同名节点一天失败好几次时，
     # 只看框上的「失败现场」角标分不清是哪一张（实测 `BaseTaskStopError` 一小时里失败 4 次）。
     if opts.thumbs and on_error is not None:

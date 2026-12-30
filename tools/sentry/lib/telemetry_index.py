@@ -723,7 +723,10 @@ def card_notes(
         )
         if card.title:
             notes.append((f"遥测失败：{card.title}", "fail"))
-    if matches:
+    if matches and not (
+        len(matches) == 1 and chosen == matches[0].card.short_id
+    ):
+        # 只有一个候选且已经就是图上的问题：再写一行「匹配到 1 个…」只是重复问题号
         ids = "、".join(m.card.short_id for m in matches[:4])
         more = f" 等 {len(matches)} 个" if len(matches) > 4 else ""
         head = f"（取 {chosen}）" if chosen else ""
