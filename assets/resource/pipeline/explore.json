@@ -15,6 +15,29 @@
             "[JumpBack]BaseReturnHome"
         ]
     },
+    /* -------------------- 分支-出击主页 -------------------- */
+    "ExploreBranchBattle": {
+        "desc": "分支-出击主页",
+        "recognition": "And",
+        "all_of": [
+            "BattleProbeHome"
+        ],
+        "next": [
+            "ExploreStopLocked",
+            "[JumpBack]BaseBranchError",
+            "ExploreEnterHome"
+        ]
+    },
+    /* -------------------- 终止动作-锁定 -------------------- */
+    "ExploreStopLocked": {
+        "desc": "[end] 探索被锁定",
+        "recognition": "TemplateMatch",
+        "template": "Explore/Locked.png",
+        "action": "StopTask",
+        "focus": {
+            "Node.Action.Succeeded": "探索功能锁定 任务结束"
+        }
+    },
     /* -------------------- 动作-探索主页 -------------------- */
     "ExploreEnterHome": {
         "desc": "[max] 进入探索主页",
