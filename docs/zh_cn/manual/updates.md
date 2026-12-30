@@ -43,13 +43,13 @@ MaaAshArms 的更新分两种：**更新软件**和**更新资源**。前者换 
 
 - **GitHub Releases** 是默认下载渠道：[MaaAshArms Releases](https://github.com/melancholyFishAndWater/MaaAshArms/releases)。完整安装包在这里下载，资源更新也可以从 GitHub 获取。
 - **Mirror酱**是第三方付费加速服务，按需使用，不影响本软件免费使用。已有 CDK 的用户可以用它加速资源更新；不用 Mirror酱，仍然可以从 GitHub Releases 下载更新。
-- 当前仍处于内测阶段，**资源更新渠道请保持为 `内测版`**。切换其他渠道可能收不到最新的任务和修复。
+- **资源更新渠道请选择 `正式版`**。
 
 ## 建议的更新设置
 
 在客户端设置中确认：
 
-- 资源更新渠道：`内测版`
+- 资源更新渠道：`正式版`
 - 自动检测更新：开启
 - 自动更新资源：开启
 

@@ -25,7 +25,7 @@
 
 > [!Tip]  
 >
-> 本项目还处于开发阶段，欢迎提交 PR 和 Issue。
+> 本项目已发布 1.0.0 正式版，仍在持续开发，欢迎提交 PR 和 Issue。
 >
 > 快速下载并使用请看下方
 >
@@ -62,28 +62,15 @@
 
 Android 构建改为 MaaFwApp APK，不再将 Android 原生库 ZIP 当作可安装客户端发布。支持范围为 Android 10+、灰烬战线 B 服、Shizuku 或 root、1280×720 后台虚拟屏幕；首次正式使用前仍需手机端验收。普通 ARM64 手机选择 `android-arm64-v8a` APK。
 
-构建方式、签名 Secrets 与验收限制见 [Android 说明](Android/README.md)。Android GUI 使用 AGPL v3，原有任务资源和 agent 继续使用 MIT；组合分发及对应源码要求见 [Android 许可说明](Android/NOTICE.md)。
+构建方式、签名 Secrets 与验收限制见 [Android 说明](https://github.com/melancholyFishAndWater/MaaAshArms/blob/main/Android/README.md)。Android GUI 使用 AGPL v3，原有任务资源和 agent 继续使用 MIT；组合分发及对应源码要求见 [Android 许可说明](https://github.com/melancholyFishAndWater/MaaAshArms/blob/main/Android/NOTICE.md)。
 
 ## 功能列表
 
-- 启动游戏
-- 联络人
-- 收取资源
-- 每日赠礼
-- 委派
-- 维修会
-- 探索
-- 武装押运
-- 防卫局
-- 订单工厂
-- 训练所
-- 领取奖励
-- 自动代理（只能单独启动）
-- 自动活动（只能单独启动）
+> [功能介绍](https://github.com/melancholyFishAndWater/MaaAshArms/tree/main/docs/zh_cn/manual/introduction.md)
 
 ## 问题反馈
 
-> 项目初期测试并不完善，如您在使用过程中有任何问题，请提交 issue，并附上程序目录内的 `debug/` 文件夹（`maafw.log`、`mxu-tauri.log`、`on_error/`）。macOS 的 `debug/` 位于 `~/Library/Application Support/MXU/debug`。
+> 如您在使用过程中有任何问题，请提交 issue，并附上程序目录内的 `debug/` 文件夹。macOS 的 `debug/` 位于 `~/Library/Application Support/MXU/debug`。
 
 ## 鸣谢
 
@@ -107,7 +94,7 @@ Android 构建改为 MaaFwApp APK，不再将 Android 原生库 ZIP 当作可安
 
 ### 参与早期测试的群友（不分先后）
 
-HZCK、浮mo、wert、文浩、文梓II、竹和枫_Warspite、23457
+HZCK、浮mo、wert、文浩、文梓II、竹和枫_Warspite、23457、乏味.、五点钟汉良、小鸟游哈基野、小鱼君19、隐藏用户名
 
 ### 开发者贡献
 

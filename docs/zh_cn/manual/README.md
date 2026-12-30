@@ -1,6 +1,6 @@
 # MaaAshArms 用户手册
 
-> **适用版本**：适用于 MaaAshArms 1.0.0-beta.x；最后核对 2026-12-22（发布 tag v1.0.0-beta.111）；桌面以包内 MXU v2.12.3 为准，Android 为实验性。
+> **适用版本**：适用于 MaaAshArms 1.0.0 正式版；最后核对 2026-12-30（发布 tag v1.0.0）；桌面以包内 MXU v2.12.3 为准，Android 为实验性。
 
 本手册面向玩家，介绍下载、连接、任务、更新和问题反馈。开发文档在 [`docs/zh_cn/develop/`](../../../docs/zh_cn/develop/)；本手册不重复开发、构建和节点实现细节。
 
