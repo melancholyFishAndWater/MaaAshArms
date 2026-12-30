@@ -9,7 +9,7 @@
         "desc": "探索任务",
         "next": [
             "ExploreBranchHome",
-            "ExploreEnterHome",
+            "ExploreBranchBattle",
             "[JumpBack]BattleEnterHome",
             "[JumpBack]BaseBranchError",
             "[JumpBack]BaseReturnHome"
@@ -28,7 +28,7 @@
             "ExploreEnterHome"
         ]
     },
-    /* -------------------- 终止动作-锁定 -------------------- */
+    // 终止动作-锁定
     "ExploreStopLocked": {
         "desc": "[end] 探索被锁定",
         "recognition": "TemplateMatch",
