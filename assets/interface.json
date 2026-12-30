@@ -17,7 +17,7 @@
         "resource/announcement/4-Mirror酱更新说明.md"
     ],
     "github": "https://github.com/melancholyFishAndWater/MaaAshArms",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "telemetry": {
         "sentry": {
             "dsn": "https://f231f330aaf9138fe2fd690d70f82d94@o4512197377523712.ingest.us.sentry.io/4512197395480576",
