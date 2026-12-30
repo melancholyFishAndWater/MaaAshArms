@@ -13,11 +13,11 @@ from maa.context import (
     OCRResult,
     OrRecognitionResult,
 )
-from maa.pipeline import JOCR, JActionType, JStopTask, JOr
+from maa.pipeline import JOCR, JActionType, JStopTask, JOr, JColorMatch
 
 from agentlog import log
 from params import parse_attach
-from rect import DEFAULT_HIT_BOX, BaseValues
+from rect import DEFAULT_HIT_BOX, BaseValues, to_tuple, is_hit
 from store import Store
 
 # 总章节及其大关
@@ -137,9 +137,7 @@ def get_ocr_level_times(
         result = context.override_pipeline(
             {
                 node_name: {
-                    "focus": {
-                        "Node.Action.Succeeded": f"委派 {values.number} 次"
-                    }
+                    "focus": {"Node.Action.Succeeded": f"委派 {values.number} 次"}
                 }
             }
         )
@@ -203,6 +201,7 @@ class EntrustEnterStageReco(CustomRecognition):
     ) -> Rect | None:
         node_name = argv.node_name
 
+        # 1) 识别关卡名
         r = context.run_recognition_direct(
             JRecognitionType.OCR,
             JOCR([values.stage_name], roi=(380, 127, 826, 447)),
@@ -210,7 +209,25 @@ class EntrustEnterStageReco(CustomRecognition):
         )
         if r is None or not r.hit:
             log.debug(f"{node_name} 未匹配到符合章节名")
-            return
+            return None
+
+        # 2) 识别关卡是否解锁
+        assert r.box is not None
+        r_unlock = context.run_recognition_direct(
+            JRecognitionType.ColorMatch,
+            JColorMatch(
+                lower=[[199, 141, 0]],
+                upper=[[255, 193, 10]],
+                roi=to_tuple(r.box),
+                roi_offset=(-65, -85, 49, 60),
+                count=2000,
+            ),
+            argv.image,
+        )
+        if not is_hit(r_unlock):
+            log.info(f"关卡 {values.stage_name} 未解锁，任务结束")
+            context.run_action("StopTask")
+            return None
         return r.box
 
 
@@ -484,11 +501,7 @@ class EntrustInitAct(CustomAction):
             attach = parse_attach(context, argv, "stage_name", "level", "times")
             values.stage_name = attach["stage_name"]
             t_target_chapter = next(
-                (
-                    i[0]
-                    for i in CHAPTER
-                    if any(values.stage_name in j for j in i[1])
-                ),
+                (i[0] for i in CHAPTER if any(values.stage_name in j for j in i[1])),
                 None,
             )  # 子串匹配 确保只填一部分大关名也能匹配中
             if t_target_chapter is None:
@@ -539,6 +552,7 @@ class EntrustStopRewardTimeoutAct(CustomAction):
 
 
 # ----- EntrustMoveToFind -----
+
 
 # 识别画面 并修改移动方向
 @AgentServer.custom_recognition("EntrustMoveToFindReco")
