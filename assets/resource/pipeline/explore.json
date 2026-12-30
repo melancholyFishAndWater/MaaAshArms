@@ -33,6 +33,12 @@
         "desc": "[end] 探索被锁定",
         "recognition": "TemplateMatch",
         "template": "Explore/Locked.png",
+        "roi": [
+            783,
+            605,
+            61,
+            64
+        ],
         "action": "StopTask",
         "focus": {
             "Node.Action.Succeeded": "探索功能锁定 任务结束"
