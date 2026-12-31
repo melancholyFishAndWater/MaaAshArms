@@ -6,6 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 import entrust
+from maa.context import JRecognitionType
+from maa.pipeline import JActionType
 from rect import DEFAULT_HIT_BOX
 
 
@@ -157,3 +159,54 @@ def test_touch_max_reco_waits_when_not_full(monkeypatch):
     )
     assert ctx.actions == []
     assert ctx.overrides == []
+
+
+class _StageCtx:
+    """`EntrustEnterStageReco` 需要 OCR 命中 + ColorMatch 解锁判据 + 直接 StopTask。"""
+
+    def __init__(self, unlock: bool) -> None:
+        self.unlock = unlock
+        self.color_param = None
+        self.stops: list[tuple] = []
+
+    def run_recognition_direct(self, reco_type, param, image):
+        if reco_type == JRecognitionType.OCR:
+            return SimpleNamespace(hit=True, box=[1057, 521, 112, 25])
+        self.color_param = param
+        return SimpleNamespace(hit=self.unlock, box=[999, 436, 103, 78] if self.unlock else None)
+
+    def run_action_direct(self, action_type, action_param, box=(0, 0, 0, 0), reco_detail=""):
+        self.stops.append((action_type, action_param))
+        return SimpleNamespace(success=True)
+
+    def run_action(self, *args, **kwargs):
+        raise AssertionError("不应再走 run_action('StopTask')")
+
+
+def test_enter_stage_unlock_count_tolerates_1956_pixels(monkeypatch):
+    """已解锁卡实测 1956 黄色像素，必须高于当前下限。"""
+    monkeypatch.setattr(entrust.values, "stage_name", "核心辐射区")
+    ctx = _StageCtx(unlock=True)
+
+    box = entrust.EntrustEnterStageReco().analyze(
+        ctx, SimpleNamespace(node_name="EntrustEnterStage", image=object())
+    )
+
+    assert box == [1057, 521, 112, 25]
+    assert ctx.color_param is not None and ctx.color_param.count < 1956
+    assert ctx.stops == []
+
+
+def test_enter_stage_locked_stops_with_direct_action(monkeypatch):
+    """锁定卡走直接 StopTask，而不是不存在的 pipeline 节点名。"""
+    monkeypatch.setattr(entrust.values, "stage_name", "核心辐射区")
+    ctx = _StageCtx(unlock=False)
+
+    assert (
+        entrust.EntrustEnterStageReco().analyze(
+            ctx, SimpleNamespace(node_name="EntrustEnterStage", image=object())
+        )
+        is None
+    )
+    assert len(ctx.stops) == 1
+    assert ctx.stops[0][0] == JActionType.StopTask

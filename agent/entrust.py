@@ -220,13 +220,13 @@ class EntrustEnterStageReco(CustomRecognition):
                 upper=[[255, 193, 10]],
                 roi=to_tuple(r.box),
                 roi_offset=(-65, -85, 49, 60),
-                count=2000,
+                count=1500,
             ),
             argv.image,
         )
         if not is_hit(r_unlock):
             log.info(f"关卡 {values.stage_name} 未解锁，任务结束")
-            context.run_action("StopTask")
+            context.run_action_direct(JActionType.StopTask, JStopTask())
             return None
         return r.box
 
