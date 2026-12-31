@@ -418,7 +418,7 @@
         "recognition": "TemplateMatch",
         "template": "Feidu/GiveGiftButton.png",
         "method": 10001,
-        "threshold": 0.95,
+        "threshold": 0.87,
         "roi": [
             1052,
             408,
