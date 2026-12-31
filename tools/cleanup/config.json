@@ -2,6 +2,7 @@
     "days": 7,
     "ignore": [
         "flow",
+        "reports",
         "M9A",
         "telemetry",
         "sentry-cfg",

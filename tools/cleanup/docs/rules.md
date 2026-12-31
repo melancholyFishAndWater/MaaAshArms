@@ -27,6 +27,7 @@ pytest 9 的 `_pytest/cacheprovider.py:_make_cachedir` 不是直接建 `.pytest_
 | 名字 | 里面是什么 | 删掉的代价 |
 | --- | --- | --- |
 | `flow` | `temp/flow/` 流程图产物与 `manifest.json` | 重画要重新解析证据包 |
+| `reports` | `temp/reports/` 错误分析报告缓存（`answer.md` / `input.json`） | 要重新分析；它不是长期记忆，结案后仍须回写 `.agents/` |
 | `M9A` | 参考仓库副本 | 重新 clone / 解压 |
 | `MaaFramework` | 参考框架副本 | 重新 clone / 解压 |
 | `telemetry` | `temp/telemetry/` 遥测工件 | 重新落盘要联网 |

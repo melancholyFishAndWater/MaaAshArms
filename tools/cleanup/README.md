@@ -36,13 +36,13 @@ python tools/cleanup/cli.py all                    # 先清 temp，再删 pytest
 ```json
 {
     "days": 7,
-    "ignore": ["flow", "M9A", "MaaFramework", "telemetry", "sentry-cfg", "uvcache", "uvtools"]
+    "ignore": ["flow", "reports", "M9A", "MaaFramework", "telemetry", "sentry-cfg", "uvcache", "uvtools"]
 }
 ```
 
 - `days`：`temp` 的文件保留天数，`--days` 可临时覆盖。
 - `ignore`：名称或相对路径模式。不含 `/` 的名称在 `temp/` 下任意层级匹配（旧的目录名语义不变）；含 `/` 的按相对路径 glob 匹配。`--ignore NAME` 在它之上追加。
-- 默认忽略的是"删了要重新下载/重登"的目录：`flow`（流程图产物）、`M9A` / `MaaFramework`（参考仓库副本）、`telemetry`（遥测工件缓存）、`sentry-cfg`（Sentry 凭据副本）、`uvcache` / `uvtools`（`uvx` 包缓存）。
+- 默认忽略的是"删了要重新下载/重登/重新分析"的目录：`flow`（流程图产物）、`reports`（分析报告缓存）、`M9A` / `MaaFramework`（参考仓库副本）、`telemetry`（遥测工件缓存）、`sentry-cfg`（Sentry 凭据副本）、`uvcache` / `uvtools`（`uvx` 包缓存）。
 
 ### 忽略文件
 
