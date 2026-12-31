@@ -77,7 +77,7 @@
             -40
         ],
         "action": "Click",
-        "post_wait_freezes": 3000, // INFO 点击出击后进战斗加载页的固定等待
+        "post_wait_freezes": 900,
         "next": [
             "BattleBranchBattle",
             "[JumpBack]BattleClickSkip",

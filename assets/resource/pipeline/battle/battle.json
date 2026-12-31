@@ -20,6 +20,7 @@
     "BattleProbeTips": {
         "desc": "[end] 在Tips页面",
         "recognition": "OCR",
+        "only_rec": true,
         "expected": "Tips",
         "roi": [
             0,
